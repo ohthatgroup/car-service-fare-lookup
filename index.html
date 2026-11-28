@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FareLookup">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%230071e3'/%3E%3Ctext x='24' y='35' font-family='Arial,Helvetica,sans-serif' font-size='29' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EF%3C/text%3E%3C/svg%3E">
@@ -27,7 +28,8 @@
            --border:#38383a; --chip:#2c2c2e; --link:#0a84ff; }
   }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{ height:100%; }
+  html{height:100%;background:var(--bg);color-scheme:light dark}
+  body{height:100%}
   body{
     margin:0; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
     background:var(--bg); color:var(--text);
@@ -484,9 +486,10 @@
   :focus-visible{outline:2px solid var(--link); outline-offset:2px}
   .today-sheet :focus-visible,.quote-result-card :focus-visible{outline-color:#b9d1ff}
   @media(max-width:360px){.ledger-tools{gap:6px}.today-sheet{padding:14px}.quote-form .simple-field{padding-inline:9px}}
-  .period-heading select{appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-weight:735;padding:0 25px 0 0;margin:0;min-height:44px;width:auto}
-  .period-heading{position:relative;min-width:0}
-  .period-heading::after{content:"";position:absolute;right:4px;top:45%;width:9px;height:9px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+  .period-heading{position:relative;display:inline-flex;align-items:center;gap:12px;min-width:0;min-height:44px;font-weight:735}
+  .period-heading::after{content:"";width:9px;height:9px;flex:none;margin-right:3px;margin-top:-4px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+  .period-heading select{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;opacity:0;cursor:pointer}
+  .period-heading:focus-within{outline:2px solid var(--link);outline-offset:4px;border-radius:6px}
   .quote-form .duration-fields{display:flex;gap:6px}
   .quote-form .duration-fields input{width:56px;min-width:0;text-align:center;padding-inline:4px}
   .quote-extra{margin-top:8px}
@@ -722,8 +725,27 @@ body[data-view="today"] .today-tabs .fl-add {
     backdrop-filter: none;
   }
 }
-body[data-view="today"] .period-heading{justify-self:start;flex:0 1 auto}
-body[data-view="today"] .period-heading select{min-width:0;width:auto;padding-right:23px}
+@media (display-mode: standalone) {
+  :root {
+    --tab-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    --page-gutter: 16px;
+  }
+  nav, .col {
+    padding-left: max(var(--page-gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--page-gutter), env(safe-area-inset-right, 0px));
+  }
+  #menu-pill {
+    bottom: var(--tab-bottom);
+    width: min(430px, calc(100% - 2 * max(var(--page-gutter), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))));
+  }
+  #topnav.simple-root + #scroll .col {
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(74px + var(--tab-bottom));
+  }
+  body[data-view="today"] {
+    background: linear-gradient(180deg, var(--bg) 0, var(--ledger-canvas) 14rem);
+  }
+}
 body[data-view="today"] .simple-head{margin-bottom:19px}
 .fl-metrics{align-items:start;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
 .fl-metrics span{color:var(--text);font-weight:650}
@@ -3992,7 +4014,8 @@ let workWeekRequest = null;
 
 function homeHeader(){
   return '<header class="simple-head">' + (calcUser ?
-    '<h1 class="period-heading"><select id="home-period" aria-label="Home period">' +
+    '<h1 class="period-heading"><span>' + HOME_PERIODS[todayPeriod] +
+    '</span><select id="home-period" aria-label="Home period">' +
     Object.entries(HOME_PERIODS).map(([key,label]) => '<option value="' + key + '"' +
       (todayPeriod === key ? " selected" : "") + '>' + label + '</option>').join("") +
     '</select></h1>' + (["day","week"].includes(todayPeriod) ? '<button type="button" class="simple-date-wrap" id="home-calendar" aria-label="Choose dates">' +
