@@ -467,7 +467,7 @@
   .quote-result-card{padding:18px;border-radius:22px;background:#142441;color:#f6f8ff;margin:0 0 14px}
   .quote-result-card .simple-label,.quote-result-card .simple-caption{color:#b9c8e3}
   .quote-result-card .day-total{margin:0 0 12px}
-  .quote-result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+  .quote-result-actions{margin:0 0 14px}
   .quote-result-actions button{margin:0;min-height:44px}
   .fare-actions{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:8px;margin:0 0 18px}
   .fare-actions .btn{margin:0;min-height:44px}
@@ -1174,7 +1174,7 @@ function openCustomizeDrawer(onChange){
   if(!sel.addons) sel.addons = [];
   const listBase = currentListBase();
   const tripKey = currentTripKey();
-  const waitRate = calcCfg ? calcRates(calcCfg).passengerPerHr : 55.5;
+  const waitRate = calcRates(calcCfg,activeQuoteRental()).passengerPerHr;
   /* v4.4: the live total the driver is quoting (price + wait + add-ons). */
   const drawerTotal = () => {
     const cp = sel.customPrice;
@@ -1518,8 +1518,8 @@ function setStep(n,label){
   const back = view === "jobs" ? "Today" : view === "account" ? "Money" :
     view === "account-aliases" ? "Community" : view.startsWith("account-") ?
       ({"quote-rates":"Quote",calc:"Quote",today:"Home",money:"Money","account-rentals":"Rental periods",
-        "account-rental-payments":"Rental payments"}[screenStack.at(-1)?.name] || "Settings") :
-    view === "calc" ? (calcStage === "result" && backTarget !== "quote-rates" ? "Trip details" : "Rates") :
+        "account-rental-payments":"Rental payments","account-rates":"Rates"}[screenStack.at(-1)?.name] || "Settings") :
+    view === "calc" ? (calcStage === "result" ? (calc.pricing === "hourly" ? "Edit job time" : "Edit miles & time") : "Rates") :
     view === "pending" ? "Quote" : view === "quote" && quoteFromCalc ? quoteFromCalcBack :
     (view === "notlisted" || n === 3) ? "Where to?" : n === 2 ? "Where from?" : "Start over";
   document.getElementById("nav-back").textContent = "‹ " + back;
@@ -1781,14 +1781,16 @@ function startCalculatedQuote(from = null,to = null,saved = null){
     }
     calc.adjustedFare = saved.fare;
     if(snapshot.endAtDropoff != null) calc.endAtDropoff = snapshot.endAtDropoff;
-    calcStage = calcQuoteReady(calc) ? "result" : "details";
+    calcStage = Number(calc.hours) > 0 && (calc.pricing === "hourly" || Number(calc.miles) > 0) ?
+      "result" : "details";
   } else {
     if(!to) calc.endAtDropoff = true;
     calcPrefillFromJobs();
   }
   backTarget = from && to ? "quote-rates" : from ? "step2" : "step1";
   screenStack = [];
-  renderCalc();
+  if(from && to && calcStage === "details" && readyQuoteRental()) renderRouteRates();
+  else renderCalc();
 }
 
 function publicFarePhoto(value){
@@ -1925,7 +1927,7 @@ function renderQuote(){
     (o.minivan ? '<label class="toggle-row"><input type="checkbox" id="opt-minivan"> Mini van <span class="amt">+' + money(miniVanAddition(plainPrice(fare.price), fare.from_place, sel.trip)) + "</span></label>" : "") +
     (o.airport ? '<label class="toggle-row"><input type="checkbox" id="opt-airport"> Airport pickup <span class="amt">+' + money(airportFee(fare.from_place)) + "</span></label>" : "") +
     '<div class="list simple-space">' + detailRow("customize","Adjust this quote") +
-    detailRow("takehome","Calculate from miles and time") + '</div>' +
+    detailRow("takehome","Check take-home") + '</div>' +
     '<section class="fare-community" aria-labelledby="q-community-label"><h2 class="section-title" id="q-community-label">Community rate</h2>' +
     '<div class="list" id="q-suggest"></div>' +
     (fare.note ? '<div class="note-line">' + esc(fare.note) + '</div>' : '') + '</section>'
@@ -2507,7 +2509,7 @@ function calcSignInGoogle(){
 function calcSignOut(){
   calcClearSession();
   calcUser = null;
-  tdLedger=null;tdLoading=false;tdLoadToken++;
+  tdLedger=null;tdLoading=false;tdLoadToken++;quoteRentalState=null;
   closeoutDrafts.clear();
   moneyRentalId = null;
   calcLoadLocal();
@@ -2547,12 +2549,30 @@ function round2(n){ return Math.round(n * 100) / 100; }
 function round3(n){ return Math.round(n * 1000) / 1000; } // fuel is priced per thousandth: $0.278, not $0.28
 function roundToNearest50c(n){ return Math.round(n * 2) / 2; }
 function roundToNearest5(n){ return Math.round(n / 5) * 5; }
-function calcRates(cfg){
-  const monthlyFixed = Number(cfg.monthlyFixed) >= 0 ? Number(cfg.monthlyFixed) : 2500;
-  const targetHours = Number(cfg.targetHours) > 0 ? Number(cfg.targetHours) : 160;
+function quoteRentals(){
+  if(!calcUser) return [];
+  if(tdLedger?.user === calcUser.id) return tdLedger.rentals;
+  return quoteRentalState?.user === calcUser.id ? quoteRentalState.rentals : null;
+}
+function activeQuoteRental(){
+  const date = todayNY();
+  return quoteRentals()?.find(row => rentalCoversDate(row,date)) || null;
+}
+function readyQuoteRental(){
+  return quoteRentals() != null;
+}
+function quoteRentalFailed(){
+  return !!calcUser && quoteRentalState?.user === calcUser.id && quoteRentalState.error;
+}
+function rentalRecoveryRate(rental){
+  return round2(Number(rental.fixed_cost) / Number(rental.planned_hours));
+}
+function calcRates(cfg,rental = null){
+  const monthlyFixed = Number(cfg.monthlyFixed) >= 0 ? Number(cfg.monthlyFixed) : CALC_DEFAULTS.monthlyFixed;
+  const targetHours = Number(cfg.targetHours) > 0 ? Number(cfg.targetHours) : CALC_DEFAULTS.targetHours;
   const earningsTarget = Number(cfg.earningsTarget) || 0;
   const mpg = Number(cfg.mpg) > 0 ? Number(cfg.mpg) : 12.6;
-  const vehiclePerHr = round2(monthlyFixed / targetHours);
+  const vehiclePerHr = rental ? rentalRecoveryRate(rental) : round2(monthlyFixed / targetHours);
   const passengerPerHr = roundToNearest50c(vehiclePerHr + earningsTarget);
   const fuelPerMile = round3((Number(cfg.gasPrice) || 0) / mpg);
   const averageMiles = cfg.hourlyMiles == null ? null : Number(cfg.hourlyMiles);
@@ -2609,8 +2629,8 @@ function stopOptionsHtml(id){
   return '<datalist id="' + id + '">' + names.map(name => '<option value="' + esc(name) + '"></option>').join("") +
     '</datalist>';
 }
-function calcFare(t, cfg){
-  const r = calcRates(cfg);
+function calcFare(t,cfg,rental = null){
+  const r = calcRates(cfg,rental);
   const hourly = t.pricing === "hourly";
   const hours = Math.max(0, parseFloat(t.hours) || 0);
   const miles = hourly ? hours * (r.hourlyMiles ?? 0) : Math.max(0, parseFloat(t.miles) || 0);
@@ -2701,16 +2721,21 @@ function renderCalc(){
   view = "calc";
   inFlow = false;
   if(!calc) calcReset();
-  if(calcStage === "result" && !calcQuoteReady(calc)) calcStage = "details";
+  if(calcStage === "result" && readyQuoteRental() && !calcQuoteReady(calc)) calcStage = "details";
   setStep(0,"Quote");
+  if(calcStage === "result" && !readyQuoteRental()){
+    h('<header class="simple-head"><h1>Fare</h1></header>' + quoteRentalStatusMarkup());
+    updatePrice();
+    if(!tdLoading && !quoteRentalFailed()) tdLoad();
+    return;
+  }
   if(calcStage === "result"){
-    const result = calcFare(calc,calcCfg);
+    const result = calcFare(calc,calcCfg,activeQuoteRental());
     const customerLines = customerCalcLines(result);
     h('<header class="simple-head"><h1>Fare</h1></header><div id="c-result">' +
       fareCardMarkup({from:calc.from,to:calc.to,round:calc.mode === "round",amount:money(result.fare),
         lines:customerLines,vehicle:calcCfg.vehicle},"c-fare-show") + '</div>' + fareActions("c-share-result") +
-      '<div class="quote-result-actions"><button class="btn secondary" id="c-customize">Edit miles &amp; time</button>' +
-      '<button class="btn secondary" id="c-job">Save quote</button></div>' +
+      '<div class="quote-result-actions"><button class="btn secondary" id="c-job">Save quote</button></div>' +
       '<h2 class="quote-metric-heading">Driver estimate</h2><div class="list">' +
       detailRow("c-driver-cost","Take-home",money(result.takeHome) +
         (result.effectivePerHour == null ? "" : " · " + money(result.effectivePerHour) + "/hr")) + '</div>');
@@ -2721,11 +2746,8 @@ function renderCalc(){
       from:calc.from,to:calc.to,round:calc.mode === "round",amount:money(result.fare),lines:customerLines,vehicle:calcCfg.vehicle
     });
     document.getElementById("new-fare").onclick = startNewFare;
-    const edit = document.getElementById("c-customize");
-    edit.textContent = result.hourly ? "Edit job time" : "Edit miles & time";
-    edit.onclick = () => goBackFromCalc();
     document.getElementById("c-job").onclick = () => openLedgerJobForm(null,{
-      pickup:calc.from,destination:calc.to,fare:calcFare(calc,calcCfg).fare
+      pickup:calc.from,destination:calc.to,fare:result.fare
     });
   } else {
     h(quoteRouteHeader(calc) + calcFormMarkup());
@@ -2733,11 +2755,13 @@ function renderCalc(){
       Object.assign(calc,{from,to,adjustedFare:null});
       delete calc.sharedReturnIncluded;
       calc.endAtDropoff = !calc.extras?.includes("onward");
-      renderCalc();
+      if(from && to && !isZoneLabel(from) && !isZoneLabel(to)) selectQuoteRoute(from,to);
+      else renderCalc();
     });
     wireCalcForm(() => { calcStage = "result"; renderCalc(); });
   }
   updatePrice();
+  if(!readyQuoteRental() && !tdLoading && !quoteRentalFailed()) tdLoad();
 }
 const QUOTE_EXTRAS = {onward:"Onward",wait:"Wait",toll:"Toll",parking:"Parking"};
 function durationFields(id,label,value){
@@ -2758,12 +2782,15 @@ function bindDuration(id,key){
   hours.oninput = minutes.oninput = update;
 }
 function calcQuoteReady(trip){
-  return Number(trip.hours) > 0 && (trip.pricing === "hourly" ?
-    calcRates(calcCfg).hourlyFee != null : Number(trip.miles) > 0);
+  return readyQuoteRental() && Number(trip.hours) > 0 && (trip.pricing === "hourly" ?
+    calcRates(calcCfg,activeQuoteRental()).hourlyFee != null : Number(trip.miles) > 0);
+}
+function quoteRentalStatusMarkup(){
+  return '<p id="quote-rental-status" class="simple-caption" role="status" hidden></p>' +
+    '<button type="button" class="quiet-link" id="quote-rental-retry" hidden>Retry loading rental</button>';
 }
 function calcFormMarkup(){
   const hourly = calc.pricing === "hourly";
-  const rate = calcRates(calcCfg).hourlyFee;
   calc.extras ??= Object.keys(QUOTE_EXTRAS).filter(key =>
     key === "onward" ? !calcEndsAtHub(calc) && (calc.to || calc.returnMiles || calc.returnHours || calc.returnTolls) :
     Number(calc[{wait:"waitHours",toll:"tolls",parking:"parking"}[key]]) > 0);
@@ -2771,9 +2798,9 @@ function calcFormMarkup(){
     '<div class="quote-mode" role="group" aria-label="Pricing method">' +
     '<button type="button" id="c-by-trip" aria-pressed="' + !hourly + '">By trip</button>' +
     '<button type="button" id="c-hourly" aria-pressed="' + hourly + '">Hourly</button></div>' +
-    (hourly ? '<div class="hourly-card">' + (rate == null ?
-      '<button type="button" class="quiet-link" id="c-set-hourly">Set up hourly rate</button>' :
-      '<strong>' + money(rate) + '/hr</strong> · fuel included') + '</div>' : '') + '<div class="list">' +
+    (hourly ? '<div class="hourly-card" id="c-hourly-card" hidden>' +
+      '<button type="button" class="quiet-link" id="c-set-hourly" hidden>Set up hourly rate</button>' +
+      '<span id="c-hourly-fee" hidden></span></div>' : '') + '<div class="list">' +
     '<label class="row toggle-row"><span>Round trip</span><input type="checkbox" id="c-trip-type"' +
     (calc.mode === "round" ? " checked" : "") + '></label>' +
     (hourly ? '' : quoteInput("c-miles","Trip miles",calc.miles,"0.001")) +
@@ -2781,7 +2808,7 @@ function calcFormMarkup(){
     '<div id="quote-extras"></div><button class="btn secondary" id="c-add-extra" type="button">Add to quote</button>' +
     '<button type="button" class="quiet-link" id="c-edit-total">' +
     (calc.adjustedFare == null ? "Set a custom total" : "Custom total " + money(calc.adjustedFare)) + '</button>' +
-    '<button class="btn" id="c-next" type="submit">Calculate</button></form>';
+    quoteRentalStatusMarkup() + '<button class="btn" id="c-next" type="submit">Calculate</button></form>';
 }
 function wireCalcForm(calculate){
   const form = document.getElementById("quote-form");
@@ -2798,7 +2825,7 @@ function wireCalcForm(calculate){
   if(setup) setup.onclick = () => {
     const returnToQuote = view === "quote-rates" ? renderRouteRates : renderCalc;
     pushScreen("account-rates",returnToQuote,renderAccountRates);
-    document.getElementById("ledger-hourlyMiles").focus();
+    document.getElementById("ledger-hourlyMiles")?.focus();
   };
   const keys = {onward:["returnMiles","returnHours","returnTolls"],wait:["waitHours"],toll:["tolls"],parking:["parking"]};
   const refreshExtras = () => {
@@ -2865,8 +2892,26 @@ function wireCalcForm(calculate){
   updatePrice();
 }
 function updatePrice(){
+  const ready = readyQuoteRental();
   const next = document.getElementById("c-next");
   if(next) next.disabled = !calcQuoteReady(calc);
+  const status = document.getElementById("quote-rental-status");
+  const retry = document.getElementById("quote-rental-retry");
+  if(status){
+    status.hidden = ready;
+    status.textContent = ready ? "" : quoteRentalFailed() ? "Couldn’t load rental settings." : "Loading rental settings…";
+    retry.hidden = ready || !quoteRentalFailed();
+    retry.onclick = () => { tdLoad(); updatePrice(); };
+  }
+  const card = document.getElementById("c-hourly-card");
+  if(card){
+    const rate = calcRates(calcCfg,activeQuoteRental()).hourlyFee;
+    const fee = document.getElementById("c-hourly-fee");
+    card.hidden = !ready;
+    fee.hidden = rate == null;
+    fee.textContent = rate == null ? "" : money(rate) + "/hr · fuel included";
+    document.getElementById("c-set-hourly").hidden = rate != null;
+  }
 }
 function calcPrefillFromJobs(){
   if(!calc.from || !calc.to || !tdLedger || tdLedger.user !== calcUser?.id) return;
@@ -2950,32 +2995,30 @@ function openQuoteFromCalc(from, to, mode, backRender, backLabel){
   quoteFromCalcBack = backLabel || "My fare";
   pushScreen("quote", backRender, renderQuote);
 }
-/* Prefill the calculator from a quote: route, mode, list fare, wait hours
-   and toll/parking add-ons carried over. Flat (once) wait has no hours,
-   so it is not carried. */
 function openCalcFromQuote(){
-  quoteFromCalc = false;
-  backTarget = "quote";
-  calcReset();
-  calc.from = sel.from; calc.to = sel.to;
+  const {from,to} = sel;
   const listed = computeQuote();
-  if(!listed.complex) calc.adjustedFare = listed.total;
+  if(!calc || calc.from !== from || calc.to !== to){
+    calcReset();
+    Object.assign(calc,{from,to});
+    calcPrefillFromJobs();
+  }
+  calc.adjustedFare = listed.complex ? null : listed.total;
   calc.mode = sel.trip === "round" ? "round" : "oneway";
-  const w = sel.wait || {};
-  const wa = parseFloat(w.amount);
-  const hasWaitHrs = !!(wa && wa > 0 && w.unit !== "once");
-  if(hasWaitHrs) calc.waitHours = Math.max(0, parseFloat(w.hours) || 0);
-
-  let tolls = 0, parking = 0;
-  (sel.addons || []).forEach(a => {
-    const amt = parseFloat(a.amount) || 0;
-    if(!a.name || !amt) return;
-    if(/toll/i.test(a.name)) tolls += amt;
-    else if(/park/i.test(a.name)) parking += amt;
-  });
-  calc.tolls = tolls > 0 ? String(tolls) : "";
-  calc.parking = parking > 0 ? String(parking) : "";
-  renderCalc();
+  const wait = sel.wait;
+  if(Number(wait?.amount) > 0 && wait.unit !== "once"){
+    calc.waitHours = Math.max(0,Number(wait.hours) || 0);
+  }
+  const costs = {};
+  for(const addon of sel.addons || []){
+    const amount = Number(addon.amount) || 0;
+    const type = /toll/i.test(addon.name) ? "tolls" : /park/i.test(addon.name) ? "parking" : null;
+    if(type && amount > 0) costs[type] = (costs[type] || 0) + amount;
+  }
+  for(const [type,amount] of Object.entries(costs)) calc[type] = amount;
+  delete calc.extras;
+  screenStack = [];
+  renderRouteRates();
 }
 
 function fmtDateShort(iso){
@@ -2985,7 +3028,7 @@ function fmtDateShort(iso){
 
 /* ---------- trip calculator: Account ---------- */
 function calcDerivedHtml(config = calcCfg){
-  const rates = calcRates(config);
+  const rates = calcRates(config,activeQuoteRental());
   const tile = (label,value,formula) => '<div class="rate-tile">' + label + '<b>' + value + '</b><small>' + formula + '</small></div>';
   return '<div class="rate-stack">' +
     tile("Passenger & wait",money(rates.passengerPerHr) + "/hr","Rental recovery + earnings target") +
@@ -3017,7 +3060,7 @@ function renderAccount(){
   document.getElementById("a-zones").onclick = () => pushScreen("account-zones",renderAccount,renderAccountZones);
   document.getElementById("a-rentals").onclick = () => openRentalSettings("account-rentals");
   document.getElementById("a-rental-payments").onclick = () => openRentalSettings("account-rental-payments");
-  document.getElementById("a-vehicle").onclick = openVehicleSettings;
+  document.getElementById("a-vehicle").onclick = () => openVehicleSettings();
   const details = document.getElementById("a-details");
   if(details) details.addEventListener("click", openDetails);
   const signin = document.getElementById("a-signin");
@@ -3044,10 +3087,10 @@ async function resizeVehiclePhoto(file){
     throw new Error("Choose a smaller photo.");
   } finally { URL.revokeObjectURL(url); }
 }
-function openVehicleSettings(){
+function openVehicleSettings(onSaved = renderAccount,requireName = false){
   const vehicle = calcCfg.vehicle || {};
   openDrawer("Vehicle",vehicleMarkup(vehicle) + '<form class="ledger-form" id="vehicle-form">' +
-    ledgerInput("name","Vehicle name","text",vehicle.name,'maxlength="80"') +
+    ledgerInput("name","Vehicle name","text",vehicle.name,'maxlength="80"' + (requireName ? " required" : "")) +
     '<label class="field" for="vehicle-photo">Vehicle photo</label>' +
     '<input id="vehicle-photo" name="photo" type="file" accept="image/*">' +
     (vehicle.photo ? '<label class="toggle-row"><input name="remove" type="checkbox"> Remove photo</label>' : '') +
@@ -3062,8 +3105,10 @@ function openVehicleSettings(){
     try{
       const file = data.get("photo");
       const photo = file?.size ? await resizeVehiclePhoto(file) : data.has("remove") ? "" : vehicle.photo || "";
-      await savePreferences({vehicle:{name:data.get("name").trim(),photo}});
-      if(form.isConnected){ closeDrawer(); renderAccount(); }
+      const name = data.get("name").trim();
+      if(requireName && !name) throw new Error("Enter the vehicle name.");
+      await savePreferences({vehicle:{name,photo}});
+      if(form.isConnected){ closeDrawer(); onSaved(); }
     } catch(error){ alert.textContent = error.message || "Couldn’t save vehicle."; alert.hidden = false; }
     finally { submit.disabled = false; }
   };
@@ -3244,16 +3289,34 @@ function openZonePicker(zones,includesSheet){
 function renderAccountRates(){
   view = "account-rates";
   setStep(0,"Rates");
+  if(!readyQuoteRental()){
+    h(rentalPageHeader("Rates") + quoteRentalStatusMarkup());
+    updatePrice();
+    if(!tdLoading && !quoteRentalFailed()) tdLoad();
+    return;
+  }
+  const rental = activeQuoteRental();
+  const fallback = [
+    ["monthlyFixed","Rental cost ($)",0],
+    ["targetHours","Planned hours",0.01]
+  ];
   const fields = [
-    ["monthlyFixed","Monthly rental and insurance ($)",0],
-    ["targetHours","Target hours per month",0.01],
     ["earningsTarget","Take-home goal per hour ($)",0],
     ["gasPrice","Gas price per gallon ($)",0],
     ["mpg","Fuel economy (MPG)",0.01]
   ];
-  h('<form id="rates-form" class="ledger-form"><div class="list" style="padding:0 14px">' +
-    fields.map(([key,label,min]) => ledgerInput(key,label,"number",calcCfg[key],
-      'required step="any" min="' + min + '"')).join("") +
+  const field = ([key,label,min]) => ledgerInput(key,label,"number",calcCfg[key],
+    'required step="any" min="' + min + '"');
+  const recovery = rental ? '<div class="list">' +
+    tdLine("Rental cost",tdMoney(Number(rental.fixed_cost),2)) +
+    tdLine("Planned hours",fmtNum(Number(rental.planned_hours)) + "h") +
+    detailRow("rates-rental","Rental periods") + '</div>' :
+    '<div class="list" style="padding:0 14px">' + fallback.map(field).join("") + '</div>';
+  if(!rental) fields.unshift(...fallback);
+  h('<form id="rates-form" class="ledger-form"><h2 class="settings-heading">' +
+    (rental ? "Active rental" : "Quote fallback when there’s no active rental") + '</h2>' + recovery +
+    '<h2 class="settings-heading">Pricing inputs</h2><div class="list" style="padding:0 14px">' +
+    fields.filter(item => !fallback.includes(item)).map(field).join("") +
     ledgerInput("dailyHours","Planned hours per workday","number",calcCfg.dailyHours,'min="0.01" max="24" step="any"') +
     ledgerInput("weeklyHours","Planned hours per workweek","number",calcCfg.weeklyHours,'min="0.01" max="168" step="any"') +
     ledgerInput("hourlyMiles","Average miles per working hour","number",calcCfg.hourlyMiles,'min="0" max="999.999" step="any"') +
@@ -3264,6 +3327,8 @@ function renderAccountRates(){
     '<button class="btn" id="s-save" type="submit">Save rates</button>' +
     '<button class="quiet-link" id="s-reset" type="button">Use defaults</button></form>');
   const form = document.getElementById("rates-form");
+  const rentalLink = document.getElementById("rates-rental");
+  if(rentalLink) rentalLink.onclick = () => openRentalSettings("account-rentals");
   const owner = calcUser?.id;
   const status = document.getElementById("s-saved");
   const save = document.getElementById("s-save");
@@ -3354,7 +3419,7 @@ function tdMoney(n,d=0){return new Intl.NumberFormat("en-US",{style:"currency",c
 const LEDGER_VIEWS = ["today","jobs","money","account-rentals","account-rental-payments"];
 const MANUAL_FUEL = "manual_day_fuel";
 const RENTAL_PAYMENT = "rental_payment";
-let tdLoadToken = 0, tdLedger = null, tdError = "", tdLoading = false;
+let tdLoadToken = 0, tdLedger = null, tdError = "", tdLoading = false, quoteRentalState = null;
 
 function tdRenderView(section, reload = false){
   if(section === "today") renderToday(reload);
@@ -3376,6 +3441,28 @@ async function tdFetch(table,fields,user){
     if(rows.length < 500) return result;
   }
 }
+async function fetchQuoteRentals(user,token){
+  quoteRentalState = {user,rentals:null,error:false};
+  updatePrice();
+  let rentals;
+  try{
+    rentals = await tdFetch("fl2_rentals",
+      "id,starts_on,ends_before,fixed_cost,planned_hours,hourly_goal,vehicle_name,repayment_required",user);
+  } catch(error){
+    if(token === tdLoadToken && calcUser?.id === user){
+      quoteRentalState.error = true;
+      updatePrice();
+    }
+    throw error;
+  }
+  if(token === tdLoadToken && calcUser?.id === user){
+    quoteRentalState.rentals = rentals;
+    if(view === "account-rates") renderAccountRates();
+    else if(view === "calc" && calcStage === "result") renderCalc();
+    else updatePrice();
+  }
+  return rentals;
+}
 async function tdLoad(){
  const token = ++tdLoadToken, user = calcUser?.id;
  tdLedger = null;
@@ -3390,7 +3477,7 @@ async function tdLoad(){
  tdFetch("fl2_fuel_purchases","id,business_date,purchased_at,amount,gallons",user),
  tdFetch("fl2_fuel_allocations","segment_id,allocated_cost,method",user),
  tdFetch("fl2_payments","id,job_id,received_on,amount",user),
- tdFetch("fl2_rentals","id,starts_on,ends_before,fixed_cost,planned_hours,hourly_goal,vehicle_name,repayment_required",user),
+ fetchQuoteRentals(user,token),
  tdFetch("fl2_reconciliations","business_date,state,reviewed_at,notes",user),
  tdFetch("fl2_legacy_trip_links","trip_id,job_id",user),
  tdFetch("calc_trips","trip_id,trip",user)
@@ -3437,14 +3524,13 @@ function tdDay(date,ledger = tdLedger){
     completeFare && jobs.every(job => job.review_state === "confirmed") &&
     expenses.every(row => row.review_state === "confirmed");
   const confirmed = jobs.length > 0 && operatingConfirmed && rentalKnown;
-  const rent = jobs.reduce((sum, job) =>
-    sum + uniqueWork([job],segments) / 60 * (effectiveRentalRate(job,ledger) ?? 0), 0) -
-    sharedRentalRecovery(jobs,segments,ledger);
+  const recoveryEntries = rentalRecoveryEntries(jobs,segments,ledger);
+  const rent = recoveryEntries.reduce((sum,{minutes,rate}) => sum + minutes / 60 * (rate ?? 0),0);
   const operatingCost = tdSum(expenses,"amount") + fuelCost;
   const cost = operatingCost + rent;
   const net = confirmed ? gross - cost : null;
   return {jobs,segments,expenses,fuel,manualFuel,fuelCost,operatingCost,operatingConfirmed,gross,hours,
-    recordedWork,fuelConfirmed,completeTime,completeFare,confirmed,rentalKnown,rent,cost,net,
+    recordedWork,fuelConfirmed,completeTime,completeFare,confirmed,rentalKnown,rent,cost,net,recoveryEntries,
     rate:net != null && hours > 0 ? net / hours : null,miles:tdSum(segments,"distance_mi")};
 }
 function ledgerLoading(head){
@@ -3773,7 +3859,8 @@ function focusRentalPage(){
 function openRentalSettings(section){
   if(!$modal.classList.contains("hidden")) closeDrawer();
   const from = view;
-  pushScreen(section,from === "account" ? renderAccount : () => tdRenderView(from),() => {
+  const back = from === "account" ? renderAccount : from === "account-rates" ? renderAccountRates : () => tdRenderView(from);
+  pushScreen(section,back,() => {
     tdRenderView(section,!tdLoading && tdLedger?.user !== calcUser?.id);
     focusRentalPage();
   });
@@ -3823,29 +3910,38 @@ function openRentalRepayment(rental){
       review_state:"confirmed",source:RENTAL_PAYMENT,source_key:key,notes:rental.id
     }),"Save rental payment");
 }
-function wireRentalFunding(date,period,jobs){
-  const missingRental = jobs.find(job => effectiveRentalRate(job,tdLedger) == null);
-  const missingHours = jobs.filter(job => job.working_minutes == null);
+function rentalRecoveryRows(entries){
+  const byRate = new Map();
+  for(const {rate,minutes} of entries){
+    if(rate != null && minutes) byRate.set(rate,(byRate.get(rate) || 0) + minutes);
+  }
+  return [...byRate].sort(([a],[b]) => a - b).map(([rate,minutes]) =>
+    tdLine((minutes < 0 ? "−" : "") + driveTimeLabel(Math.abs(minutes)) + " × " + tdMoney(rate) + "/hr",
+      tdMoney(minutes / 60 * rate,2))).join("");
+}
+function wireRentalFunding(date,period,summary){
   const rentals = rentalsForPeriod(date,period);
   const canRepay = rentals.some(rental => rental.repayment_required);
-  const payments = () => openRentalSettings("account-rental-payments");
-  document.getElementById("td-rental-paid").onclick = () => {
-    if(missingRental) return openRentalSettings("account-rentals");
-    if(!missingHours.length && canRepay) return payments();
-    const open = () => {
-      openDrawer("Rental recovery",'<div class="list">' + (missingHours.length ? missingHours.map((job,index) =>
-        detailRow("recovery-job-" + index,ledgerJobTitle(job),"Add hours")).join("") :
-        rentals.map(rental => tdLine(rental.vehicle_name || "Rental",
-          tdMoney(round2(Number(rental.fixed_cost) / Number(rental.planned_hours)),2) + "/hr")).join("") ||
-          '<p class="simple-empty">No rental covers this period.</p>') +
-        (canRepay ? detailRow("recovery-payments","Rental payments") : '') + '</div>');
-      missingHours.forEach((job,index) => {
-        document.getElementById("recovery-job-" + index).onclick = () => openJobActuals(job,jobDrives(job),open);
-      });
-      if(canRepay) document.getElementById("recovery-payments").onclick = payments;
-    };
-    open();
+  const open = totals => {
+    const missingRental = totals.jobs.some(job => effectiveRentalRate(job,tdLedger) == null);
+    const missingHours = totals.jobs.filter(job => job.working_minutes == null);
+    const recovery = period ? totals.rentalCost : totals.rentalKnown ? totals.rent : null;
+    const rows = rentalRecoveryRows(totals.recoveryEntries);
+    openDrawer("Rental recovery",'<div class="list">' +
+      (rows || (missingHours.length || missingRental ? '' :
+        '<p class="simple-empty">No recovery recorded for this period.</p>')) +
+      tdLine("Total recovery",recovery == null ? "Pending" : tdMoney(recovery,2)) +
+      (missingRental ? detailRow("recovery-rentals","Set rental period") : '') +
+      missingHours.map((job,index) => detailRow("recovery-job-" + index,ledgerJobTitle(job),"Add hours")).join("") +
+      (canRepay ? detailRow("recovery-payments","Rental payments") : '') + '</div>');
+    if(missingRental) document.getElementById("recovery-rentals").onclick = () => openRentalSettings("account-rentals");
+    missingHours.forEach((job,index) => {
+      document.getElementById("recovery-job-" + index).onclick = () => openJobActuals(job,jobDrives(job),
+        () => open(period ? homePeriodTotals(homePeriodLedger(period)) : tdDay(date)));
+    });
+    if(canRepay) document.getElementById("recovery-payments").onclick = () => openRentalSettings("account-rental-payments");
   };
+  document.getElementById("td-rental-paid").onclick = () => open(summary);
 }
 function todaySheet(day,date,period = null,due = 0){
   const working = driveTimeLabel(Math.round(day.hours * 60));
@@ -4035,6 +4131,7 @@ function homePeriodTotals(ledger){
   const net = completed.length && !ledger.uncertain.length && !ledger.saved.length && rentalCost != null &&
     days.every(day => day.operatingConfirmed) ? gross - operating - rentalCost : null;
   return {jobs:completed,gross,hours,completeTime,completeFare:completed.every(job => job.fare != null),operating,rentalCost,net,
+    recoveryEntries:days.flatMap(day => day.recoveryEntries),
     rate:net != null && completeTime && hours > 0 ? net / hours : null};
 }
 let homeTransactions = [];
@@ -4135,7 +4232,7 @@ function renderHomePeriod(){
   const addTransaction = document.getElementById("period-transaction");
   if(addTransaction) addTransaction.onclick = () =>
     openHomeTransaction(period.start && tdDate < period.start ? period.start : period.end && tdDate > period.end ? period.end : tdDate);
-  wireRentalFunding(tdDate,period,totals.jobs);
+  wireRentalFunding(tdDate,period,totals);
   const review = document.getElementById("week-review");
   if(review) review.onclick = () => openWeekReview(ledger.uncertain);
   const openTotals = () => openDrawer("Period earnings",'<div class="list">' + tdLine("Earned",tdMoney(totals.gross,2)) +
@@ -4231,7 +4328,7 @@ function renderToday(reload=true){
     const entry = homeTransactions[Number(button.dataset.flTransaction)];
     button.onclick = () => openTransactionDetail(entry.row,entry.label,entry.incoming);
   });
-  wireRentalFunding(date,null,day.jobs);
+  wireRentalFunding(date,null,day);
   document.getElementById("td-all-jobs").onclick = () => goMenu("jobs");
   document.getElementById("td-aximote").onclick = () => openDayDriving(date,data);
   document.getElementById("td-takehome").onclick = () => openDayCosts(date);
@@ -4401,8 +4498,11 @@ function openCarTrip(date,segment = null,jobId = null,categoryChoice = null,back
 }
 
 
+function rentalCoversDate(rental,date){
+  return rental.starts_on <= date && date < rental.ends_before;
+}
 function ledgerRental(date){
-  return tdLedger?.rentals.find(rental => rental.starts_on <= date && date < rental.ends_before);
+  return tdLedger?.rentals.find(rental => rentalCoversDate(rental,date));
 }
 function ledgerJobTitle(job){
   return [job.pickup,job.destination].filter(Boolean).join(" → ") || "Recorded job";
@@ -4466,16 +4566,19 @@ function uniqueWork(jobs,segments){
 }
 function effectiveRentalRate(job,ledger){
   if(job.rental_hourly_snapshot != null) return Number(job.rental_hourly_snapshot);
-  const rental = ledger.rentals.find(row => row.starts_on <= job.business_date && job.business_date < row.ends_before);
-  return rental ? round2(Number(rental.fixed_cost) / Number(rental.planned_hours)) : null;
+  const rental = ledger.rentals.find(row => rentalCoversDate(row,job.business_date));
+  return rental ? rentalRecoveryRate(rental) : null;
 }
-function sharedRentalRecovery(jobs,segments,ledger){
+function rentalRecoveryEntries(jobs,segments,ledger){
   const seen = new Set();
-  return jobs.reduce((cost,job) => cost + jobDrives(job,segments).reduce((sum,drive) => {
-    const shared = seen.has(drive.id);
-    seen.add(drive.id);
-    return sum + (shared && !hasAximoteElapsedTime(drive) ? Number(drive.duration_minutes || 0) / 60 * (effectiveRentalRate(job,ledger) ?? 0) : 0);
-  },0),0);
+  return jobs.map(job => {
+    const sharedMinutes = jobDrives(job,segments).reduce((minutes,drive) => {
+      const shared = seen.has(drive.id);
+      seen.add(drive.id);
+      return minutes + (shared && !hasAximoteElapsedTime(drive) ? Number(drive.duration_minutes || 0) : 0);
+    },0);
+    return {rate:effectiveRentalRate(job,ledger),minutes:Number(job.working_minutes || 0) - sharedMinutes};
+  });
 }
 function openTransactionDetail(row,label,incoming,back = null){
   const ids = expenseJobIds(row);
@@ -4621,7 +4724,7 @@ function openJobActuals(job,segments,back = null){
     return sbUser("rpc/fl2_save_actuals",{method:"POST",body:JSON.stringify({
       p_job:job.id,p_fare:fare,p_driving:driving,p_waiting:waitingMinutes,p_drives:data.getAll("drive"),
       p_paid_on:data.has("paid") && fare > 0 ? todayNY() : null,
-      p_rate:job.rental_hourly_snapshot ?? (rental ? round2(rental.fixed_cost / rental.planned_hours) : null),
+      p_rate:job.rental_hourly_snapshot ?? (rental ? rentalRecoveryRate(rental) : null),
       p_rental:job.rental_id ?? rental?.id ?? null,p_expected_status:job.status
     })});
   },null,"Save completed job",back);
@@ -4868,7 +4971,7 @@ function openLedgerJobForm(job = null,prefill = {},back = null,wizard = false){
       row.working_minutes = minutes === "" ? null : Number(minutes);
       row.review_state = row.working_minutes == null ? "unverified" : "confirmed";
       row.rental_hourly_snapshot = job?.rental_hourly_snapshot ??
-        (rental ? Number((rental.fixed_cost / rental.planned_hours).toFixed(4)) : null);
+        (rental ? rentalRecoveryRate(rental) : null);
     }
     if(job){
       const saved = await sbUser("fl2_jobs?id=eq." + encodeURIComponent(job.id) + "&user_id=eq." +
@@ -4970,6 +5073,10 @@ function renderRentalEditor(title,fields,save,submitLabel){
     h(rentalPageHeader(title) + ledgerForm("rental-editor",fields,submitLabel));
     focusRentalPage();
     const form = document.getElementById("rental-editor");
+    const manage = document.getElementById("rental-manage-vehicle");
+    if(manage) manage.onclick = () => openVehicleSettings(() => {
+      if(form.isConnected) fillRentalVehicle(form.elements.vehicle,form.elements.vehicle.dataset.original,calcCfg.vehicle?.name);
+    },true);
     wireLedgerForm(form,user,save,submitLabel,() => {
       tdLedger = null;
       if(form.isConnected){ popScreen(); focusRentalPage(); }
@@ -4977,27 +5084,46 @@ function renderRentalEditor(title,fields,save,submitLabel){
     });
   });
 }
+function rentalVehicleOptions(original,selected = original || calcCfg.vehicle?.name){
+  const names = [...new Set([calcCfg.vehicle?.name,original].filter(Boolean))];
+  return (names.length ? '' : '<option value="">Choose a vehicle</option>') + names.map(name =>
+    '<option value="' + esc(name) + '"' + (name === selected ? " selected" : "") + '>' +
+      esc(name) + '</option>').join("");
+}
+function fillRentalVehicle(select,original,selected){
+  select.innerHTML = rentalVehicleOptions(original,selected);
+}
 function openLedgerRental(rental = null){
-  const editable = ["starts_on","ends_before","fixed_cost","vehicle_name","repayment_required"];
+  const editable = ["starts_on","ends_before","fixed_cost","planned_hours","vehicle_name","repayment_required"];
   renderRentalEditor(rental ? "Edit rental period" : "Add rental period",
     ledgerInput("start","First rental day","date",rental?.starts_on || todayNY(),"required") +
     ledgerInput("end","Last rental day","date",rental ? dateOffset(rental.ends_before,-1) : "","required") +
-    ledgerInput("vehicle","Car","text",rental?.vehicle_name || calcCfg.vehicle?.name,'required maxlength="80"') +
+    '<label class="field" for="ledger-vehicle">Vehicle</label><select id="ledger-vehicle" name="vehicle" required data-original="' +
+      esc(rental?.vehicle_name || "") + '">' + rentalVehicleOptions(rental?.vehicle_name) + '</select>' +
+    '<button type="button" class="quiet-link" id="rental-manage-vehicle">' +
+      (calcCfg.vehicle?.name ? "Manage vehicle" : "Set up vehicle") + '</button>' +
     ledgerInput("amount","Total rental cost ($)","number",rental?.fixed_cost,
       'required min="0" max="9999999999.99" step="0.01"') +
+    ledgerInput("hours","Planned working hours","number",rental?.planned_hours ??
+      round3(Number(activeQuoteRental()?.planned_hours ?? calcCfg.targetHours)),
+      'required min="0.001" max="9999999.999" step="0.001"') +
     '<label class="rental-switch">I need to pay this back<input name="repayment" type="checkbox" role="switch"' +
     (rental?.repayment_required ? " checked" : "") + '></label>',
     async (data,user) => {
       const startsOn = data.get("start"), endsOn = data.get("end");
-      const vehicle = data.get("vehicle").trim();
+      const vehicle = data.get("vehicle");
+      const hours = Number(data.get("hours"));
       if(endsOn < startsOn) throw new Error("The last rental day must be on or after the first.");
-      if(!vehicle) throw new Error("Enter the car name.");
+      if(!vehicle || ![calcCfg.vehicle?.name,rental?.vehicle_name].includes(vehicle)){
+        throw new Error("Choose a saved vehicle.");
+      }
+      if(!Number.isFinite(hours) || hours < 0.001 || hours > 9999999.999) throw new Error("Enter valid planned working hours.");
       const endsBefore = dateOffset(endsOn,1);
       if(tdLedger?.rentals.some(row => row.id !== rental?.id && startsOn < row.ends_before && endsBefore > row.starts_on)){
         throw new Error("These dates overlap another rental period.");
       }
       const values = {starts_on:startsOn,ends_before:endsBefore,vehicle_name:vehicle,
-        fixed_cost:Number(data.get("amount")),repayment_required:data.has("repayment")};
+        fixed_cost:Number(data.get("amount")),planned_hours:hours,repayment_required:data.has("repayment")};
       if(rental){
         const original = new URLSearchParams({id:"eq." + rental.id,user_id:"eq." + user});
         editable.forEach(key => original.set(key,rental[key] == null ? "is.null" :
@@ -5007,7 +5133,7 @@ function openLedgerRental(rental = null){
       } else {
         const [row] = await saveRentalRow("fl2_rentals?on_conflict=user_id,starts_on","POST",
           "resolution=ignore-duplicates,return=representation",
-          {...values,user_id:user,planned_hours:calcCfg.targetHours,hourly_goal:calcCfg.earningsTarget}) || [];
+          {...values,user_id:user,hourly_goal:calcCfg.earningsTarget}) || [];
         if(!row) throw new Error("A rental already starts on that date. Refresh and try again.");
       }
     },"Save rental period");

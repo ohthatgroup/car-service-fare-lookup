@@ -137,7 +137,7 @@ test("repayment math subtracts operating costs and payments already made and cap
   assert.equal(run('rentalReadyToPay(tdLedger.rentals[0],"2026-11-28",200)'), 0);
 });
 
-test("editing a rental writes an exclusive end date and leaves planned hours intact", async () => {
+test("editing a rental writes an exclusive end date and the chosen planned hours", async () => {
   const { run } = loadRentals([rental()]);
   run(`
     renderRentalEditor = (title, fields, save) => { globalThis.editor = { title, fields, save }; };
@@ -150,7 +150,7 @@ test("editing a rental writes an exclusive end date and leaves planned hours int
   assert.match(run("editor.fields"), /name="end" type="date" value="2026-12-20"/);
   assert.match(run("editor.fields"), /name="repayment" type="checkbox" role="switch" checked/);
   const data = new Map([
-    ["start", "2026-11-23"], ["end", "2026-12-20"], ["vehicle", "Suburban LT"], ["amount", "2500"],
+    ["start", "2026-11-23"], ["end", "2026-12-20"], ["vehicle", "Suburban LT"], ["amount", "2500"], ["hours", "150"],
   ]);
   await run("editor.save")(data, "owner");
   const update = run("rentalWrite");
@@ -159,7 +159,8 @@ test("editing a rental writes an exclusive end date and leaves planned hours int
   assert.equal(query.get("user_id"), "eq.owner");
   assert.equal(update.body.ends_before, "2026-12-21");
   assert.equal(update.body.repayment_required, false);
-  assert.equal(Object.hasOwn(update.body, "planned_hours"), false);
+  assert.equal(update.body.planned_hours, 150);
+  assert.equal(query.get("planned_hours"), "eq.160");
 });
 
 test("a Community outage leaves the fare catalog usable", async () => {
@@ -189,4 +190,73 @@ test("Aximote day sync uses New York midnight across daylight saving changes", (
     const range = run(`aximoteDayRange("${date}")`);
     assert.equal((Date.parse(range.until) - Date.parse(range.since)) / 3600000, hours);
   }
+});
+
+test("the active rental supplies the same rate to Quotes and Home", () => {
+  const { run } = loadRentals([
+    rental({ starts_on:"2026-11-23", ends_before:"2026-12-21", fixed_cost: 2350, planned_hours: 100 }),
+  ]);
+  assert.equal(run("activeQuoteRental().id"), "rental-1");
+  assert.equal(run("calcRates(calcCfg,activeQuoteRental()).vehiclePerHr"), 23.5);
+  assert.equal(run('effectiveRentalRate({business_date:"2026-11-28"},tdLedger)'), 23.5);
+  assert.equal(run('effectiveRentalRate({business_date:"2026-11-28",rental_hourly_snapshot:15.625},tdLedger)'), 15.625);
+  run('todayNY = () => "2026-12-21"');
+  assert.equal(run("activeQuoteRental()"), null);
+  assert.equal(run("calcRates(calcCfg,activeQuoteRental()).vehiclePerHr"), 15.63);
+});
+
+test("quotes wait for rental settings independently of the rest of the ledger", async () => {
+  const { run } = loadRentals([]);
+  run(`
+    tdLedger = null;
+    calcReset();
+    tdFetch = async () => [{id:"active", starts_on:"2026-11-20", ends_before:"2026-12-01",
+      fixed_cost:2000, planned_hours:100}];
+  `);
+  assert.equal(run("calcQuoteReady({hours:2,miles:40})"), false);
+  await run('fetchQuoteRentals("owner",tdLoadToken)');
+  assert.equal(run("calcQuoteReady({hours:2,miles:40})"), true);
+  assert.equal(run("calcRates(calcCfg,activeQuoteRental()).vehiclePerHr"), 20);
+});
+
+test("the community card returns to the route form without dropping typed driving details", () => {
+  const { run } = loadRentals([]);
+  run(`
+    calc = {from:"Monsey",to:"Williamsburg",miles:40,hours:2,extras:[]};
+    sel = {from:"Monsey",to:"Williamsburg",trip:"round",wait:{amount:"45",hours:1,unit:"hour"},
+      addons:[{name:"Toll",amount:"10"}]};
+    computeQuote = () => ({complex:false,total:160});
+    renderRouteRates = () => { view = "quote-rates"; };
+    openCalcFromQuote();
+  `);
+  assert.equal(run("view"), "quote-rates");
+  assert.deepEqual(Array.from(run("[calc.miles,calc.hours,calc.mode,calc.adjustedFare,calc.waitHours,calc.tolls]")),
+    [40,2,"round",160,1,10]);
+});
+
+test("rental vehicle options use the saved profile and preserve the recorded rental name", () => {
+  const { run } = loadRentals([]);
+  run('calcCfg.vehicle = {name:"New SUV"}');
+  const options = run('rentalVehicleOptions("Previous SUV")');
+  assert.match(options, /value="New SUV"/);
+  assert.match(options, /value="Previous SUV" selected/);
+  assert.doesNotMatch(run("rentalVehicleOptions()"), /Previous SUV/);
+});
+
+test("rental recovery shows worked hours at the recorded rates before linking to payments", () => {
+  const { run, document } = loadRentals([rental()]);
+  run(`
+    tdLedger.jobs = [
+      {business_date:"2026-11-28",status:"completed",working_minutes:90,rental_hourly_snapshot:20},
+      {business_date:"2026-11-28",status:"completed",working_minutes:60,rental_hourly_snapshot:10}
+    ];
+    openDrawer = (title,html) => { globalThis.recovery = {title,html}; };
+    wireRentalFunding("2026-11-28",null,tdDay("2026-11-28"));
+  `);
+  document.getElementById("td-rental-paid").onclick();
+  const { title, html } = run("recovery");
+  assert.equal(title,"Rental recovery");
+  assert.ok(html.includes("1h 30m × $20/hr"));
+  assert.match(html,/Total recovery<\/span><b>\$40\.00/);
+  assert.match(html,/Rental payments/);
 });
