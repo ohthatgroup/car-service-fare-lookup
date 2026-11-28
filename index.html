@@ -3414,7 +3414,7 @@ $modal.addEventListener("keydown",event => {
 
 function todayNY(){const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k).value;return g("year")+"-"+g("month")+"-"+g("day")}
 let tdDate=todayNY(), reviewFlowDate=null, todayTab="trips", todayPeriod="day";
-function tdMoney(n,d=0){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:d,maximumFractionDigits:2}).format(n)}
+function tdMoney(n,d=0,max=2){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:d,maximumFractionDigits:max}).format(n)}
 
 const LEDGER_VIEWS = ["today","jobs","money","account-rentals","account-rental-payments"];
 const MANUAL_FUEL = "manual_day_fuel";
@@ -3916,7 +3916,7 @@ function rentalRecoveryRows(entries){
     if(rate != null && minutes) byRate.set(rate,(byRate.get(rate) || 0) + minutes);
   }
   return [...byRate].sort(([a],[b]) => a - b).map(([rate,minutes]) =>
-    tdLine((minutes < 0 ? "−" : "") + driveTimeLabel(Math.abs(minutes)) + " × " + tdMoney(rate) + "/hr",
+    tdLine((minutes < 0 ? "−" : "") + driveTimeLabel(Math.abs(minutes)) + " × " + tdMoney(rate,0,4) + "/hr",
       tdMoney(minutes / 60 * rate,2))).join("");
 }
 function wireRentalFunding(date,period,summary){
