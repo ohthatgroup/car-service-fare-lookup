@@ -463,6 +463,16 @@
   .quote-result-card .day-total{margin:0 0 12px}
   .quote-result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
   .quote-result-actions button{margin:0;min-height:44px}
+  .fare-actions{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:8px;margin:0 0 18px}
+  .fare-actions .btn{margin:0;min-height:44px}
+  .fare-community{margin:20px 0 8px}
+  .fare-community h2{margin:0 0 8px}
+  .fare-community .tdmuted{flex-shrink:0}
+  .rate-draft-route{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+  .rate-draft .field{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .rate-draft .field small{color:var(--muted);font-weight:400;text-align:end}
+  .rate-draft .rate-rule{margin-top:14px}
+  .rate-draft fieldset{padding:0;margin:0;border:0}
   .settings-heading{margin:16px 0 7px;font-size:14px;color:var(--muted)}
   .drawer-search{position:sticky;top:52px;background:var(--glass-sheet);z-index:2;padding:3px 0}
   :focus-visible{outline:2px solid var(--link); outline-offset:2px}
@@ -1052,6 +1062,9 @@ async function loadData(){
   fares.forEach(r => { set.add(r.from_place); set.add(r.to_place); });
   places = [...set];
   seedFareAliases();
+  updateCommunityCount();
+}
+function updateCommunityCount(){
   const badge = document.getElementById("community-count");
   if(badge){ badge.textContent = proposals.length; badge.classList.toggle("hidden", proposals.length === 0); }
 }
@@ -1656,12 +1669,14 @@ function renderRouteRateList(from,to){
   const list = document.getElementById("route-rate-list");
   const sheet = findFare(from,to);
   const history = routeCalculatedRates(from,to);
-  list.hidden = !sheet && !history.length;
-  list.innerHTML = (sheet ? detailRow("quote-sheet","Community rate",printedMoney(sheet.fare.price)) : "") +
+  list.innerHTML = (sheet ? detailRow("quote-sheet","Community rate",printedMoney(sheet.fare.price)) :
+    detailRow("quote-add-price","Add a community rate")) +
     history.map((row,index) => detailRow("quote-history-" + index,
       "Calculated rate" + (row.date ? " · " + fmtDateShort(row.date) : ""),money(row.fare))).join("");
   const sheetButton = document.getElementById("quote-sheet");
   if(sheetButton) sheetButton.onclick = () => openQuoteFromCalc(from,to,"oneway",renderRouteRates,"Rates");
+  const add = document.getElementById("quote-add-price");
+  if(add) add.onclick = () => openAddDrawer({from,to});
   history.forEach((row,index) => {
     document.getElementById("quote-history-" + index).onclick = () => startCalculatedQuote(from,to,row);
   });
@@ -1682,7 +1697,7 @@ function renderRouteRates(){
   }
   calcStage = "details";
   h(quoteRouteHeader() + '<div class="list rate-list" id="route-rate-list"></div>' +
-    calcFormMarkup() + (!findFare(from,to) ? '<button class="quiet-link quote-secondary" id="quote-add-price">Add a community rate</button>' : ''));
+    calcFormMarkup());
   wireQuoteRoute();
   renderRouteRateList(from,to);
   wireCalcForm(() => {
@@ -1691,8 +1706,6 @@ function renderRouteRates(){
     calcStage = "result";
     renderCalc();
   });
-  const add = document.getElementById("quote-add-price");
-  if(add) add.onclick = () => openAddDrawer({from,to});
   if(calcUser && !tdLedger && !tdLoading && !tdError) tdLoad();
 }
 function startCalculatedQuote(from = null,to = null,saved = null){
@@ -1799,23 +1812,34 @@ function renderSharedFare(fare){
     } else { sel = {}; renderPlacePicker(1); }
   };
 }
+function fareActions(shareId){
+  return '<div class="fare-actions"><button type="button" class="btn" id="' + shareId + '">Share fare</button>' +
+    '<button type="button" class="btn secondary" id="new-fare">New fare</button></div>';
+}
+function startNewFare(){
+  quoteFromCalc = false;
+  screenStack = [];
+  backTarget = "step1";
+  sel = {};
+  calcReset();
+  renderPlacePicker(1);
+}
 function renderQuote(){
   view = "quote"; setStep(3);
   const { fare } = sel.resolved;
   const o = optionsApply();
   h(
     fareCardMarkup({from:sel.from,to:sel.to,round:sel.trip === "round",vehicle:calcCfg.vehicle},"q-price",
-      '<button class="btn" id="share">Share fare</button>',"q-breakdown") +
+      "","q-breakdown") + fareActions("share") +
     (o.hasRT ? '<label class="toggle-row"><input type="checkbox" id="fare-trip-type"' +
       (sel.trip === "round" ? ' checked' : '') + '> Round trip</label>' : '') +
     (o.minivan ? '<label class="toggle-row"><input type="checkbox" id="opt-minivan"> Mini van <span class="amt">+' + money(miniVanAddition(plainPrice(fare.price), fare.from_place, sel.trip)) + "</span></label>" : "") +
     (o.airport ? '<label class="toggle-row"><input type="checkbox" id="opt-airport"> Airport pickup <span class="amt">+' + money(airportFee(fare.from_place)) + "</span></label>" : "") +
     '<div class="list simple-space">' + detailRow("customize","Adjust this quote") +
     detailRow("takehome","Calculate from miles and time") + '</div>' +
-    '<div id="q-suggest"></div>' +
-    ((fare.origin === "community" || fare.note) ? '<div class="note-line">' +
-      [fare.origin === "community" ? "Community price" : "", fare.note ? esc(fare.note) : ""].filter(Boolean).join(" · ") + "</div>" : "") +
-    '<button class="quiet-link" id="new-rate">New fare</button>'
+    '<section class="fare-community" aria-labelledby="q-community-label"><h2 class="section-title" id="q-community-label">Community rate</h2>' +
+    '<div class="list" id="q-suggest"></div>' +
+    (fare.note ? '<div class="note-line">' + esc(fare.note) + '</div>' : '') + '</section>'
   );
   const tripType = document.getElementById("fare-trip-type");
   if(tripType) tripType.onchange = () => { sel.trip = tripType.checked ? "round" : "oneway"; renderQuote(); document.getElementById("fare-trip-type").focus(); };
@@ -1831,7 +1855,7 @@ function renderQuote(){
     openShareFare(e.currentTarget,{from:sel.from,to:sel.to,round:sel.trip === "round",
       amount:priceStr,lines:q.lines.filter(line => line.label !== "List price"),vehicle:calcCfg.vehicle});
   });
-  document.getElementById("new-rate").addEventListener("click", () => { quoteFromCalc = false; inFlow = false; sel = {}; renderPlacePicker(1); });
+  document.getElementById("new-fare").onclick = startNewFare;
   document.getElementById("customize").addEventListener("click", () => openCustomizeDrawer(refreshQuote));
   document.getElementById("takehome").addEventListener("click", openCalcFromQuote);
   refreshQuote();
@@ -1851,15 +1875,11 @@ function refreshQuote(){
   }
   const bd = document.getElementById("q-breakdown");
   bd.innerHTML = q.complex ? "" : fareBreakdownMarkup(q.lines.filter(line => line.label !== "List price"));
-  const open = proposals.find(p => p.fare_id === fare.id);
-  const sg = document.getElementById("q-suggest");
-  if(open){
-    sg.innerHTML = '<button class="propose-link" id="to-pending">Price change pending · ' + open.votes + " of " + VOTES_NEEDED + " votes</button>";
-    document.getElementById("to-pending").addEventListener("click", renderPending);
-  } else {
-    sg.innerHTML = '<button class="propose-link" id="suggest">Suggest a new fare-sheet price</button>';
-    document.getElementById("suggest").addEventListener("click", openSuggestDrawer);
-  }
+  const proposal = proposals.find(p => p.fare_id === fare.id);
+  const target = document.getElementById("q-suggest");
+  target.innerHTML = proposal ? detailRow("q-rate-change","Price change pending",proposal.votes + " of " + VOTES_NEEDED) :
+    detailRow("q-rate-change","Suggest a rate");
+  document.getElementById("q-rate-change").onclick = () => openSuggestDrawer(fare);
 }
 
 function renderFlatbush(base){
@@ -1875,8 +1895,7 @@ function renderFlatbush(base){
     '<div class="q-summary" id="fb-summary"></div>' +
     '<div id="fb-breakdown"></div>' +
     '<button class="btn secondary" id="customize">Customize price</button>' +
-    '<div class="drawer-actions"><button class="btn" id="share">Share price</button>' +
-    '<button class="btn secondary" id="new-rate">New rate</button></div>'
+    fareActions("share")
   );
   const upd = () => {
     const r = document.getElementById("fb-row").value;
@@ -1905,7 +1924,7 @@ function renderFlatbush(base){
     if(amount) openShareFare(event.currentTarget,{from:base,to:zoneLabel(base) + " · " + sel.fb.row + " × " + sel.fb.col,
       amount,vehicle:calcCfg.vehicle});
   });
-  document.getElementById("new-rate").addEventListener("click", () => { inFlow = false; sel = {}; renderPlacePicker(1); });
+  document.getElementById("new-fare").onclick = startNewFare;
   document.getElementById("customize").addEventListener("click", () => openCustomizeDrawer(upd));
   document.getElementById("fb-price").addEventListener("click", () => openCustomizeDrawer(upd));
 }
@@ -1957,82 +1976,152 @@ function closeDrawer(keepReview = false){
 function openDetails(){
   openDrawer("Details", DETAILS_HTML);
 }
-function openAddDrawer(prefill){
-  prefill = prefill || {};
-  const dl = '<datalist id="places-dl">' + places.map(p => "<option value=\"" + esc(p) + "\">").join("") + "</datalist>";
-  openDrawer("Add a price",
-    '<div class="sub">Goes live right away for everyone.</div>' + dl +
-    '<label class="field" for="f-from">From</label><input type="text" id="f-from" list="places-dl" value="' + esc(prefill.from || "") + '" placeholder="Where from?">' +
-    '<label class="field" for="f-to">To</label><input type="text" id="f-to" list="places-dl" value="' + esc(prefill.to || "") + '" placeholder="Where to?">' +
-    '<label class="field" for="f-cat">Fare category</label><select id="f-cat"></select>' +
-    '<label class="field" for="f-price">One-way price</label><input type="text" id="f-price" inputmode="decimal" placeholder="$85">' +
-    '<label class="field" for="f-rt">Round trip price (optional)</label><input type="text" id="f-rt" inputmode="decimal" placeholder="$130">' +
-    '<div class="error hidden" id="f-err"></div>' +
-    '<button class="btn" id="f-save">Add a price</button>');
-  const catSel = document.getElementById("f-cat");
-  const fillCats = () => {
-    const f = document.getElementById("f-from").value.trim(), t = document.getElementById("f-to").value.trim();
-    catSel.innerHTML = categoriesFor(f, t).map(c => "<option>" + esc(c) + "</option>").join("");
-  };
-  fillCats();
-  document.getElementById("f-from").addEventListener("change", fillCats);
-  document.getElementById("f-to").addEventListener("change", fillCats);
-  document.getElementById("f-save").addEventListener("click", async () => {
-    const from = resolvePlace(document.getElementById("f-from").value.trim());
-    const to = resolvePlace(document.getElementById("f-to").value.trim());
-    const cat = catSel.value;
-    let price = document.getElementById("f-price").value.trim();
-    const rt = document.getElementById("f-rt").value.trim();
-    const err = document.getElementById("f-err");
-    err.classList.add("hidden");
-    if(!from || !to || !price){ err.textContent = "From, To, and price are all needed."; err.classList.remove("hidden"); return; }
-    if(from === to){ err.textContent = "From and To are the same place."; err.classList.remove("hidden"); return; }
-    if(!price.startsWith("$")) price = "$" + price;
-    let rec = { from_place: from, to_place: to, category: cat, price, round_trip: rt ? (rt.startsWith("$") ? rt : "$" + rt) : null, note: null, origin: "community" };
-    if(bases.includes(to) && !bases.includes(from)) rec = { from_place: to, to_place: from, category: cat, price, round_trip: rec.round_trip, note: null, origin: "community" };
-    try {
-      await sb("fares", { method: "POST", headers: { "Prefer": "return=representation" }, body: JSON.stringify(rec) });
-    } catch(e) {
-      if(!/409|duplicate|unique/i.test(e.message)){ err.textContent = "Couldn't save. Try again."; err.classList.remove("hidden"); return; }
-    }
-    await loadData();
-    closeDrawer();
-    sel.from = from; sel.to = to;
-    const res = findFare(from, to);
-    if(res){ quoteFromCalc = false; sel.resolved = res; sel.trip = "oneway"; sel.minivan = false; sel.airport = false; sel.customPrice = null; inFlow = true; renderQuote(); }
-    else renderPlacePicker(1);
-  });
+function communityRateField(name,label,current){
+  const field = ledgerInput(name,label,"number",null,'min="0.01" max="9999999999.99" step="0.01"' +
+    (name === "one-way" && current === undefined ? " required" : ""));
+  if(current === undefined) return field;
+  return field.replace("</label>",'<small>' + (current ? "Current " + esc(printedMoney(current)) : "No current rate") +
+    '</small></label>');
 }
-
-/* ---------- Suggest a change ---------- */
-function openSuggestDrawer(){
-  const { fare } = sel.resolved;
-  openDrawer("Propose a change",
-    '<div class="sub">' + esc(fare.from_place) + " → " + esc(fare.to_place) + " is " + esc(fare.price) + " now. Your proposal applies when its net score reaches " + VOTES_NEEDED + " votes.</div>" +
-    '<label class="field" for="s-price">New one-way price</label><input type="text" id="s-price" inputmode="decimal" placeholder="$90">' +
-    '<label class="field" for="s-rt">New round trip price (optional)</label><input type="text" id="s-rt" inputmode="decimal" placeholder="">' +
-    '<div class="error hidden" id="s-err"></div>' +
-    '<button class="btn" id="s-save">Post proposal</button>');
-  document.getElementById("s-save").addEventListener("click", async () => {
-    let price = document.getElementById("s-price").value.trim();
-    const rt = document.getElementById("s-rt").value.trim();
-    const err = document.getElementById("s-err");
-    err.classList.add("hidden");
-    if(!price){ err.textContent = "Enter the new price."; err.classList.remove("hidden"); return; }
-    if(!price.startsWith("$")) price = "$" + price;
-    if(proposals.some(p => p.fare_id === fare.id)){
-      err.textContent = "A change for this route is already pending."; err.classList.remove("hidden"); return;
-    }
+function openCommunityRateForm(title,fields,submitLabel,submit,back = null){
+  openDrawer(title,ledgerForm("community-rate-form",fields,submitLabel),back);
+  const form = document.getElementById("community-rate-form");
+  const button = form.querySelector('button[type="submit"]');
+  const error = form.querySelector('[role="alert"]');
+  form.classList.add("rate-draft");
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if(button.disabled) return;
+    button.disabled = true;
+    error.hidden = true;
     try {
-      await sb("proposals", { method: "POST", body: JSON.stringify({
-        fare_id: fare.id, new_price: price,
-        new_round_trip: rt ? (rt.startsWith("$") ? rt : "$" + rt) : null
-      })});
-    } catch(e){ err.textContent = "Couldn't post. Try again."; err.classList.remove("hidden"); return; }
-    await loadData();
+      await submit(new FormData(form),form);
+    } catch(failure){
+      error.textContent = failure.message.startsWith("DB ") || failure instanceof TypeError ?
+        "Couldn’t save the rate. Try again." : failure.message;
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+function communityRateChanges(fare,proposal){
+  const changed = (label,current,next) => '<div class="change">' + esc(label) + ' · ' +
+    (current ? esc(printedMoney(current)) + ' → ' : '') + '<b>' + esc(printedMoney(next)) + '</b></div>';
+  const oneWay = proposal.new_price !== fare.price ? changed("One way",fare.price,proposal.new_price) : "";
+  return oneWay + (proposal.new_round_trip ? changed("Round trip",fare.round_trip,proposal.new_round_trip) : "");
+}
+function openRateProposal(fare,proposal,submitted = false){
+  openDrawer(submitted ? "Suggestion posted" : "Price change pending",
+    '<div class="rate-draft-route">' + esc(fare.from_place) + ' → ' + esc(fare.to_place) + '</div>' +
+    communityRateChanges(fare,proposal) +
+    '<p>' + proposal.votes + ' of ' + VOTES_NEEDED + ' net votes needed to update the rate.</p>' +
+    '<button type="button" class="btn" id="view-rate-votes">View community votes</button>');
+  document.getElementById("view-rate-votes").onclick = () => {
     closeDrawer();
-    renderPending();
-  });
+    goMenu("community");
+    document.getElementById("community-proposal-" + proposal.id)?.scrollIntoView({block:"center"});
+  };
+}
+function openSuggestDrawer(fare,back = null){
+  const pending = proposals.find(p => p.fare_id === fare.id);
+  if(pending){ openRateProposal(fare,pending); return; }
+  const route = sel.resolved?.fare.id === fare.id ? [sel.from,sel.to] : [fare.from_place,fare.to_place];
+  openCommunityRateForm("Suggest a rate",
+    '<div class="rate-draft-route">' + route.map(esc).join(" → ") + '</div>' +
+    communityRateField("one-way","New one-way price",fare.price) +
+    communityRateField("round-trip","New round-trip price",fare.round_trip ?? null) +
+    '<p class="rate-rule">The community rate changes at ' + VOTES_NEEDED + ' net votes.</p>',
+    "Post suggestion",async (data,form) => {
+      const oneWay = data.get("one-way"), roundTrip = data.get("round-trip");
+      const price = oneWay ? money(Number(oneWay)) : fare.price;
+      const round = roundTrip ? money(Number(roundTrip)) : null;
+      const newPrice = printedMoney(price) === printedMoney(fare.price) ? fare.price : price;
+      const newRound = printedMoney(round) === printedMoney(fare.round_trip) ? null : round;
+      if(newPrice === fare.price && !newRound) throw new Error("Enter a different one-way or round-trip price.");
+      let proposal;
+      try {
+        [proposal] = await sb("proposals",{method:"POST",headers:{Prefer:"return=representation"},
+          body:JSON.stringify({fare_id:fare.id,new_price:newPrice,new_round_trip:newRound})});
+        proposals.unshift({...proposal,fare});
+        updateCommunityCount();
+      } catch(failure){
+        if(!failure.message.startsWith("DB 409")) throw failure;
+        await loadData();
+        proposal = proposals.find(p => p.fare_id === fare.id);
+        if(!proposal) throw failure;
+        if(form.isConnected){
+          if(view === "quote") refreshQuote();
+          openRateProposal(fare,proposal);
+        }
+        return;
+      }
+      if(!form.isConnected) return;
+      if(view === "quote") refreshQuote();
+      openRateProposal(fare,proposal,true);
+    },back);
+}
+function openAddDrawer(prefill = {}){
+  const dl = '<datalist id="community-stops">' + places.map(place => '<option value="' + esc(place) + '">').join("") + '</datalist>';
+  openCommunityRateForm("Add a community rate",
+    dl + ledgerInput("from","Pickup","text",prefill.from,'required maxlength="250" list="community-stops"') +
+    ledgerInput("to","Drop-off","text",prefill.to,'required maxlength="250" list="community-stops"') +
+    '<p class="rate-rule" id="community-existing" hidden>This route already has a community rate.</p>' +
+    '<fieldset id="community-new-prices" aria-label="New route pricing">' +
+    '<label class="field" for="community-category">Fare category</label><select name="category" id="community-category"></select>' +
+    communityRateField("one-way","One-way price") +
+    ledgerInput("round-trip","Round-trip price (optional)","number",null,'min="0.01" max="9999999999.99" step="0.01"') +
+    '<p class="rate-rule">New routes are published to the fare sheet.</p></fieldset>',
+    "Publish rate",async (data,form) => {
+      const from = resolvePlace(data.get("from").trim()), to = resolvePlace(data.get("to").trim());
+      if(!from || !to) throw new Error("Enter a pickup and drop-off.");
+      if(placeKey(from) === placeKey(to)) throw new Error("Choose two different stops.");
+      const showExisting = existing => {
+        if(form.isConnected) openSuggestDrawer(existing.fare,() => openAddDrawer({from,to}));
+      };
+      const existing = findFare(from,to);
+      if(existing){ showExisting(existing); return; }
+      const reverse = bases.includes(to) && !bases.includes(from);
+      const round = data.get("round-trip");
+      try {
+        const [added] = await sb("fares",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({
+          from_place:reverse ? to : from,to_place:reverse ? from : to,category:data.get("category"),
+          price:money(Number(data.get("one-way"))),round_trip:round ? money(Number(round)) : null,origin:"community"
+        })});
+        fares.push(added);
+        places = [...new Set([...places,from,to])];
+      } catch(failure){
+        if(!failure.message.startsWith("DB 409")) throw failure;
+        await loadData();
+        const duplicate = findFare(from,to);
+        if(!duplicate) throw failure;
+        showExisting(duplicate);
+        return;
+      }
+      if(!form.isConnected) return;
+      closeDrawer();
+      selectQuoteRoute(from,to);
+    });
+  const form = document.getElementById("community-rate-form");
+  const fillCategories = () => {
+    const select = form.elements.category;
+    const selected = select.value;
+    select.innerHTML = categoriesFor(form.elements.from.value.trim(),form.elements.to.value.trim())
+      .map(category => '<option>' + esc(category) + '</option>').join("");
+    if([...select.options].some(option => option.value === selected)) select.value = selected;
+  };
+  const updateRoute = () => {
+    const from = form.elements.from.value.trim(), to = form.elements.to.value.trim();
+    const existing = !!(from && to && findFare(from,to));
+    const prices = form.querySelector("#community-new-prices");
+    prices.hidden = prices.disabled = existing;
+    form.querySelector("#community-existing").hidden = !existing;
+    form.querySelector('button[type="submit"]').textContent = existing ? "Suggest a rate" : "Publish rate";
+  };
+  form.elements.from.onchange = form.elements.to.onchange = fillCategories;
+  form.elements.from.oninput = form.elements.to.oninput = updateRoute;
+  fillCategories();
+  updateRoute();
 }
 
 /* ---------- Pending changes ---------- */
@@ -2041,16 +2130,15 @@ function renderPending(){
   const mine = myVotes();
   const sorted = [...proposals].sort((a, b) => b.votes - a.votes);
   h('<header class="simple-head"><h1>Community</h1></header>' +
-    '<div class="list">' + detailRow("b-addprice","Add a price") + detailRow("b-aliases","Stops & aliases") + '</div>' +
+    '<div class="list">' + detailRow("b-addprice","Add a community rate") + detailRow("b-aliases","Stops & aliases") + '</div>' +
     '<div class="group-label">Open votes</div>' +
     (sorted.length ? sorted.map(p => {
       const f = p.fare || {};
       const my = mine[p.id] || 0;
       const pct = Math.max(0, Math.min(100, Math.round(p.votes / VOTES_NEEDED * 100)));
-      return '<div class="card">' +
+      return '<div class="card" id="community-proposal-' + esc(p.id) + '">' +
         '<div class="route">' + esc(f.from_place) + " → " + esc(f.to_place) + "</div>" +
-        '<div class="change">' + esc(f.price) + " → <b>" + esc(p.new_price) + "</b>" +
-          (p.new_round_trip ? " · round trip " + esc(p.new_round_trip) : "") + "</div>" +
+        communityRateChanges(f,p) +
         '<div class="vote-row"><span class="bar"><i style="width:' + pct + '%"></i></span>' +
         '<span class="votes">' + p.votes + " of " + VOTES_NEEDED + "</span></div>" +
         '<div class="vote-btns">' +
@@ -2525,8 +2613,7 @@ function renderCalc(){
     const customerLines = customerCalcLines(result);
     h('<header class="simple-head"><h1>Fare</h1></header><div id="c-result">' +
       fareCardMarkup({from:calc.from,to:calc.to,round:calc.mode === "round",amount:money(result.fare),
-        lines:customerLines,vehicle:calcCfg.vehicle},"c-fare-show",
-        '<button class="btn" id="c-share-result">Share fare</button>') + '</div>' +
+        lines:customerLines,vehicle:calcCfg.vehicle},"c-fare-show") + '</div>' + fareActions("c-share-result") +
       '<div class="quote-result-actions"><button class="btn secondary" id="c-customize">Edit miles &amp; time</button>' +
       '<button class="btn secondary" id="c-job">Save quote</button></div>' +
       '<h2 class="quote-metric-heading">Driver estimate</h2><div class="list">' +
@@ -2538,6 +2625,7 @@ function renderCalc(){
     document.getElementById("c-share-result").onclick = event => openShareFare(event.currentTarget,{
       from:calc.from,to:calc.to,round:calc.mode === "round",amount:money(result.fare),lines:customerLines,vehicle:calcCfg.vehicle
     });
+    document.getElementById("new-fare").onclick = startNewFare;
     const edit = document.getElementById("c-customize");
     edit.textContent = result.hourly ? "Edit job time" : "Edit miles & time";
     edit.onclick = () => goBackFromCalc();
