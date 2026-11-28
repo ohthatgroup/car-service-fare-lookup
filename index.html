@@ -253,8 +253,6 @@
   #c-result{ margin-top:18px; }
   #topnav.simple-root + #scroll .col{ padding-top:calc(18px + env(safe-area-inset-top)); padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
   @media (max-width:380px){ .simple-head{ gap:6px; } }
-  .ledger-date{ font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px; }
-  .ledger-form .ledger-date{ width:100%; }
   .ledger-form p[role=alert]{ color:var(--danger); }
   .closeout-table{ width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
   .closeout-table td,.closeout-table th{ text-align:left; padding:8px 4px; border-bottom:1px solid var(--border); }
@@ -738,16 +736,36 @@ body[data-view="today"] .simple-head{margin-bottom:19px}
 .fl-job-time-parts button{border:0;padding:0;background:none;color:var(--link);font:inherit;text-align:left;min-height:40px}
 .fl-job-transaction{border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
 .fl-job-transaction>strong{flex:none}
-/* Keep native iOS date and time controls inside the sheet. */
-#sheet-body,.ledger-form,.ledger-form fieldset{min-inline-size:0}
-.ledger-form :is(input,select){max-inline-size:100%;min-inline-size:0}
-.ledger-form :is(input[type="date"],input[type="time"],#home-date-rental){
-  display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;box-sizing:border-box;
-  min-block-size:44px;font-size:16px;
+/* The outer field owns the border and width, including on iOS. */
+.ledger-form,.ledger-form fieldset,.ledger-form :is(input,select){min-inline-size:0}
+.ledger-form :is(input,select){max-inline-size:100%}
+.ledger-temporal{
+  display:block;box-sizing:border-box;inline-size:100%;overflow:hidden;
+  border:1px solid var(--border);border-radius:12px;background:var(--surface);
 }
-.ledger-form input:is([type="date"],[type="time"])::-webkit-date-and-time-value{
-  min-inline-size:0;text-align:start;
+.ledger-temporal:focus-within{outline:2px solid var(--link);outline-offset:2px}
+.ledger-temporal > input{
+  display:block;box-sizing:border-box;inline-size:100%;min-block-size:44px;
+  -webkit-appearance:none;appearance:none;border:0;margin:0;padding:0 12px;
+  background:transparent;color:var(--text);font:inherit;font-size:16px;
 }
+.ledger-temporal > input:focus-visible{outline:none}
+.ledger-temporal > input::-webkit-date-and-time-value{min-inline-size:0;text-align:start}
+#home-date-rental{min-block-size:44px;font-size:16px}
+#modal .sheet:has(.ledger-form-actions){
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#modal .sheet:has(.ledger-form-actions) .sheet-toolbar{flex:none}
+#sheet-body:has(> .ledger-form > .ledger-form-actions),
+.ledger-form:has(> .ledger-form-actions){
+  display:flex;flex-direction:column;min-block-size:0;min-inline-size:0;
+}
+.ledger-form-fields{
+  overflow:auto;overscroll-behavior:contain;min-block-size:0;
+  margin-inline:-5px;padding-inline:5px;padding-block-end:5px;
+}
+.ledger-form-actions{flex:none;padding-block-start:12px}
+.ledger-form-actions .btn{margin-top:0;min-block-size:44px}
 .review-totals h3{font-size:1rem;margin:12px 14px 8px}
 </style>
 </head>
@@ -3679,8 +3697,7 @@ function openHomeCalendar(){
     '<div class="list">' + detailRow("calendar-add-rental","Add rental period") + '</div>' :
     ledgerInput("date",todayPeriod === "week" ? "Date within week" : "Date","date",tdDate,"required");
   openDrawer(rentalMode ? "Choose rental period" : todayPeriod === "week" ? "Choose week" : "Choose date",
-    '<form id="home-date-form" class="ledger-form">' + fields +
-    '<button class="btn" type="submit">Apply</button></form>');
+    ledgerForm("home-date-form",fields,"Apply"));
   const form = document.getElementById("home-date-form");
   const add = document.getElementById("calendar-add-rental");
   if(add) add.onclick = () => openLedgerRental(openHomeCalendar);
@@ -4475,9 +4492,15 @@ function renderLedgerJobs(reload){
 }
 
 function ledgerInput(name,label,type,value,attributes=""){
-  return '<label class="field" for="ledger-' + name + '">' + label + '</label><input id="ledger-' + name +
-    '" name="' + name + '" type="' + type + '"' + (type === "date" ? ' class="ledger-date"' : '') +
-    ' value="' + esc(value ?? "") + '"' + (type === "number" ? ' inputmode="decimal"' : '') + ' ' + attributes + '>';
+  const input = '<input id="ledger-' + name + '" name="' + name + '" type="' + type +
+    '" value="' + esc(value ?? "") + '"' + (type === "number" ? ' inputmode="decimal"' : '') + ' ' + attributes + '>';
+  return '<label class="field" for="ledger-' + name + '">' + label + '</label>' +
+    (type === "date" || type === "time" ? '<div class="ledger-temporal">' + input + '</div>' : input);
+}
+function ledgerForm(id,fields,submitLabel){
+  return '<form class="ledger-form" id="' + id + '"><div class="ledger-form-fields">' + fields +
+    '</div><div class="ledger-form-actions"><p role="alert" hidden></p>' +
+    '<button class="btn" type="submit">' + esc(submitLabel) + '</button></div></form>';
 }
 function openLedgerForm(title,fields,save,onSaved,submitLabel = "Save",back = null){
   const user = calcUser?.id;
@@ -4487,8 +4510,7 @@ function openLedgerForm(title,fields,save,onSaved,submitLabel = "Save",back = nu
     document.getElementById("ledger-form-login").onclick = calcSignInGoogle;
     return;
   }
-  openDrawer(title,'<form class="ledger-form" id="ledger-form">' + fields +
-    '<p role="alert" hidden></p><button class="btn" type="submit">' + esc(submitLabel) + '</button></form>',back);
+  openDrawer(title,ledgerForm("ledger-form",fields,submitLabel),back);
   const form = document.getElementById("ledger-form");
   const submit = form.querySelector('button[type="submit"]');
   const error = form.querySelector("[role=alert]");
