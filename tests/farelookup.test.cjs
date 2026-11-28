@@ -260,3 +260,21 @@ test("rental recovery shows worked hours at the recorded rates before linking to
   assert.match(html,/Total recovery<\/span><b>\$40\.00/);
   assert.match(html,/Rental payments/);
 });
+
+test("Rental Period shows cash ready to pay separately from hours-based recovery", () => {
+  const {run} = loadRentals([rental({fixed_cost:1000, planned_hours:100})], [
+    {source:"manual",amount:80,business_date:"2026-11-24",category:"toll"},
+    {source:"rental_payment",amount:200,business_date:"2026-11-24",notes:"rental-1"},
+  ]);
+  run(`
+    tdLedger.payments = [{received_on:"2026-11-24",amount:620}];
+    tdLedger.jobs = [{business_date:"2026-11-24",status:"completed",fare:700,working_minutes:600}];
+    todayPeriod = "month";
+  `);
+  const sheet = run('todaySheet(tdDay("2026-11-24"),"2026-11-24")');
+  const paymentCard = run('rentalPeriodPaymentCard(tdLedger.rentals[0])');
+  assert.match(sheet, /Rental recovery<\/span><b>−\$100/);
+  assert.doesNotMatch(sheet, /Ready to pay/);
+  assert.match(paymentCard, /Ready to pay<\/span><span class="tdmuted">\$340\.00/);
+  assert.equal(run('rentalPeriodPaymentCard({...tdLedger.rentals[0],repayment_required:false})'), "");
+});

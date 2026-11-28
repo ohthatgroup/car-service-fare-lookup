@@ -3862,7 +3862,8 @@ function rentalsForPeriod(date,period){
   return period.rental ? [period.rental] :
     tdLedger.rentals.filter(row => !period.start || (row.starts_on <= period.end && row.ends_before > period.start));
 }
-function rentalReadyToPay(rental,cutoff,paid){
+function rentalReadyToPay(rental,cutoff,paid = tdSum(tdLedger.expenses.filter(row =>
+  row.source === RENTAL_PAYMENT && row.notes === rental.id && row.business_date <= cutoff),"amount")){
   if(!rental.repayment_required) return null;
   const duringRental = date => date && date >= rental.starts_on && date < rental.ends_before && date <= cutoff;
   const jobs = tdLedger.jobs.filter(row => duringRental(row.business_date) && row.status === "completed");
@@ -3871,6 +3872,11 @@ function rentalReadyToPay(rental,cutoff,paid){
   const operating = [...dates].reduce((sum,day) => sum + tdDay(day).operatingCost,0);
   const collected = tdSum(tdLedger.payments.filter(row => duringRental(row.received_on)), "amount");
   return Math.max(0,Math.min(Number(rental.fixed_cost) - paid,collected - operating - paid));
+}
+function rentalPeriodPaymentCard(rental){
+  if(!rental?.repayment_required) return "";
+  return '<section class="list fl-collect" aria-label="Rental payment">' +
+    detailRow("home-rental-ready","Ready to pay",tdMoney(rentalReadyToPay(rental,todayNY()),2)) + '</section>';
 }
 function rentalPageHeader(title){
   return '<header class="simple-head"><h1 id="rental-page-heading" tabindex="-1">' + esc(title) + '</h1></header>';
@@ -4232,10 +4238,10 @@ function renderHomePeriod(){
   const dayLinks = expenseDates.map((date,i) => detailRow("home-expense-" + i,label(date))).join("");
   const expenseTotals = '<div class="list">' +
     tdLine("Operating costs",totals.net == null ? "Pending review" : tdMoney(totals.operating,2)) +
-    tdLine("Rental",totals.rentalCost == null ? "Pending" : tdMoney(totals.rentalCost,2)) +
+    tdLine("Rental recovery",totals.rentalCost == null ? "Pending" : tdMoney(totals.rentalCost,2)) +
     tdLine("Fuel bought",tdMoney(tdSum(ledger.purchases,"amount"),2)) + '</div>';
   const unpaid = unpaidTrips(ledger.jobs);
-  h(header + weekNote + todaySheet(totals,tdDate,period,tdSum(unpaid,"due")) + uncertainty +
+  h(header + weekNote + todaySheet(totals,tdDate,period,tdSum(unpaid,"due")) + rentalPeriodPaymentCard(rental) + uncertainty +
     '<div class="today-tabs" role="tablist" aria-label="Period records">' +
     ['trips','expenses'].map(key => '<button type="button" role="tab" id="today-tab-' + key +
       '" aria-selected="' + (todayTab === key) + '" aria-controls="today-panel-' + key +
@@ -4256,6 +4262,8 @@ function renderHomePeriod(){
   if(addTransaction) addTransaction.onclick = () =>
     openHomeTransaction(period.start && tdDate < period.start ? period.start : period.end && tdDate > period.end ? period.end : tdDate);
   wireRentalFunding(tdDate,period,totals);
+  const ready = document.getElementById("home-rental-ready");
+  if(ready) ready.onclick = () => openRentalSettings("account-rental-payments");
   const review = document.getElementById("week-review");
   if(review) review.onclick = () => openWeekReview(ledger.uncertain);
   const openTotals = () => openDrawer("Period earnings",'<div class="list">' + tdLine("Earned",tdMoney(totals.gross,2)) +
