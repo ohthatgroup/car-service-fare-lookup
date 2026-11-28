@@ -541,7 +541,7 @@ body[data-view="today"]{color:var(--text)}
 .fl-summary{padding:16px 6px 4px;font-variant-numeric:tabular-nums}
 .fl-metrics{display:grid;grid-template-columns:1.12fr 1fr;gap:12px;margin-bottom:20px}
 .fl-metrics button,.fl-summary-actions button{font:inherit;text-align:left;background:none;border:0;color:inherit;padding:0;min-width:0}
-.fl-metrics button+button{border-left:1px solid #bac3d240;padding-left:16px}
+.fl-metrics>div{border-left:1px solid #bac3d240;padding-left:16px}
 .fl-metrics span,.fl-metrics small,.fl-context{display:block;color:var(--muted);font-size:.875rem}
 .fl-metrics strong{display:block;font-size:clamp(1.15rem,5vw,1.85rem);line-height:1.2;letter-spacing:-.04em;overflow-wrap:anywhere}
 #td-takehome strong{font-size:clamp(1.65rem,9vw,3.2rem);line-height:1.1}
@@ -723,6 +723,8 @@ body[data-view="today"] .simple-head{margin-bottom:19px}
 .fl-metrics span{color:var(--text);font-weight:650}
 .fl-metrics strong{margin-block:5px 2px}
 .fl-summary .fl-gross .tdline{font-weight:720}
+.fl-summary .fl-recovery button{width:100%;background:none;border:0;font:inherit;min-height:44px;padding:8px 0;text-align:start}
+.fl-summary .fl-recovery button .chev{margin-inline-start:7px}
 .fl-summary .fl-cost .tdline{font-weight:450;color:var(--muted)}
 .fl-cost .tdline>span{display:flex;align-items:center;gap:9px}
 .fl-cost .tdline>span::before{content:"";width:13px;height:10px;border-radius:3px;background:#9bc5fb}
@@ -2907,6 +2909,7 @@ function renderAccount(){
       '<button class="row" id="a-rates"><span>Rates</span><span class="chev" aria-hidden="true">›</span></button>' +
       '<button class="row" id="a-zones"><span>Operating zones</span><span class="chev" aria-hidden="true">›</span></button>' +
       '<button class="row" id="a-rentals"><span>Rental periods</span><span class="chev" aria-hidden="true">›</span></button>' +
+    (calcUser ? detailRow("a-rental-payments","Rental payments") : "") +
     detailRow("a-vehicle","Vehicle",calcCfg.vehicle?.name || "") +
     '</div><h2 class="settings-heading">Account</h2><div class="list">' +
       detailRow("a-details","About FareLookup") + '</div>' +
@@ -2922,6 +2925,13 @@ function renderAccount(){
   document.getElementById("a-rentals").onclick = () => {
     todayPeriod = "month";
     goMenu("today");
+  };
+  const rentalPayments = document.getElementById("a-rental-payments");
+  if(rentalPayments) rentalPayments.onclick = async () => {
+    if(tdLedger?.user !== calcUser?.id) await tdLoad();
+    if(view !== "account") return;
+    if(tdLedger) openRentalFunding(todayNY(),{},todayNY());
+    else openDrawer("Rental payments",'<p role="alert">' + esc(tdError) + '</p>');
   };
   document.getElementById("a-vehicle").onclick = openVehicleSettings;
   const details = document.getElementById("a-details");
@@ -3160,6 +3170,8 @@ function renderAccountRates(){
   h('<form id="rates-form" class="ledger-form"><div class="list" style="padding:0 14px">' +
     fields.map(([key,label,min]) => ledgerInput(key,label,"number",calcCfg[key],
       'required step="any" min="' + min + '"')).join("") +
+    ledgerInput("dailyHours","Planned hours per workday","number",calcCfg.dailyHours,'min="0.01" max="24" step="any"') +
+    ledgerInput("weeklyHours","Planned hours per workweek","number",calcCfg.weeklyHours,'min="0.01" max="168" step="any"') +
     ledgerInput("hourlyMiles","Average miles per working hour","number",calcCfg.hourlyMiles,'min="0" max="999.999" step="any"') +
     '</div>' +
     '<div class="group-label">Derived rates</div><div class="list" style="padding:0 14px">' +
@@ -3173,9 +3185,11 @@ function renderAccountRates(){
   const save = document.getElementById("s-save");
   const values = () => {
     const data = new FormData(form);
-    const miles = data.get("hourlyMiles");
     return {...Object.fromEntries(fields.map(([key]) => [key,Number(data.get(key))])),
-      hourlyMiles:miles === "" ? null : Number(miles)};
+      ...Object.fromEntries(["hourlyMiles","dailyHours","weeklyHours"].map(key => {
+        const value = data.get(key);
+        return [key,value === "" ? null : Number(value)];
+      }))};
   };
   form.oninput = () => {
     if(form.checkValidity()) document.getElementById("s-derived").innerHTML = calcDerivedHtml(values());
@@ -3188,14 +3202,14 @@ function renderAccountRates(){
       status.textContent = "Your session changed. Reopen Settings to save.";
       return;
     }
-    const updates = Object.fromEntries(Object.entries(values()).filter(([key,value]) => key === "hourlyMiles" ? value !== (calcCfg.hourlyMiles ?? null) : value !== Number(calcCfg[key])));
+    const updates = Object.fromEntries(Object.entries(values()).filter(([key,value]) => value !== (calcCfg[key] == null ? null : Number(calcCfg[key]))));
     const group = [...form.querySelectorAll("input,button")];
     group.forEach(control => control.disabled = true);
     status.textContent = "Saving…";
     try {
       const result = await savePreferences(updates);
       for(const [key] of fields) form.elements[key].value = calcCfg[key];
-      form.elements.hourlyMiles.value = calcCfg.hourlyMiles ?? "";
+      for(const key of ["hourlyMiles","dailyHours","weeklyHours"]) form.elements[key].value = calcCfg[key] ?? "";
       if(form.isConnected) document.getElementById("s-derived").innerHTML = calcDerivedHtml();
       status.textContent = preferenceStatus(result);
     }
@@ -3204,7 +3218,7 @@ function renderAccountRates(){
   };
   document.getElementById("s-reset").onclick = () => {
     for(const [key] of fields) form.elements[key].value = CALC_DEFAULTS[key];
-    form.elements.hourlyMiles.value = "";
+    for(const key of ["hourlyMiles","dailyHours","weeklyHours"]) form.elements[key].value = "";
     form.oninput();
   };
 }
@@ -3329,7 +3343,7 @@ function tdDay(date,ledger = tdLedger){
   const hours = uniqueWork(jobs,ledger.segments) / 60;
   const completeTime = jobs.every(job => job.working_minutes != null);
   const completeFare = jobs.every(job => job.fare != null);
-  const rentalKnown = completeTime && jobs.every(job => job.rental_hourly_snapshot != null);
+  const rentalKnown = completeTime && jobs.every(job => effectiveRentalRate(job,ledger) != null);
   const recordedWork = jobs.length > 0 || segments.length > 0;
   const hasUnmatched = ledger.segments.some(row => belongsToDay(row) && carTripNeedsReview(row));
   const operatingConfirmed = !hasUnmatched &&
@@ -3338,8 +3352,8 @@ function tdDay(date,ledger = tdLedger){
     expenses.every(row => row.review_state === "confirmed");
   const confirmed = jobs.length > 0 && operatingConfirmed && rentalKnown;
   const rent = jobs.reduce((sum, job) =>
-    sum + uniqueWork([job],segments) / 60 * Number(job.rental_hourly_snapshot || 0), 0) -
-    sharedRentalRecovery(jobs,segments);
+    sum + uniqueWork([job],segments) / 60 * (effectiveRentalRate(job,ledger) ?? 0), 0) -
+    sharedRentalRecovery(jobs,segments,ledger);
   const operatingCost = tdSum(expenses,"amount") + fuelCost;
   const cost = operatingCost + rent;
   const net = confirmed ? gross - cost : null;
@@ -3578,7 +3592,9 @@ function openDayCosts(date,title = "Take-home",back = null){
     tdLine("Hourly goal",tdMoney(Number(rental?.hourly_goal ?? calcCfg.earningsTarget)));
   openDrawer(title,'<div class="list">' + tdLine("Earned",tdMoney(day.gross,2)) + '</div>' +
     dayCostRows(date,day) + '<div class="list simple-space">' +
-    tdLine("Take-home",day.net == null ? "Pending" : tdMoney(day.net,2)) + pace + '</div>',back);
+    tdLine(day.net == null && day.completeFare && day.jobs.length && day.rentalKnown ? "Estimated take-home" : "Take-home",
+      day.net != null ? tdMoney(day.net,2) : day.completeFare && day.jobs.length && day.rentalKnown ?
+        tdMoney(day.gross - day.cost,2) : "—") + pace + '</div>',back);
   wireDayCosts(document.getElementById("sheet-body"),date,day,() => openDayCosts(date,title,back));
 }
 function wireDayCosts(container,date,day,back = null){
@@ -3670,66 +3686,88 @@ function rentalFunding(date,period){
     return total;
   },{base:0,operating:0,paid:0,ready:0,rentals});
 }
-function openRentalRepayment(rental){
+function openRentalRepayment(rental,date = todayNY(),back = null){
   const key = crypto.randomUUID();
   openLedgerForm("Record rental payment",
     ledgerInput("amount","Amount paid ($)","number","",'required min="0.01" max="9999999999.99" step="0.01"') +
-    ledgerInput("date","Date paid","date",todayNY(),'required max="' + todayNY() + '"'),
+    ledgerInput("date","Date paid","date",date > todayNY() ? todayNY() : date,'required max="' + todayNY() + '"'),
     (data,user) => ledgerWriteOnce("fl2_expenses",{
       user_id:user,business_date:data.get("date"),category:"other",amount:Number(data.get("amount")),
       review_state:"confirmed",source:RENTAL_PAYMENT,source_key:key,notes:rental.id
-    }));
+    }),null,"Save rental payment",back);
 }
-function wireRentalFunding(date,period){
-  const button = document.getElementById("td-rental-paid");
-  if(!button) return;
+function openRentalFunding(date,period,setupDate = date){
   const funding = rentalFunding(date,period);
-  button.onclick = () => {
-    const cutoff = period ? period.end : date;
-    const payments = tdLedger.expenses.filter(row => row.source === RENTAL_PAYMENT &&
-      funding.rentals.some(rental => rental.id === row.notes) && (!cutoff || row.business_date <= cutoff))
-      .sort((a,b) => b.business_date.localeCompare(a.business_date));
-    const owed = funding.rentals.reduce((sum,rental) => sum + Math.max(0,Number(rental.fixed_cost) -
-      tdSum(payments.filter(row => row.notes === rental.id),"amount")),0);
-    openDrawer("Rental payments",'<div class="list">' + tdLine("Rental cost",tdMoney(funding.base,2)) + tdLine("Total paid",tdMoney(funding.paid,2)) +
-      tdLine("Still owed",tdMoney(owed,2)) + '</div><h2 class="section-title">Payment history</h2><div class="list">' +
-      (payments.length ? payments.map(row => tdLine(homeDateLabel(row.business_date),tdMoney(Number(row.amount),2))).join("") :
-        '<p class="simple-empty">No payments recorded.</p>') + '</div><div class="list simple-space">' +
-      funding.rentals.map((rental,index) => detailRow("rental-payment-" + index,"Record payment",
-        funding.rentals.length > 1 ? homeRentalLabel(rental) : "")).join("") + '</div>');
-    funding.rentals.forEach((rental,index) => {
-      document.getElementById("rental-payment-" + index).onclick = () => openRentalRepayment(rental);
-    });
+  if(!funding.rentals.length){
+    openLedgerRental(null,setupDate);
+    return;
+  }
+  const cutoff = period ? period.end : date;
+  const payments = tdLedger.expenses.filter(row => row.source === RENTAL_PAYMENT &&
+    funding.rentals.some(rental => rental.id === row.notes) && (!cutoff || row.business_date <= cutoff))
+    .sort((a,b) => b.business_date.localeCompare(a.business_date));
+  const owed = funding.rentals.reduce((sum,rental) => sum + Math.max(0,Number(rental.fixed_cost) -
+    tdSum(payments.filter(row => row.notes === rental.id),"amount")),0);
+  openDrawer("Rental payments",'<div class="list">' + tdLine("Ready to pay",tdMoney(funding.ready,2)) +
+    tdLine("Total paid",tdMoney(funding.paid,2)) + tdLine("Still owed",tdMoney(owed,2)) + '</div>' +
+    '<div class="list simple-space">' +
+    funding.rentals.map((rental,index) => detailRow("rental-payment-" + index,"Record payment",
+      funding.rentals.length > 1 ? homeRentalLabel(rental) : "")).join("") + '</div>' +
+    '<h2 class="section-title simple-space">Payment history</h2><div class="list">' +
+    (payments.length ? payments.map(row => tdLine(homeDateLabel(row.business_date),tdMoney(Number(row.amount),2))).join("") :
+      '<p class="simple-empty">No payments recorded.</p>') + '</div>');
+  funding.rentals.forEach((rental,index) => {
+    document.getElementById("rental-payment-" + index).onclick = () =>
+      openRentalRepayment(rental,period ? todayNY() : date,() => openRentalFunding(date,period,setupDate));
+  });
+}
+function wireRentalFunding(date,period,jobs){
+  const missingRental = jobs.find(job => effectiveRentalRate(job,tdLedger) == null);
+  const missingHours = jobs.filter(job => job.working_minutes == null);
+  const payments = () => openRentalFunding(date,period);
+  document.getElementById("td-rental-paid").onclick = () => {
+    if(missingRental) return openLedgerRental(null,missingRental.business_date);
+    if(!missingHours.length) return payments();
+    const open = () => {
+      openDrawer("Rental recovery",'<div class="list">' + missingHours.map((job,index) =>
+        detailRow("recovery-job-" + index,ledgerJobTitle(job),"Add hours")).join("") +
+        detailRow("recovery-payments","Rental payments") + '</div>');
+      missingHours.forEach((job,index) => {
+        document.getElementById("recovery-job-" + index).onclick = () => openJobActuals(job,jobDrives(job),open);
+      });
+      document.getElementById("recovery-payments").onclick = payments;
+    };
+    open();
   };
 }
 function todaySheet(day,date,period = null,due = 0){
-  const working = day.completeTime ? driveTimeLabel(Math.round(day.hours * 60)) : day.hours ?
-    driveTimeLabel(Math.round(day.hours * 60)) + " recorded" : "Pending";
+  const working = driveTimeLabel(Math.round(day.hours * 60));
   const funding = rentalFunding(date,period);
   const recovery = period ? day.rentalCost : day.rentalKnown ? day.rent : null;
   const operating = day.operatingCost ?? day.operating;
-  const rentalHours = tdSum(funding.rentals,"planned_hours");
-  const goal = period?.rental ? rentalHours : null;
+  const goal = todayPeriod === "day" ? calcCfg.dailyHours : todayPeriod === "week" ? calcCfg.weeklyHours :
+    tdSum(funding.rentals,"planned_hours");
   const gross = Number(day.gross);
-  const bar = day.net != null && gross > 0 && day.net >= 0 && recovery >= 0 && operating >= 0 ?
-    '<div class="fl-split" aria-hidden="true">' + [day.net,recovery,operating]
+  const estimate = day.completeFare && day.jobs.length && recovery != null ? gross - operating - recovery : null;
+  const takeHome = day.net ?? estimate;
+  const needsRental = day.jobs.some(job => effectiveRentalRate(job,tdLedger) == null);
+  const recoveryLabel = needsRental ? "Set rental period" : recovery == null ? "Hours needed" : "−" + tdMoney(recovery);
+  const bar = takeHome != null && gross > 0 && takeHome >= 0 && recovery >= 0 && operating >= 0 ?
+    '<div class="fl-split" aria-hidden="true">' + [takeHome,recovery,operating]
       .map(value => '<i style="flex:' + Math.max(0,value) + '"></i>').join('') + '</div>' : '';
   return '<div class="home-earnings"><section class="fl-summary">' +
-    '<div class="fl-metrics"><button type="button" id="td-takehome"><span>Take-home</span><strong>' +
-    (day.net == null ? "Pending" : tdMoney(day.net)) + '</strong></button>' +
-    '<button type="button" id="td-worked"><span>Hours worked</span><strong>' + esc(working) +
-    '</strong>' + (goal ? '<small>of ' + fmtNum(goal) + 'h planned</small>' :
-      rentalHours ? '<small>' + fmtNum(rentalHours) + 'h planned for rental</small>' : '') +
-    '</button></div>' + '<div class="fl-gross">' + tdLine("Gross earned",tdMoney(gross)) + '</div>' + bar +
-    '<div class="fl-cost fl-recovery">' + tdLine("Rental recovery",recovery == null ? "Pending" : "−" + tdMoney(recovery)) + '</div>' +
+    '<div class="fl-metrics"><button type="button" id="td-takehome"><span>' +
+    (day.net == null && estimate != null ? "Estimated take-home" : "Take-home") + '</span><strong>' +
+    (takeHome == null ? "—" : tdMoney(takeHome)) + '</strong></button>' +
+    '<div><span>Hours worked</span><strong>' + esc(working) +
+    '</strong>' + (goal ? '<small>of ' + driveTimeLabel(Math.round(goal * 60)) + ' planned</small>' : '') +
+    (!day.completeTime ? '<small>Recorded so far</small>' : '') +
+    '</div></div><div class="fl-gross">' + tdLine("Gross earned",tdMoney(gross)) + '</div>' + bar +
+    '<div class="fl-cost fl-recovery"><button type="button" class="tdline" id="td-rental-paid"><span>Rental recovery</span><b>' +
+    esc(recoveryLabel) + '<span class="chev" aria-hidden="true">›</span></b></button></div>' +
     '<div class="fl-cost fl-operating">' + tdLine("Gas & tolls" + (day.net == null ? " recorded" : ""), "−" + tdMoney(operating)) +
     '</div></section>' + (due ? '<section class="list fl-collect" aria-label="Outstanding payments">' +
       detailRow("td-collect","To collect",tdMoney(due)) + '</section>' : '') + '</div>';
-}
-function homeRentalRow(date,period = null){
-  const funding = rentalFunding(date,period);
-  return funding.rentals.length ? '<div class="list simple-space">' +
-    detailRow("td-rental-paid","Rental payments",tdMoney(funding.ready,2) + " ready to pay") + '</div>' : '';
 }
 function unpaidTrips(jobs){
   return jobs.filter(job => job.status === "completed" && job.fare != null).map(job => {
@@ -3854,7 +3892,7 @@ async function fetchWorkWeek(start,end){
 function homePeriodLedger(period){
   const ledger = tdLedger;
   const {start,end,opens,closes} = period;
-  const uncertain = new Set();
+  const uncertain = [];
   const dateInRange = date => !!date && (!start || date >= start) && (!end || date <= end);
   const included = (row,timestamp,affectsTotals = true) => {
     const date = row.business_date;
@@ -3862,7 +3900,7 @@ function homePeriodLedger(period){
     if(opens == null || (date !== start && date !== end)) return true;
     const time = Date.parse(timestamp);
     if(Number.isFinite(time)) return time >= opens && time < closes;
-    if(affectsTotals) uncertain.add(date);
+    if(affectsTotals) uncertain.push(row);
     return false;
   };
   const firstSegment = new Map();
@@ -3871,29 +3909,30 @@ function homePeriodLedger(period){
     if(!old || Date.parse(row.started_at) < Date.parse(old)) firstSegment.set(row.job_id,row.started_at);
   });
   const jobs = ledger.jobs.filter(row => row.status !== "cancelled" &&
-    included(row,row.started_at || firstSegment.get(row.id),row.status === "completed"));
+    included(row,row.started_at || jobDrives(row,ledger.segments).map(drive => drive.started_at)
+      .filter(Boolean).sort()[0] || firstSegment.get(row.id),row.status === "completed"));
   const jobIds = new Set(jobs.map(job => job.id));
   const segments = ledger.segments.filter(row => row.job_id ? jobIds.has(row.job_id) :
     row.category !== "personal" && included(row,row.started_at));
   const expenses = ledger.expenses.filter(row => row.source !== RENTAL_PAYMENT &&
-    (row.job_id ? jobIds.has(row.job_id) : included(row)));
-  const purchases = ledger.purchases.filter(row => included(row,row.purchased_at,false));
-  const saved = pendingSavedTrips().filter(trip => included({business_date:trip.date},trip.started_at));
+    (row.job_id ? jobIds.has(row.job_id) : dateInRange(row.business_date)));
+  const purchases = ledger.purchases.filter(row => row.purchased_at ? included(row,row.purchased_at,false) : dateInRange(row.business_date));
+  const saved = pendingSavedTrips().filter(trip => included({business_date:trip.date,savedTrip:trip},trip.started_at));
   return {...ledger,jobs,segments,expenses,purchases,saved,uncertain};
 }
-function homePeriodTotals(ledger,rental){
+function homePeriodTotals(ledger){
   const completed = ledger.jobs.filter(job => job.status === "completed");
   const dates = [...new Set([...completed,...ledger.expenses,...ledger.segments.filter(row => !row.job_id)]
     .map(row => row.business_date))];
   const days = dates.map(date => tdDay(date,ledger));
   const gross = tdSum(completed,"fare");
   const hours = tdSum(days,"hours");
-  const completeTime = completed.every(job => job.working_minutes != null);
+  const completeTime = !ledger.uncertain.length && completed.every(job => job.working_minutes != null);
   const operating = tdSum(days,"operatingCost");
   const rentalCost = days.every(day => day.rentalKnown) ? tdSum(days,"rent") : null;
-  const net = completed.length && !ledger.uncertain.size && !ledger.saved.length && rentalCost != null &&
+  const net = completed.length && !ledger.uncertain.length && !ledger.saved.length && rentalCost != null &&
     days.every(day => day.operatingConfirmed) ? gross - operating - rentalCost : null;
-  return {gross,hours,completeTime,operating,rentalCost,net,
+  return {jobs:completed,gross,hours,completeTime,completeFare:completed.every(job => job.fare != null),operating,rentalCost,net,
     rate:net != null && completeTime && hours > 0 ? net / hours : null};
 }
 let homeTransactions = [];
@@ -3956,12 +3995,13 @@ function renderHomePeriod(){
   const period = week ? {...week,...bounds} : rental ?
     {start:rental.starts_on,end:dateOffset(rental.ends_before,-1),rental} : {};
   const ledger = homePeriodLedger(period);
-  const totals = homePeriodTotals(ledger,rental);
+  const totals = homePeriodTotals(ledger);
   const span = new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
   const weekNote = week ? '<p class="simple-caption home-range" title="Brooklyn zmanim by Hebcal">' +
     esc(span.format(bounds.opens) + " to " + span.format(bounds.closes)) + '</p>' :
     rental ? '<p class="simple-caption home-range">' + esc(homeRentalLabel(rental)) + '</p>' : "";
-  const uncertainty = ledger.uncertain.size ? '<p class="simple-caption">Friday or Saturday times missing.</p>' : "";
+  const uncertainty = ledger.uncertain.length ? '<div class="list simple-space">' +
+    detailRow("week-review","Add missing start times",String(ledger.uncertain.length)) + '</div>' : '';
   const expenseTab = todayTab === "expenses";
   const rows = [...ledger.jobs].sort((a,b) => b.business_date.localeCompare(a.business_date)).map(job =>
     ledgerJobRow(job,label(job.business_date))).join("");
@@ -3982,19 +4022,29 @@ function renderHomePeriod(){
     (rows ? '<div class="list">' + rows + '</div>' : '<p class="simple-empty">No jobs for this period.</p>') +
     savedTripEntries(ledger.saved) + '</section>' +
     '<section role="tabpanel" id="today-panel-expenses" aria-labelledby="today-tab-expenses"' + (expenseTab ? '' : ' hidden') + '>' +
+    (expenseTab ? '<button type="button" class="quiet-link" id="period-transaction">+ Transaction</button>' : '') +
     transactionsFor(period.start,period.end) + '<div class="list simple-space">' + dayLinks + '</div></section>' +
-    (rental ? '<div class="list simple-space">' + detailRow("home-rental-details","Rental details") + '</div>' : '') + homeRentalRow(tdDate,period));
+    (rental ? '<div class="list simple-space">' + detailRow("home-rental-details","Rental details") + '</div>' : ''));
   wireHomeTabs();
   $view.querySelectorAll("[data-fl-transaction]").forEach(button => {
     const entry = homeTransactions[Number(button.dataset.flTransaction)];
     button.onclick = () => openTransactionDetail(entry.row,entry.label,entry.incoming);
   });
-  wireRentalFunding(tdDate,period);
+  const addTransaction = document.getElementById("period-transaction");
+  if(addTransaction) addTransaction.onclick = () =>
+    openHomeTransaction(period.start && tdDate < period.start ? period.start : period.end && tdDate > period.end ? period.end : tdDate);
+  wireRentalFunding(tdDate,period,totals.jobs);
+  const review = document.getElementById("week-review");
+  if(review) review.onclick = () => openWeekReview(ledger.uncertain);
   const openTotals = () => openDrawer("Period earnings",'<div class="list">' + tdLine("Earned",tdMoney(totals.gross,2)) +
-    tdLine("Hours worked",fmtNum(totals.hours) + "h") + tdLine("Take-home",totals.net == null ? "Pending" : tdMoney(totals.net,2)) +
+    tdLine("Hours worked",driveTimeLabel(Math.round(totals.hours * 60))) +
+    tdLine(totals.net == null && totals.completeFare && totals.jobs.length && totals.rentalCost != null ?
+      "Estimated take-home" : "Take-home",totals.net != null ? tdMoney(totals.net,2) :
+      totals.completeFare && totals.jobs.length && totals.rentalCost != null ?
+        tdMoney(totals.gross - totals.operating - totals.rentalCost,2) : "—") +
     tdLine("Take-home per hour",totals.rate == null ? "Pending" : tdMoney(totals.rate,2)) + '</div>' + expenseTotals);
   document.getElementById("td-takehome").onclick = openTotals;
-  document.getElementById("td-worked").onclick = () => openPlannedHours(rentalFunding(tdDate,period));
+
   const collect = document.getElementById("td-collect");
   if(collect) collect.onclick = () => openHomePayments(ledger.jobs);
   expenseDates.forEach((date,i) => {
@@ -4011,10 +4061,37 @@ function renderHomePeriod(){
   wireLedgerJobRows();
   wireSavedTripEntries();
 }
-function openPlannedHours(funding){
-  openDrawer("Rental hours planned",'<div class="list">' + (funding.rentals.length ?
-    funding.rentals.map(rental => tdLine(homeRentalLabel(rental),fmtNum(Number(rental.planned_hours)) + "h")).join("") :
-    '<p class="simple-empty">No rental period selected.</p>') + '</div>');
+function openWeekReview(rows){
+  openDrawer("Missing start times",'<div class="list">' + rows.map((row,index) =>
+    detailRow("week-time-" + index,row.savedTrip ? savedTripTitle(row.savedTrip) :
+      row.status ? ledgerJobTitle(row) : carTripTitle(row),homeDateLabel(row.business_date))).join("") + '</div>');
+  rows.forEach((row,index) => {
+    document.getElementById("week-time-" + index).onclick = () => {
+      const back = () => openWeekReview(rows);
+      if(row.savedTrip) return openSavedTripMerge(row.savedTrip,back);
+      if(!row.status) return openCarTrip(row.business_date,row,null,null,back);
+      openLedgerForm("Set job start time",'<div class="list">' + tdLine("Job",ledgerJobTitle(row)) +
+        tdLine("Date",homeDateLabel(row.business_date)) + '</div>' +
+        ledgerInput("start","Start time","time","","required"),async (data,user) => {
+        const result = await sbUser("fl2_jobs?id=eq." + encodeURIComponent(row.id) +
+          "&user_id=eq." + encodeURIComponent(user) + "&started_at=is.null&business_date=eq." + row.business_date,{
+            method:"PATCH",headers:{Prefer:"return=representation"},
+            body:JSON.stringify({started_at:aximoteTimestamp(row.business_date,data.get("start"))})
+          });
+        if(!result?.length) throw new Error("This job changed. Reopen Week and try again.");
+      },null,"Save start time",back);
+    };
+  });
+}
+function openHomeTransaction(date){
+  openDrawer("Record transaction",'<div class="list">' + detailRow("home-add-fuel","Gas purchase") +
+      detailRow("home-add-toll","Toll") + detailRow("home-parking","Parking") + detailRow("home-payment","Customer payment") +
+      detailRow("home-rent","Rental payment") + '</div>');
+  document.getElementById("home-add-toll").onclick = () => openJobToll(date);
+  document.getElementById("home-add-fuel").onclick = () => openFuelPurchases(date);
+  document.getElementById("home-parking").onclick = () => openLinkedExpense(date,"parking");
+  document.getElementById("home-payment").onclick = () => openHomePayments(tdLedger.jobs);
+  document.getElementById("home-rent").onclick = () => openRentalFunding(date,null,date);
 }
 function renderToday(reload=true){
   view = "today";
@@ -4045,35 +4122,20 @@ function renderToday(reload=true){
     detailRow("td-aximote","Review drives",data.needsMatch.length ? data.needsMatch.length + " to match" : "") +
     detailRow("td-all-jobs","All jobs",active ? active + " open" : "") + '</div></section>' +
     '<section role="tabpanel" id="today-panel-expenses" aria-labelledby="today-tab-expenses"' + (expenseTab ? '' : ' hidden') + '>' +
-    transactionsFor(date,date) + '</section>' + homeRentalRow(date));
+    transactionsFor(date,date) + '</section>');
   document.getElementById("home-action").onclick = () => {
     if(!expenseTab) return openLedgerJobForm(null,{business_date:date});
-    openDrawer("Record transaction",'<div class="list">' + detailRow("home-add-fuel","Gas purchase") +
-      detailRow("home-add-toll","Toll") + detailRow("home-parking","Parking") + detailRow("home-payment","Customer payment") +
-      (ledgerRental(date) ? detailRow("home-rent","Rental payment") : "") + '</div>');
-    document.getElementById("home-add-toll").onclick = () => openJobToll(date);
-    document.getElementById("home-add-fuel").onclick = () => openFuelPurchases(date);
-    document.getElementById("home-parking").onclick = () => openLinkedExpense(date,"parking");
-    document.getElementById("home-payment").onclick = () => openHomePayments(tdLedger.jobs);
-    const rent = document.getElementById("home-rent");
-    if(rent) rent.onclick = () => openRentalRepayment(ledgerRental(date));
+    openHomeTransaction(date);
   };
   wireHomeTabs();
   $view.querySelectorAll("[data-fl-transaction]").forEach(button => {
     const entry = homeTransactions[Number(button.dataset.flTransaction)];
     button.onclick = () => openTransactionDetail(entry.row,entry.label,entry.incoming);
   });
-  wireRentalFunding(date,null);
+  wireRentalFunding(date,null,day.jobs);
   document.getElementById("td-all-jobs").onclick = () => goMenu("jobs");
   document.getElementById("td-aximote").onclick = () => openDayDriving(date,data);
   document.getElementById("td-takehome").onclick = () => openDayCosts(date);
-  document.getElementById("td-worked").onclick = () => {
-    openDrawer("Hours worked",'<div class="list">' + (day.jobs.length ? day.jobs.map(job =>
-      tdLine(ledgerJobTitle(job),job.working_minutes == null ? "Pending" : driveTimeLabel(Number(job.working_minutes)))
-    ).join("") : '<p class="simple-empty">No completed jobs for this day.</p>') + '</div><div class="list simple-space">' +
-      detailRow("fl-plan","Rental hours planned") + '</div>');
-    document.getElementById("fl-plan").onclick = () => openPlannedHours(rentalFunding(date,null));
-  };
   const collect = document.getElementById("td-collect");
   if(collect) collect.onclick = () => openHomePayments(day.jobs);
   wireLedgerJobRows();
@@ -4303,12 +4365,17 @@ function uniqueWork(jobs,segments){
     return sum + Math.max(0,total - duplicate);
   },0);
 }
-function sharedRentalRecovery(jobs,segments){
+function effectiveRentalRate(job,ledger){
+  if(job.rental_hourly_snapshot != null) return Number(job.rental_hourly_snapshot);
+  const rental = ledger.rentals.find(row => row.starts_on <= job.business_date && job.business_date < row.ends_before);
+  return rental ? round2(Number(rental.fixed_cost) / Number(rental.planned_hours)) : null;
+}
+function sharedRentalRecovery(jobs,segments,ledger){
   const seen = new Set();
   return jobs.reduce((cost,job) => cost + jobDrives(job,segments).reduce((sum,drive) => {
     const shared = seen.has(drive.id);
     seen.add(drive.id);
-    return sum + (shared && !hasAximoteElapsedTime(drive) ? Number(drive.duration_minutes || 0) / 60 * Number(job.rental_hourly_snapshot || 0) : 0);
+    return sum + (shared && !hasAximoteElapsedTime(drive) ? Number(drive.duration_minutes || 0) / 60 * (effectiveRentalRate(job,ledger) ?? 0) : 0);
   },0),0);
 }
 function openTransactionDetail(row,label,incoming,back = null){
@@ -4487,10 +4554,10 @@ function savedTripTitle(trip){
 }
 function savedTripEntries(trips){
   if(!trips.length) return "";
-  return '<div class="group-label">Saved jobs to reconcile</div><div class="tdlist">' + trips.map(trip =>
+  return '<section class="simple-space"><h2 class="section-title">Saved jobs</h2><div class="tdlist">' + trips.map(trip =>
     '<button class="tdrow" data-saved-trip="' + esc(trip.id) + '"><span><b>' + esc(savedTripTitle(trip)) +
-    '</b><small class="tdmuted">' + esc(trip.date || "Date unavailable") + '</small></span><span>Review ›</span></button>'
-  ).join("") + '</div>';
+    '</b><small class="tdmuted">' + esc(trip.date || "Date unavailable") + '</small></span><span class="tdmuted">Match or add ›</span></button>'
+  ).join("") + '</div></section>';
 }
 function wireSavedTripEntries(){
   $view.querySelectorAll("[data-saved-trip]").forEach(button => button.onclick = () => {
@@ -4501,26 +4568,26 @@ function wireSavedTripEntries(){
 function openSavedTripMerge(trip,back = null){
   const matchingDay = tdLedger.jobs.filter(job => job.business_date === trip.date && job.status === "completed");
   const savedFare = trip.actualAmount ?? trip.fareCharged;
-  const info = tdLine("Date",trip.date) + tdLine("Route",savedTripTitle(trip)) +
-    (savedFare == null ? "" : tdLine("Saved fare",tdMoney(Number(savedFare),2)));
-  openDrawer("Reconcile saved job",info +
-    (matchingDay.length ? '<button class="btn" id="saved-trip-link">Link to a completed job</button>' : "") +
-    '<button class="btn secondary" id="saved-trip-add">Add as a separate job</button>',back);
+  const info = '<div class="list">' + tdLine("Route",savedTripTitle(trip)) + tdLine("Date",homeDateLabel(trip.date)) +
+    (savedFare == null ? "" : tdLine(trip.actualAmount == null ? "Quoted fare" : "Recorded fare",tdMoney(Number(savedFare),2))) + '</div>';
+  openDrawer("Saved job",info + '<div class="list simple-space">' +
+    (matchingDay.length ? detailRow("saved-trip-link","Match to an existing job") : "") +
+    detailRow("saved-trip-add",matchingDay.length ? "Add as a separate job" : "Add completed job") + '</div>',back);
   const link = document.getElementById("saved-trip-link");
   if(link) link.onclick = () => openLedgerForm("Link saved job",info +
     '<label class="field" for="saved-job-select">Existing job</label>' +
     '<select id="saved-job-select" name="job" required><option value="">Choose a job</option>' + matchingDay.map(job =>
       '<option value="' + esc(job.id) + '">' + esc(ledgerJobTitle(job) +
         (job.fare == null ? "" : " · " + tdMoney(Number(job.fare)))) + '</option>').join("") +
-    '</select><p class="tdnote">This attaches the saved record to the selected job and keeps that job’s fare and payments.</p>',
-    data => saveTripMerge(trip.id,data.get("job"),null,null),null,"Link job");
+    '</select>',
+    data => saveTripMerge(trip.id,data.get("job"),null,null),null,"Match job",() => openSavedTripMerge(trip,back));
   document.getElementById("saved-trip-add").onclick = () => openLedgerForm("Add saved job",info +
     ledgerInput("fare","Fare earned ($)","number",trip.actualAmount,'min="0" max="9999999999.99" step="0.01" required') +
     ledgerInput("minutes","Actual working minutes (if known)","number","",'min="0" max="9999999.999" step="0.001"'),
     data => {
       const minutes = data.get("minutes");
       return saveTripMerge(trip.id,null,Number(data.get("fare")),minutes === "" ? null : Number(minutes));
-    },null,"Add completed job");
+    },null,"Add completed job",() => openSavedTripMerge(trip,back));
 }
 async function saveTripMerge(tripId,jobId,fare,minutes){
   const linked = await sbUser("rpc/fl2_merge_saved_trip",{
@@ -4774,11 +4841,11 @@ function openFuelPurchases(date,back){
   };
 }
 let moneyRentalId = null;
-function openLedgerRental(back = null){
+function openLedgerRental(back = null,date = todayNY()){
   const amount = ledgerInput("amount","Total rental cost ($)","number","",
     'required min="0" max="9999999999.99" step="0.01"');
   openLedgerForm("Add rental period",
-    ledgerInput("start","First rental day","date",todayNY(),'required') +
+    ledgerInput("start","First rental day","date",date,'required') +
     ledgerInput("end","Car return date","date","",'required') + amount +
     ledgerInput("hours","Planned working hours","number",calcCfg.targetHours,
       'required min="0.001" max="9999999.999" step="0.001"') +
