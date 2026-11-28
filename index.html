@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fare Lookup — Car Service Prices</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FareLookup">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%230071e3'/%3E%3Ctext x='24' y='35' font-family='Arial,Helvetica,sans-serif' font-size='29' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EF%3C/text%3E%3C/svg%3E">
 <meta name="description" content="Community car service price list. Pick a route, get the price. Add prices, vote on changes.">
 <meta property="og:type" content="website">
@@ -35,7 +41,7 @@
     border-bottom:1px solid var(--border); z-index:5;
   }
   nav .title{ font-weight:600; font-size:17px; letter-spacing:-.01em; }
-  nav #nav-back{ display:none; }
+  nav #nav-back{ display:none; min-height:44px; }
   nav.in-flow #nav-back{ display:block; }
   /* step row (v4.3): lives IN the nav row, to the right of the
      logo/back link — one header row, not two. Compact dots so the
@@ -763,7 +769,16 @@ body[data-view="today"] .simple-head{margin-bottom:19px}
 }
 .ledger-temporal > input:focus-visible{outline:none}
 .ledger-temporal > input::-webkit-date-and-time-value{min-inline-size:0;text-align:start}
-#home-date-rental{min-block-size:44px;font-size:16px}
+.rental-summary{margin-block-end:16px}
+.rental-list .row-main{overflow-wrap:anywhere}
+.rental-list small{display:block;margin-top:4px}
+.rental-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-block-start:12px}
+.rental-switch input{appearance:none;box-sizing:border-box;display:inline-grid;align-items:center;flex:none;
+  inline-size:52px;block-size:30px;padding:3px;margin:0;border:1px solid var(--muted);border-radius:999px;cursor:pointer}
+.rental-switch input::before{content:"";inline-size:22px;block-size:22px;border-radius:50%;background:var(--muted)}
+.rental-switch input:checked{background:#0877e8;border-color:#0877e8}
+.rental-switch input:checked::before{justify-self:end;background:#fff}
+body[data-view="account-rental-edit"] .ledger-form-fields{overflow:visible}
 #modal .sheet:has(.ledger-form-actions){
   display:flex;flex-direction:column;overflow:hidden;
 }
@@ -989,7 +1004,9 @@ const KEY = cfg.SUPABASE_ANON_KEY || "";
 
 /* ---------- state ---------- */
 let fares = [];          // all fare rows from the database
-let proposals = [];      // open proposals
+let proposals = [];
+let proposalStatus = "idle", proposalRequest = null;
+let catalogReady = false, catalogRequest = null;
 let places = [];         // all pickable places
 let sel = {};            // current wizard selection
 let view = "step1";      // wizard: step1|step2|quote|flatbush|notlisted|pending; calc/settings: see CALC_VIEWS
@@ -1046,14 +1063,35 @@ async function sb(path, opts){
   const t = await r.text();
   return t ? JSON.parse(t) : null;
 }
-async function loadData(){
-  const [f, p, g, r] = await Promise.all([
+async function loadProposals(){
+  if(!proposalRequest){
+    proposalStatus = "loading";
+    proposalRequest = sb("proposals?select=id,fare_id,new_price,new_round_trip,votes,status,fare:fares(from_place,to_place,price,round_trip)&status=eq.open&order=created_at.desc")
+      .then(rows => {
+        proposals = rows || [];
+        proposalStatus = "ready";
+        updateCommunityCount();
+      }).catch(() => { proposalStatus = "error"; })
+      .finally(() => {
+        proposalRequest = null;
+        if(!$modal.classList.contains("hidden")) return;
+        if(view === "pending") renderPending();
+        else if(view === "quote" && document.getElementById("q-suggest")) refreshQuote();
+      });
+  }
+  return proposalRequest;
+}
+function loadData(){
+  catalogRequest ??= fetchFareCatalog().finally(() => { catalogRequest = null; });
+  return catalogRequest;
+}
+async function fetchFareCatalog(){
+  const [f, g, r] = await Promise.all([
     sb("fares?select=id,from_place,category,to_place,price,round_trip,note,origin&order=from_place.asc,to_place.asc"),
-    sb("proposals?select=id,fare_id,new_price,new_round_trip,votes,status,fare:fares(from_place,to_place,price,round_trip)&status=eq.open&order=created_at.desc"),
     sb("grid_cells?select=base,row_index,row_label,col_index,col_label,price&order=base.asc,row_index.asc,col_index.asc"),
     sb("base_rules?select=base,airport_pickup_fee,minivan_brackets,grid_label")
   ]);
-  fares = f || []; proposals = p || [];
+  fares = f || [];
   gridCells = g || [];
   rulesByBase = {};
   (r || []).forEach(x => rulesByBase[x.base] = x);
@@ -1065,7 +1103,7 @@ async function loadData(){
   fares.forEach(r => { set.add(r.from_place); set.add(r.to_place); });
   places = [...set];
   seedFareAliases();
-  updateCommunityCount();
+  catalogReady = true;
 }
 function updateCommunityCount(){
   const badge = document.getElementById("community-count");
@@ -1326,7 +1364,8 @@ function summaryLine(withOptions){
 /* ---------- rendering helpers ---------- */
 /* Calculator + Account views (v3 layers included). The fare wizard views
    (step1/step2/quote/flatbush/notlisted/pending) are not in this list. */
-const CALC_VIEWS = ["calc", "account", "account-rates", "account-aliases", "account-zones"];
+const CALC_VIEWS = ["calc","account","account-rates","account-aliases","account-zones",
+  "account-rentals","account-rental-payments","account-rental-edit"];
 function isCalcViewName(v){ return CALC_VIEWS.includes(v); }
 /* Layered screens: layers pushed on top of a root calc/account
    screen; nav back pops. Root jumps (icon bar, deep links) clear it. */
@@ -1423,7 +1462,7 @@ function updateMenu(){
   if(faresView) pricingView = "fares";
   else if(view === "calc") pricingView = "calc";
   const section = ["jobs","money"].includes(view) ? "today" : ["pending","account-aliases"].includes(view) ? "community" : view.startsWith("account") ? "account" :
-    faresView || view === "calc" ? "pricing" : view;
+    faresView || view === "calc" || view === "catalog-loading" ? "pricing" : view;
   pill.querySelectorAll("[data-menu]").forEach(button => {
     if(button.dataset.menu === section) button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
@@ -1431,6 +1470,10 @@ function updateMenu(){
 }
 function goMenu(section){
   if(section === "pricing"){ goMenu(pricingView); return; }
+  if((section === "fares" || section === "calc") && !catalogReady){
+    renderCatalogGate(section);
+    return;
+  }
   if(section === "fares" && view === "pending"){
     inFlow = false;
     sel = {};
@@ -1445,22 +1488,37 @@ function goMenu(section){
   if(section === "fares" || section === "calc"){ goMode(section); return; }
   if(section === "community"){ screenStack = []; renderPending(); return; }
   if(section === "account"){
+    screenStack = [];
     backTarget = "today";
     renderAccount(); return;
   }
+}
+function renderCatalogGate(section){
+  screenStack = [];
+  view = "catalog-loading";
+  setStep(0,"Quote");
+  h('<p role="status">Loading prices…</p>');
+  loadData().then(() => {
+    if(view === "catalog-loading") goMenu(section);
+  }).catch(() => {
+    if(view !== "catalog-loading") return;
+    h('<p role="alert">Couldn’t load prices.</p><button type="button" class="btn" id="catalog-retry">Try again</button>');
+    document.getElementById("catalog-retry").onclick = () => renderCatalogGate(section);
+  });
 }
 let currentStep = 1;
 function setStep(n,label){
   currentStep = n;
   document.body.dataset.view = view;
-  const simpleRoot = ["today","money","step1","step2","quote-rates","pending","account","shared"].includes(view);
+  const simpleRoot = ["today","money","step1","step2","quote-rates","pending","account","shared","catalog-loading"].includes(view);
   const title = document.getElementById("nav-title");
   const nav = document.getElementById("topnav");
   title.style.display = simpleRoot || !isCalcViewName(view) ? "none" : "";
   title.textContent = label || "Fare Lookup";
   const back = view === "jobs" ? "Today" : view === "account" ? "Money" :
     view === "account-aliases" ? "Community" : view.startsWith("account-") ?
-      (["quote-rates","calc"].includes(screenStack.at(-1)?.name) ? "Quote" : "Settings") :
+      ({"quote-rates":"Quote",calc:"Quote",today:"Home",money:"Money","account-rentals":"Rental periods",
+        "account-rental-payments":"Rental payments"}[screenStack.at(-1)?.name] || "Settings") :
     view === "calc" ? (calcStage === "result" && backTarget !== "quote-rates" ? "Trip details" : "Rates") :
     view === "pending" ? "Quote" : view === "quote" && quoteFromCalc ? quoteFromCalcBack :
     (view === "notlisted" || n === 3) ? "Where to?" : n === 2 ? "Where from?" : "Start over";
@@ -1487,6 +1545,7 @@ function goBackFromCalc(){
     return;
   }
   if(popScreen()) return;
+  if(["account-rentals","account-rental-payments"].includes(view)){ goMenu("account"); return; }
   const t = backTarget || "step1";
   if(t === "calc") renderCalc();
   else if(t === "jobs") goMenu("jobs");
@@ -1764,13 +1823,19 @@ function openShareFare(button,fare){
     '<p role="alert" id="share-error" hidden></p><button type="button" class="btn" id="send-fare">Share link</button>');
   const send = document.getElementById("send-fare");
   let shareUrl = null;
+  const breakdown = document.getElementById("share-breakdown");
+  if(breakdown) breakdown.onchange = () => {
+    shareUrl = null;
+    send.textContent = "Share link";
+  };
   send.onclick = async () => {
     send.disabled = true;
     const alert = document.getElementById("share-error");
     alert.hidden = true;
     try{
       if(!shareUrl){
-        const payload = {...fare,lines:document.getElementById("share-breakdown")?.checked ? fare.lines : []};
+        const payload = {...fare,lines:breakdown?.checked ? fare.lines : []};
+        if(breakdown) breakdown.disabled = true;
         if(window.FareLookupDemo){
           const url = new URL(location.pathname,location.origin);
           url.hash = "fare=" + encodeURIComponent(JSON.stringify(payload));
@@ -1781,6 +1846,10 @@ function openShareFare(button,fare){
           shareUrl = location.origin + "/s/v" + code;
         }
       }
+      if(!send.isConnected) return;
+      const actionLabel = navigator.share ? "Open share sheet" : "Copy link";
+      send.textContent = actionLabel;
+      if(navigator.userActivation?.isActive === false) return;
       if(navigator.share) await navigator.share({url:shareUrl});
       else await navigator.clipboard.writeText(shareUrl);
       closeDrawer();
@@ -1794,7 +1863,10 @@ function openShareFare(button,fare){
         alert.textContent = shareUrl ? "Couldn’t share the link. Try again." : "Couldn’t create a share link. Try again.";
         alert.hidden = false;
       }
-    } finally { send.disabled = false; }
+    } finally {
+      if(breakdown) breakdown.disabled = false;
+      send.disabled = false;
+    }
   };
 }
 function renderSharedFare(fare){
@@ -1802,8 +1874,22 @@ function renderSharedFare(fare){
   inFlow = false;
   setStep(0,"Shared fare");
   h('<header class="simple-head"><h1>Fare</h1></header>' + fareCardMarkup(fare,"",
-    '<button type="button" class="btn" id="create-own-fare">Create your own fare</button>'));
-  document.getElementById("create-own-fare").onclick = () => {
+    '<button type="button" class="btn" id="create-own-fare">Create your own fare</button>' +
+    '<p id="own-fare-error" role="alert" hidden></p>'));
+  const create = document.getElementById("create-own-fare");
+  create.onclick = async () => {
+    create.disabled = true;
+    const alert = document.getElementById("own-fare-error");
+    alert.hidden = true;
+    try {
+      await Promise.all([loadData(),calcInitStore()]);
+    } catch {
+      alert.textContent = "Couldn’t load the fare calculator. Try again.";
+      alert.hidden = false;
+      return;
+    } finally { create.disabled = false; }
+    if(!create.isConnected) return;
+    loadProposals();
     const from = typeof fare.from === "string" ? fare.from.slice(0,250) : null;
     const to = typeof fare.to === "string" ? fare.to.slice(0,250) : null;
     if(from && to && !isZoneLabel(from) && !isZoneLabel(to)){
@@ -2050,7 +2136,7 @@ function openSuggestDrawer(fare,back = null){
         updateCommunityCount();
       } catch(failure){
         if(!failure.message.startsWith("DB 409")) throw failure;
-        await loadData();
+        await loadProposals();
         proposal = proposals.find(p => p.fare_id === fare.id);
         if(!proposal) throw failure;
         if(form.isConnected){
@@ -2130,12 +2216,16 @@ function openAddDrawer(prefill = {}){
 /* ---------- Pending changes ---------- */
 function renderPending(){
   view = "pending"; setStep(0, "Community");
+  if(proposalStatus === "idle") loadProposals();
   const mine = myVotes();
   const sorted = [...proposals].sort((a, b) => b.votes - a.votes);
   h('<header class="simple-head"><h1>Community</h1></header>' +
     '<div class="list">' + detailRow("b-addprice","Add a community rate") + detailRow("b-aliases","Stops & aliases") + '</div>' +
     '<div class="group-label">Open votes</div>' +
-    (sorted.length ? sorted.map(p => {
+    (proposalStatus === "error" ? '<p role="alert">Couldn’t load open votes.</p>' +
+      '<button type="button" class="btn secondary" id="votes-retry">Try again</button>' :
+      proposalStatus === "loading" && !sorted.length ? '<p role="status">Loading open votes…</p>' :
+      sorted.length ? sorted.map(p => {
       const f = p.fare || {};
       const my = mine[p.id] || 0;
       const pct = Math.max(0, Math.min(100, Math.round(p.votes / VOTES_NEEDED * 100)));
@@ -2151,6 +2241,8 @@ function renderPending(){
         "</div></div>";
     }).join("") : '<div class="empty">No open votes.</div>')
   );
+  const retry = document.getElementById("votes-retry");
+  if(retry) retry.onclick = () => { loadProposals(); renderPending(); };
   document.getElementById("b-addprice").addEventListener("click", () => openAddDrawer({}));
   document.getElementById("b-aliases").onclick = () => pushScreen("account-aliases",renderPending,renderAliases);
   $view.querySelectorAll("[data-vote-up]").forEach(b => {
@@ -2170,8 +2262,7 @@ async function castVote(id, dir){
     })});
     setMyVote(id, next);
   } catch(e){ /* re-render below shows the stored state */ }
-  await loadData();
-  renderPending();
+  await Promise.allSettled([loadData(),loadProposals()]);
 }
 
 /* ---------- trip calculator: config, storage, auth, math ---------- */
@@ -2911,7 +3002,7 @@ function renderAccount(){
       '<button class="row" id="a-rates"><span>Rates</span><span class="chev" aria-hidden="true">›</span></button>' +
       '<button class="row" id="a-zones"><span>Operating zones</span><span class="chev" aria-hidden="true">›</span></button>' +
       '<button class="row" id="a-rentals"><span>Rental periods</span><span class="chev" aria-hidden="true">›</span></button>' +
-    (calcUser ? detailRow("a-rental-payments","Rental payments") : "") +
+    detailRow("a-rental-payments","Rental payments") +
     detailRow("a-vehicle","Vehicle",calcCfg.vehicle?.name || "") +
     '</div><h2 class="settings-heading">Account</h2><div class="list">' +
       detailRow("a-details","About FareLookup") + '</div>' +
@@ -2924,17 +3015,8 @@ function renderAccount(){
   const rates = document.getElementById("a-rates");
   if(rates) rates.addEventListener("click", () => pushScreen("account-rates", () => renderAccount(), renderAccountRates));
   document.getElementById("a-zones").onclick = () => pushScreen("account-zones",renderAccount,renderAccountZones);
-  document.getElementById("a-rentals").onclick = () => {
-    todayPeriod = "month";
-    goMenu("today");
-  };
-  const rentalPayments = document.getElementById("a-rental-payments");
-  if(rentalPayments) rentalPayments.onclick = async () => {
-    if(tdLedger?.user !== calcUser?.id) await tdLoad();
-    if(view !== "account") return;
-    if(tdLedger) openRentalFunding(todayNY(),{},todayNY());
-    else openDrawer("Rental payments",'<p role="alert">' + esc(tdError) + '</p>');
-  };
+  document.getElementById("a-rentals").onclick = () => openRentalSettings("account-rentals");
+  document.getElementById("a-rental-payments").onclick = () => openRentalSettings("account-rental-payments");
   document.getElementById("a-vehicle").onclick = openVehicleSettings;
   const details = document.getElementById("a-details");
   if(details) details.addEventListener("click", openDetails);
@@ -3266,10 +3348,10 @@ $modal.addEventListener("keydown",event => {
 
 
 function todayNY(){const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k).value;return g("year")+"-"+g("month")+"-"+g("day")}
-let tdDate=todayNY(), reviewFlowDate=null, todayTab="trips", todayPeriod="day", homeRentalId=null;
+let tdDate=todayNY(), reviewFlowDate=null, todayTab="trips", todayPeriod="day";
 function tdMoney(n,d=0){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:d,maximumFractionDigits:2}).format(n)}
 
-const LEDGER_VIEWS = ["today","jobs","money"];
+const LEDGER_VIEWS = ["today","jobs","money","account-rentals","account-rental-payments"];
 const MANUAL_FUEL = "manual_day_fuel";
 const RENTAL_PAYMENT = "rental_payment";
 let tdLoadToken = 0, tdLedger = null, tdError = "", tdLoading = false;
@@ -3278,6 +3360,8 @@ function tdRenderView(section, reload = false){
   if(section === "today") renderToday(reload);
   else if(section === "jobs") renderLedgerJobs(reload);
   else if(section === "money") renderLedgerMoney(reload);
+  else if(section === "account-rentals") renderAccountRentals(reload);
+  else if(section === "account-rental-payments") renderAccountRentalPayments(reload);
 }
 async function tdFetch(table,fields,user){
   const result = [];
@@ -3306,7 +3390,7 @@ async function tdLoad(){
  tdFetch("fl2_fuel_purchases","id,business_date,purchased_at,amount,gallons",user),
  tdFetch("fl2_fuel_allocations","segment_id,allocated_cost,method",user),
  tdFetch("fl2_payments","id,job_id,received_on,amount",user),
- tdFetch("fl2_rentals","id,starts_on,ends_before,fixed_cost,planned_hours,hourly_goal",user),
+ tdFetch("fl2_rentals","id,starts_on,ends_before,fixed_cost,planned_hours,hourly_goal,vehicle_name,repayment_required",user),
  tdFetch("fl2_reconciliations","business_date,state,reviewed_at,notes",user),
  tdFetch("fl2_legacy_trip_links","trip_id,job_id",user),
  tdFetch("calc_trips","trip_id,trip",user)
@@ -3615,7 +3699,7 @@ function openDayDriving(date,data,back){
   if(calcUser?.id === "5ef9a6f2-14c6-4325-a934-e98e20110fa7"){
     const button = document.createElement("button");
     button.className = "btn secondary";
-    button.textContent = "Sync recent drives";
+    button.textContent = "Sync drives for this day";
     document.getElementById("sheet-body").prepend(button);
     button.onclick = () => reviewAximoteDrives(date,button,back);
   }
@@ -3633,11 +3717,7 @@ async function reviewAximoteDrives(date,button,back){
   const owner = calcUser.id;
   button.disabled = true;
   try{
-    const headers = await calcAuthHeaders();
-    if(!headers) throw new Error("Sign in again to sync drives.");
-    const response = await fetch("/api/aximote",{headers:{Authorization:headers.Authorization},cache:"no-store"});
-    if(!response.ok) throw new Error("Could not sync drives (" + response.status + ").");
-    const {trips} = await response.json();
+    const {trips} = await (await aximoteRequest(aximoteDayRange(date))).json();
     if(!button.isConnected || calcUser?.id !== owner) return;
     const day = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
     const rows = trips.filter(row => day.format(new Date(row.started_at)) === date)
@@ -3645,10 +3725,10 @@ async function reviewAximoteDrives(date,button,back){
     const known = row => tdLedger.segments.some(old => old.source_key === row.source_key ||
       (old.started_at && Math.abs(Date.parse(old.started_at) - Date.parse(row.started_at)) < 60000));
     const time = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"});
-    openDrawer("Recent Aximote drives",'<div class="list">' + (rows.map((row,i) =>
+    openDrawer("Aximote drives",'<div class="list">' + (rows.map((row,i) =>
       detailRow("ax-import-" + i,time.format(new Date(row.started_at)) +
         (row.distance_mi == null ? "" : " · " + fmtNum(row.distance_mi) + " mi"),known(row) ? "Recorded" : "Import")).join("") ||
-      '<p class="simple-empty">No drives for this day in the latest 50 per vehicle.</p>') + '</div>',
+      '<p class="simple-empty">No drives for this day.</p>') + '</div>',
       () => openDayDriving(date,closeoutData(date),back));
     rows.forEach((row,i) => {
       const pick = document.getElementById("ax-import-" + i);
@@ -3657,7 +3737,8 @@ async function reviewAximoteDrives(date,button,back){
         pick.disabled = true;
         try{
           if(calcUser?.id !== owner) throw new Error();
-          await ledgerWriteOnce("fl2_segments",{...row,user_id:owner,business_date:date,source:"aximote"});
+          const {trip_id,...segment} = row;
+          await ledgerWriteOnce("fl2_segments",{...segment,user_id:owner,business_date:date,source:"aximote"});
           await tdLoad();
           if(pick.isConnected) pick.textContent = "Recorded";
         }catch{ pick.textContent = "Import failed · Retry"; pick.disabled = false; }
@@ -3665,90 +3746,113 @@ async function reviewAximoteDrives(date,button,back){
     });
   }catch(error){ button.textContent = error.message; button.disabled = false; }
 }
-function rentalFunding(date,period){
-  const activeRental = ledgerRental(date);
-  const rentals = !period ? (activeRental ? [activeRental] : []) : period.rental ? [period.rental] :
+function rentalsForPeriod(date,period){
+  if(!period){
+    const rental = ledgerRental(date);
+    return rental ? [rental] : [];
+  }
+  return period.rental ? [period.rental] :
     tdLedger.rentals.filter(row => !period.start || (row.starts_on <= period.end && row.ends_before > period.start));
-  const cutoff = period ? period.end : date;
-  return rentals.reduce((total,rental) => {
-    const duringRental = value => value && value >= rental.starts_on && value < rental.ends_before &&
-      (!cutoff || value <= cutoff);
-    const rentalJobs = tdLedger.jobs.filter(row => duringRental(row.business_date) && row.status === "completed");
-    const dates = new Set([...rentalJobs,...tdLedger.expenses.filter(row => duringRental(row.business_date)),
-      ...tdLedger.segments.filter(row => duringRental(row.business_date))].map(row => row.business_date));
-    const operating = [...dates].reduce((sum,day) => sum + tdDay(day).operatingCost,0);
-    const collected = tdSum(tdLedger.payments.filter(row => duringRental(row.received_on)), "amount");
-    const paid = tdSum(tdLedger.expenses.filter(row => row.source === RENTAL_PAYMENT &&
-      row.notes === rental.id && (!cutoff || row.business_date <= cutoff)), "amount");
-    const base = Number(rental.fixed_cost);
-    total.base += base;
-    total.operating += operating;
-    total.paid += paid;
-    total.ready += Math.max(0,Math.min(base - paid,collected - operating - paid));
-    return total;
-  },{base:0,operating:0,paid:0,ready:0,rentals});
 }
-function openRentalRepayment(rental,date = todayNY(),back = null){
-  const key = crypto.randomUUID();
-  openLedgerForm("Record rental payment",
+function rentalReadyToPay(rental,cutoff,paid){
+  if(!rental.repayment_required) return null;
+  const duringRental = date => date && date >= rental.starts_on && date < rental.ends_before && date <= cutoff;
+  const jobs = tdLedger.jobs.filter(row => duringRental(row.business_date) && row.status === "completed");
+  const dates = new Set([...jobs,...tdLedger.expenses.filter(row => duringRental(row.business_date)),
+    ...tdLedger.segments.filter(row => duringRental(row.business_date))].map(row => row.business_date));
+  const operating = [...dates].reduce((sum,day) => sum + tdDay(day).operatingCost,0);
+  const collected = tdSum(tdLedger.payments.filter(row => duringRental(row.received_on)), "amount");
+  return Math.max(0,Math.min(Number(rental.fixed_cost) - paid,collected - operating - paid));
+}
+function rentalPageHeader(title){
+  return '<header class="simple-head"><h1 id="rental-page-heading" tabindex="-1">' + esc(title) + '</h1></header>';
+}
+function focusRentalPage(){
+  document.getElementById("rental-page-heading")?.focus({preventScroll:true});
+}
+function openRentalSettings(section){
+  if(!$modal.classList.contains("hidden")) closeDrawer();
+  const from = view;
+  pushScreen(section,from === "account" ? renderAccount : () => tdRenderView(from),() => {
+    tdRenderView(section,!tdLoading && tdLedger?.user !== calcUser?.id);
+    focusRentalPage();
+  });
+}
+function renderAccountRentalPayments(reload = false){
+  view = "account-rental-payments";
+  setStep(0,"Settings");
+  if(reload){ tdLoad(); return; }
+  const head = rentalPageHeader("Rental payments");
+  if(ledgerLoading(head)) return;
+  const expenses = tdLedger.expenses.filter(row => row.source === RENTAL_PAYMENT);
+  const rentals = homeRentalPeriods().filter(row => row.repayment_required || expenses.some(payment => payment.notes === row.id));
+  if(!rentals.length){
+    h(head + '<p class="simple-empty">No rentals with repayments.</p><div class="list">' +
+      detailRow("payment-rentals","Rental periods") + '</div>');
+    document.getElementById("payment-rentals").onclick = () => openRentalSettings("account-rentals");
+    return;
+  }
+  h(head + rentals.map((rental,index) => {
+    const payments = expenses.filter(row => row.notes === rental.id)
+      .sort((a,b) => b.business_date.localeCompare(a.business_date));
+    const paid = tdSum(payments,"amount");
+    const owed = Math.max(0,Number(rental.fixed_cost) - paid);
+    const ready = rentalReadyToPay(rental,todayNY(),paid);
+    return '<section class="rental-summary"><h2 class="settings-heading">' +
+      esc(rental.vehicle_name || "Rental") + '</h2><p class="simple-caption">' + esc(homeRentalLabel(rental)) +
+      '</p><div class="list">' + (ready == null ? '' : tdLine("Ready to pay",tdMoney(ready,2))) +
+      tdLine("Total paid",tdMoney(paid,2)) +
+      (rental.repayment_required ? tdLine("Total owed",tdMoney(owed,2)) : "") +
+      (rental.repayment_required ? detailRow("rental-payment-" + index,"Record payment") : '') + '</div>' +
+      '<h3 class="settings-heading">Payment history</h3><div class="list">' +
+      (payments.length ? payments.map(row => tdLine(homeDateLabel(row.business_date),tdMoney(Number(row.amount),2))).join("") :
+        '<p class="simple-empty">No payments recorded.</p>') + '</div></section>';
+  }).join(""));
+  rentals.forEach((rental,index) => {
+    const button = document.getElementById("rental-payment-" + index);
+    if(button) button.onclick = () => openRentalRepayment(rental);
+  });
+}
+function openRentalRepayment(rental){
+  const key = crypto.randomUUID(), date = todayNY();
+  renderRentalEditor("Record rental payment",
     ledgerInput("amount","Amount paid ($)","number","",'required min="0.01" max="9999999999.99" step="0.01"') +
-    ledgerInput("date","Date paid","date",date > todayNY() ? todayNY() : date,'required max="' + todayNY() + '"'),
+    ledgerInput("date","Date paid","date",date,'required max="' + date + '"'),
     (data,user) => ledgerWriteOnce("fl2_expenses",{
       user_id:user,business_date:data.get("date"),category:"other",amount:Number(data.get("amount")),
       review_state:"confirmed",source:RENTAL_PAYMENT,source_key:key,notes:rental.id
-    }),null,"Save rental payment",back);
-}
-function openRentalFunding(date,period,setupDate = date){
-  const funding = rentalFunding(date,period);
-  if(!funding.rentals.length){
-    openLedgerRental(null,setupDate);
-    return;
-  }
-  const cutoff = period ? period.end : date;
-  const payments = tdLedger.expenses.filter(row => row.source === RENTAL_PAYMENT &&
-    funding.rentals.some(rental => rental.id === row.notes) && (!cutoff || row.business_date <= cutoff))
-    .sort((a,b) => b.business_date.localeCompare(a.business_date));
-  const owed = funding.rentals.reduce((sum,rental) => sum + Math.max(0,Number(rental.fixed_cost) -
-    tdSum(payments.filter(row => row.notes === rental.id),"amount")),0);
-  openDrawer("Rental payments",'<div class="list">' + tdLine("Ready to pay",tdMoney(funding.ready,2)) +
-    tdLine("Total paid",tdMoney(funding.paid,2)) + tdLine("Still owed",tdMoney(owed,2)) + '</div>' +
-    '<div class="list simple-space">' +
-    funding.rentals.map((rental,index) => detailRow("rental-payment-" + index,"Record payment",
-      funding.rentals.length > 1 ? homeRentalLabel(rental) : "")).join("") + '</div>' +
-    '<h2 class="section-title simple-space">Payment history</h2><div class="list">' +
-    (payments.length ? payments.map(row => tdLine(homeDateLabel(row.business_date),tdMoney(Number(row.amount),2))).join("") :
-      '<p class="simple-empty">No payments recorded.</p>') + '</div>');
-  funding.rentals.forEach((rental,index) => {
-    document.getElementById("rental-payment-" + index).onclick = () =>
-      openRentalRepayment(rental,period ? todayNY() : date,() => openRentalFunding(date,period,setupDate));
-  });
+    }),"Save rental payment");
 }
 function wireRentalFunding(date,period,jobs){
   const missingRental = jobs.find(job => effectiveRentalRate(job,tdLedger) == null);
   const missingHours = jobs.filter(job => job.working_minutes == null);
-  const payments = () => openRentalFunding(date,period);
+  const rentals = rentalsForPeriod(date,period);
+  const canRepay = rentals.some(rental => rental.repayment_required);
+  const payments = () => openRentalSettings("account-rental-payments");
   document.getElementById("td-rental-paid").onclick = () => {
-    if(missingRental) return openLedgerRental(null,missingRental.business_date);
-    if(!missingHours.length) return payments();
+    if(missingRental) return openRentalSettings("account-rentals");
+    if(!missingHours.length && canRepay) return payments();
     const open = () => {
-      openDrawer("Rental recovery",'<div class="list">' + missingHours.map((job,index) =>
-        detailRow("recovery-job-" + index,ledgerJobTitle(job),"Add hours")).join("") +
-        detailRow("recovery-payments","Rental payments") + '</div>');
+      openDrawer("Rental recovery",'<div class="list">' + (missingHours.length ? missingHours.map((job,index) =>
+        detailRow("recovery-job-" + index,ledgerJobTitle(job),"Add hours")).join("") :
+        rentals.map(rental => tdLine(rental.vehicle_name || "Rental",
+          tdMoney(round2(Number(rental.fixed_cost) / Number(rental.planned_hours)),2) + "/hr")).join("") ||
+          '<p class="simple-empty">No rental covers this period.</p>') +
+        (canRepay ? detailRow("recovery-payments","Rental payments") : '') + '</div>');
       missingHours.forEach((job,index) => {
         document.getElementById("recovery-job-" + index).onclick = () => openJobActuals(job,jobDrives(job),open);
       });
-      document.getElementById("recovery-payments").onclick = payments;
+      if(canRepay) document.getElementById("recovery-payments").onclick = payments;
     };
     open();
   };
 }
 function todaySheet(day,date,period = null,due = 0){
   const working = driveTimeLabel(Math.round(day.hours * 60));
-  const funding = rentalFunding(date,period);
   const recovery = period ? day.rentalCost : day.rentalKnown ? day.rent : null;
   const operating = day.operatingCost ?? day.operating;
   const goal = todayPeriod === "day" ? calcCfg.dailyHours : todayPeriod === "week" ? calcCfg.weeklyHours :
-    tdSum(funding.rentals,"planned_hours");
+    tdSum(rentalsForPeriod(date,period),"planned_hours");
   const gross = Number(day.gross);
   const estimate = day.completeFare && day.jobs.length && recovery != null ? gross - operating - recovery : null;
   const takeHome = day.net ?? estimate;
@@ -3795,7 +3899,7 @@ function homeHeader(){
     '<h1 class="period-heading"><select id="home-period" aria-label="Home period">' +
     Object.entries(HOME_PERIODS).map(([key,label]) => '<option value="' + key + '"' +
       (todayPeriod === key ? " selected" : "") + '>' + label + '</option>').join("") +
-    '</select></h1>' + (todayPeriod !== "all" ? '<button type="button" class="simple-date-wrap" id="home-calendar" aria-label="Choose dates">' +
+    '</select></h1>' + (["day","week"].includes(todayPeriod) ? '<button type="button" class="simple-date-wrap" id="home-calendar" aria-label="Choose dates">' +
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' +
     '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v5m8-5v5M4 11h16"/></svg></button>' : '') : '<h1>Home</h1>') + '</header>';
 }
@@ -3803,8 +3907,8 @@ function homeRentalPeriods(){
   return [...tdLedger.rentals].sort((a,b) => b.starts_on.localeCompare(a.starts_on));
 }
 function homeSelectedRental(){
-  const rentals = homeRentalPeriods();
-  return rentals.find(row => row.id === homeRentalId) || ledgerRental(tdDate) || rentals[0];
+  const date = todayNY();
+  return ledgerRental(date) || homeRentalPeriods().find(row => row.starts_on <= date);
 }
 function homeDateLabel(date){
   return new Date(date + "T12:00:00Z").toLocaleDateString("en-US",{
@@ -3815,24 +3919,13 @@ function homeRentalLabel(row){
   return homeDateLabel(row.starts_on) + " to " + homeDateLabel(dateOffset(row.ends_before,-1));
 }
 function openHomeCalendar(){
-  const rentalMode = todayPeriod === "month";
-  const rental = rentalMode ? homeSelectedRental() : null;
-  const rentals = rentalMode ? homeRentalPeriods() : [];
-  if(rentalMode && !rentals.length){ openLedgerRental(); return; }
-  const fields = rentalMode ? '<label class="field" for="home-date-rental">Rental period</label>' +
-    '<select id="home-date-rental" name="rental">' + rentals.map(row => '<option value="' + esc(row.id) + '"' +
-      (row.id === rental?.id ? " selected" : "") + '>' + esc(homeRentalLabel(row)) + '</option>').join("") + '</select>' +
-    '<div class="list">' + detailRow("calendar-add-rental","Add rental period") + '</div>' :
-    ledgerInput("date",todayPeriod === "week" ? "Date within week" : "Date","date",tdDate,"required");
-  openDrawer(rentalMode ? "Choose rental period" : todayPeriod === "week" ? "Choose week" : "Choose date",
-    ledgerForm("home-date-form",fields,"Apply"));
+  const week = todayPeriod === "week";
+  openDrawer(week ? "Choose week" : "Choose date",ledgerForm("home-date-form",
+    ledgerInput("date",week ? "Date within week" : "Date","date",tdDate,"required"),"Apply"));
   const form = document.getElementById("home-date-form");
-  const add = document.getElementById("calendar-add-rental");
-  if(add) add.onclick = () => openLedgerRental(openHomeCalendar);
   form.onsubmit = event => {
     event.preventDefault();
-    if(rentalMode) homeRentalId = form.elements.rental.value;
-    else tdDate = form.elements.date.value;
+    tdDate = form.elements.date.value;
     closeDrawer();
     renderToday(false);
   };
@@ -3906,13 +3999,20 @@ function homePeriodLedger(period){
     return false;
   };
   const firstSegment = new Map();
-  ledger.segments.filter(row => row.job_id && row.started_at && row.category !== "personal").forEach(row => {
-    const old = firstSegment.get(row.job_id);
-    if(!old || Date.parse(row.started_at) < Date.parse(old)) firstSegment.set(row.job_id,row.started_at);
+  if(opens != null){
+    for(const row of ledger.segments){
+      if(!row.job_id || !row.started_at || row.category === "personal") continue;
+      const old = firstSegment.get(row.job_id);
+      if(!old || Date.parse(row.started_at) < Date.parse(old)) firstSegment.set(row.job_id,row.started_at);
+    }
+  }
+  const jobs = ledger.jobs.filter(row => {
+    if(row.status === "cancelled" || !dateInRange(row.business_date)) return false;
+    if(opens == null || (row.business_date !== start && row.business_date !== end)) return true;
+    const timestamp = row.started_at || jobDrives(row,ledger.segments).map(drive => drive.started_at)
+      .filter(Boolean).sort()[0] || firstSegment.get(row.id);
+    return included(row,timestamp,row.status === "completed");
   });
-  const jobs = ledger.jobs.filter(row => row.status !== "cancelled" &&
-    included(row,row.started_at || jobDrives(row,ledger.segments).map(drive => drive.started_at)
-      .filter(Boolean).sort()[0] || firstSegment.get(row.id),row.status === "completed"));
   const jobIds = new Set(jobs.map(job => job.id));
   const segments = ledger.segments.filter(row => row.job_id ? jobIds.has(row.job_id) :
     row.category !== "personal" && included(row,row.started_at));
@@ -3967,9 +4067,9 @@ function renderHomePeriod(){
   const week = todayPeriod === "week" ? workWeekDates(tdDate) : null;
   const label = homeDateLabel;
   if(todayPeriod === "month" && !rental){
-    h(header + '<button class="btn" id="home-add-rental">Set rental period</button>');
+    h(header + '<button class="btn" id="home-add-rental">Rental settings</button>');
     wireHomeTabs();
-    document.getElementById("home-add-rental").onclick = openHomeCalendar;
+    document.getElementById("home-add-rental").onclick = () => openRentalSettings("account-rentals");
     return;
   }
   const bounds = week && workWeekBoundaries.get(week.start);
@@ -4005,10 +4105,10 @@ function renderHomePeriod(){
   const uncertainty = ledger.uncertain.length ? '<div class="list simple-space">' +
     detailRow("week-review","Add missing start times",String(ledger.uncertain.length)) + '</div>' : '';
   const expenseTab = todayTab === "expenses";
-  const rows = [...ledger.jobs].sort((a,b) => b.business_date.localeCompare(a.business_date)).map(job =>
-    ledgerJobRow(job,label(job.business_date))).join("");
-  const expenseDates = [...new Set([...ledger.expenses,...ledger.purchases,...ledger.segments,...ledger.jobs]
-    .map(row => row.business_date))].filter(date => !period.start || (date >= period.start && date <= period.end)).sort().reverse();
+  const rows = expenseTab ? "" : [...ledger.jobs].sort((a,b) => b.business_date.localeCompare(a.business_date))
+    .map(job => ledgerJobRow(job,label(job.business_date))).join("");
+  const expenseDates = expenseTab ? [...new Set([...ledger.expenses,...ledger.purchases,...ledger.segments,...ledger.jobs]
+    .map(row => row.business_date))].filter(date => !period.start || (date >= period.start && date <= period.end)).sort().reverse() : [];
   const dayLinks = expenseDates.map((date,i) => detailRow("home-expense-" + i,label(date))).join("");
   const expenseTotals = '<div class="list">' +
     tdLine("Operating costs",totals.net == null ? "Pending review" : tdMoney(totals.operating,2)) +
@@ -4021,12 +4121,12 @@ function renderHomePeriod(){
       '" aria-selected="' + (todayTab === key) + '" aria-controls="today-panel-' + key +
       '" tabindex="' + (todayTab === key ? 0 : -1) + '">' + (key === "trips" ? "Jobs" : "Transactions") + '</button>').join("") + '</div>' +
     '<section role="tabpanel" id="today-panel-trips" aria-labelledby="today-tab-trips"' + (expenseTab ? ' hidden' : '') + '>' +
-    (rows ? '<div class="list">' + rows + '</div>' : '<p class="simple-empty">No jobs for this period.</p>') +
-    savedTripEntries(ledger.saved) + '</section>' +
+    (expenseTab ? '' : (rows ? '<div class="list">' + rows + '</div>' : '<p class="simple-empty">No jobs for this period.</p>') +
+      savedTripEntries(ledger.saved)) + '</section>' +
     '<section role="tabpanel" id="today-panel-expenses" aria-labelledby="today-tab-expenses"' + (expenseTab ? '' : ' hidden') + '>' +
     (expenseTab ? '<button type="button" class="quiet-link" id="period-transaction">+ Transaction</button>' : '') +
-    transactionsFor(period.start,period.end) + '<div class="list simple-space">' + dayLinks + '</div></section>' +
-    (rental ? '<div class="list simple-space">' + detailRow("home-rental-details","Rental details") + '</div>' : ''));
+    (expenseTab ? transactionsFor(period.start,period.end) + '<div class="list simple-space">' + dayLinks + '</div>' : '') +
+    '</section>');
   wireHomeTabs();
   $view.querySelectorAll("[data-fl-transaction]").forEach(button => {
     const entry = homeTransactions[Number(button.dataset.flTransaction)];
@@ -4056,10 +4156,6 @@ function renderHomePeriod(){
       renderToday(false);
     };
   });
-  if(rental){
-    const openRental = () => { moneyRentalId = rental.id; goMenu("money"); };
-    document.getElementById("home-rental-details").onclick = openRental;
-  }
   wireLedgerJobRows();
   wireSavedTripEntries();
 }
@@ -4088,12 +4184,13 @@ function openWeekReview(rows){
 function openHomeTransaction(date){
   openDrawer("Record transaction",'<div class="list">' + detailRow("home-add-fuel","Gas purchase") +
       detailRow("home-add-toll","Toll") + detailRow("home-parking","Parking") + detailRow("home-payment","Customer payment") +
-      detailRow("home-rent","Rental payment") + '</div>');
+      (tdLedger.rentals.some(row => row.repayment_required) ? detailRow("home-rent","Rental payment") : '') + '</div>');
   document.getElementById("home-add-toll").onclick = () => openJobToll(date);
   document.getElementById("home-add-fuel").onclick = () => openFuelPurchases(date);
   document.getElementById("home-parking").onclick = () => openLinkedExpense(date,"parking");
   document.getElementById("home-payment").onclick = () => openHomePayments(tdLedger.jobs);
-  document.getElementById("home-rent").onclick = () => openRentalFunding(date,null,date);
+  const repayment = document.getElementById("home-rent");
+  if(repayment) repayment.onclick = () => openRentalSettings("account-rental-payments");
 }
 function renderToday(reload=true){
   view = "today";
@@ -4669,6 +4766,22 @@ function openLedgerForm(title,fields,save,onSaved,submitLabel = "Save",back = nu
   }
   openDrawer(title,ledgerForm("ledger-form",fields,submitLabel),back);
   const form = document.getElementById("ledger-form");
+  wireLedgerForm(form,user,save,submitLabel,async () => {
+    tdLedger = null;
+    if(!form.isConnected){
+      if(LEDGER_VIEWS.includes(view)) tdLoad();
+      return;
+    }
+    closeDrawer(true);
+    if(onSaved) onSaved();
+    if(LEDGER_VIEWS.includes(view)){
+      await tdLoad();
+      if(view === startingView) $scroll.scrollTop = startingScroll;
+      if(view === "today" && reviewFlowDate === tdDate && tdLedger) openDayCloseout(tdDate,closeoutData(tdDate));
+    }
+  });
+}
+function wireLedgerForm(form,user,save,submitLabel,onSaved){
   const submit = form.querySelector('button[type="submit"]');
   const error = form.querySelector("[role=alert]");
   form.onsubmit = async event => {
@@ -4688,18 +4801,7 @@ function openLedgerForm(title,fields,save,onSaved,submitLabel = "Save",back = nu
       submit.textContent = submitLabel;
       return;
     }
-    tdLedger = null;
-    if(!form.isConnected){
-      if(LEDGER_VIEWS.includes(view)) tdLoad();
-      return;
-    }
-    closeDrawer(true);
-    if(onSaved) onSaved();
-    if(LEDGER_VIEWS.includes(view)){
-      await tdLoad();
-      if(view === startingView) $scroll.scrollTop = startingScroll;
-      if(view === "today" && reviewFlowDate === tdDate && tdLedger) openDayCloseout(tdDate,closeoutData(tdDate));
-    }
+    await onSaved();
   };
 }
 function ledgerWriteOnce(table,row){
@@ -4843,30 +4945,80 @@ function openFuelPurchases(date,back){
   };
 }
 let moneyRentalId = null;
-function openLedgerRental(back = null,date = todayNY()){
-  const amount = ledgerInput("amount","Total rental cost ($)","number","",
-    'required min="0" max="9999999999.99" step="0.01"');
-  openLedgerForm("Add rental period",
-    ledgerInput("start","First rental day","date",date,'required') +
-    ledgerInput("end","Car return date","date","",'required') + amount +
-    ledgerInput("hours","Planned working hours","number",calcCfg.targetHours,
-      'required min="0.001" max="9999999.999" step="0.001"') +
-      ledgerInput("goal","Take-home goal per hour ($)","number",calcCfg.earningsTarget,
-      'required min="0" max="99999999.99" step="0.01"'), async (data,user) => {
-    const startsOn = data.get("start"), endsBefore = data.get("end");
-    if(endsBefore <= startsOn) throw new Error("Enter a return date after the first rental day.");
-    if(tdLedger.rentals.some(row => startsOn < row.ends_before && endsBefore > row.starts_on)){
-      throw new Error("These dates overlap a recorded rental period.");
-    }
-    const rows = await sbUser("fl2_rentals?on_conflict=user_id,starts_on",{
-      method:"POST", headers:{Prefer:"resolution=ignore-duplicates,return=representation"},
-      body:JSON.stringify({user_id:user,starts_on:startsOn,ends_before:endsBefore,
-        fixed_cost:Number(data.get("amount")),planned_hours:Number(data.get("hours")),hourly_goal:Number(data.get("goal"))})
+function renderAccountRentals(reload = false){
+  view = "account-rentals";
+  setStep(0,"Settings");
+  if(reload){ tdLoad(); return; }
+  const head = rentalPageHeader("Rental periods");
+  if(ledgerLoading(head)) return;
+  const rentals = homeRentalPeriods();
+  h(head + (rentals.length ? '<div class="list rental-summary rental-list">' + rentals.map((rental,index) =>
+    '<button type="button" class="row" id="settings-rental-' + index + '"><span class="row-main">' +
+    esc(rental.vehicle_name || "Rental") + '<small class="tdmuted">' + esc(homeRentalLabel(rental)) + ' · ' +
+    tdMoney(Number(rental.fixed_cost),2) + '</small></span><span class="chev" aria-hidden="true">›</span></button>').join("") +
+    '</div>' : '') +
+    '<button type="button" class="btn" id="settings-rental-add">Add rental period</button>');
+  rentals.forEach((rental,index) => {
+    document.getElementById("settings-rental-" + index).onclick = () => openLedgerRental(rental);
+  });
+  document.getElementById("settings-rental-add").onclick = () => openLedgerRental();
+}
+function renderRentalEditor(title,fields,save,submitLabel){
+  const user = calcUser.id, from = view;
+  pushScreen("account-rental-edit",() => tdRenderView(from),() => {
+    setStep(0,"Settings");
+    h(rentalPageHeader(title) + ledgerForm("rental-editor",fields,submitLabel));
+    focusRentalPage();
+    const form = document.getElementById("rental-editor");
+    wireLedgerForm(form,user,save,submitLabel,() => {
+      tdLedger = null;
+      if(form.isConnected){ popScreen(); focusRentalPage(); }
+      return tdLoad();
     });
-    if(!rows?.[0]?.id) throw new Error("A rental period already starts on this date. Refresh and check the period list.");
-    moneyRentalId = rows[0].id;
-    homeRentalId = rows[0].id;
-  },null,"Save rental period",typeof back === "function" ? back : null);
+  });
+}
+function openLedgerRental(rental = null){
+  const editable = ["starts_on","ends_before","fixed_cost","vehicle_name","repayment_required"];
+  renderRentalEditor(rental ? "Edit rental period" : "Add rental period",
+    ledgerInput("start","First rental day","date",rental?.starts_on || todayNY(),"required") +
+    ledgerInput("end","Last rental day","date",rental ? dateOffset(rental.ends_before,-1) : "","required") +
+    ledgerInput("vehicle","Car","text",rental?.vehicle_name || calcCfg.vehicle?.name,'required maxlength="80"') +
+    ledgerInput("amount","Total rental cost ($)","number",rental?.fixed_cost,
+      'required min="0" max="9999999999.99" step="0.01"') +
+    '<label class="rental-switch">I need to pay this back<input name="repayment" type="checkbox" role="switch"' +
+    (rental?.repayment_required ? " checked" : "") + '></label>',
+    async (data,user) => {
+      const startsOn = data.get("start"), endsOn = data.get("end");
+      const vehicle = data.get("vehicle").trim();
+      if(endsOn < startsOn) throw new Error("The last rental day must be on or after the first.");
+      if(!vehicle) throw new Error("Enter the car name.");
+      const endsBefore = dateOffset(endsOn,1);
+      if(tdLedger?.rentals.some(row => row.id !== rental?.id && startsOn < row.ends_before && endsBefore > row.starts_on)){
+        throw new Error("These dates overlap another rental period.");
+      }
+      const values = {starts_on:startsOn,ends_before:endsBefore,vehicle_name:vehicle,
+        fixed_cost:Number(data.get("amount")),repayment_required:data.has("repayment")};
+      if(rental){
+        const original = new URLSearchParams({id:"eq." + rental.id,user_id:"eq." + user});
+        editable.forEach(key => original.set(key,rental[key] == null ? "is.null" :
+          "eq." + (key === "vehicle_name" ? '"' + rental[key].replace(/[\\"]/g,'\\$&') + '"' : rental[key])));
+        const rows = await saveRentalRow("fl2_rentals?" + original,"PATCH","return=representation",values);
+        if(!rows?.length) throw new Error("This rental changed. Reopen it and try again.");
+      } else {
+        const [row] = await saveRentalRow("fl2_rentals?on_conflict=user_id,starts_on","POST",
+          "resolution=ignore-duplicates,return=representation",
+          {...values,user_id:user,planned_hours:calcCfg.targetHours,hourly_goal:calcCfg.earningsTarget}) || [];
+        if(!row) throw new Error("A rental already starts on that date. Refresh and try again.");
+      }
+    },"Save rental period");
+}
+async function saveRentalRow(path,method,prefer,values){
+  try {
+    return await sbUser(path,{method,headers:{Prefer:prefer},body:JSON.stringify(values)});
+  } catch(error){
+    if(error.message.includes('"code":"23P01"')) throw new Error("These dates overlap another rental period.");
+    throw error;
+  }
 }
 async function shareLedgerMonth(button,snapshot){
   button.disabled = true;
@@ -4975,7 +5127,7 @@ function renderLedgerMoney(reload){
       snap_takehome:round2(net),snap_hours:round2(hours),
       snap_recovered:round2(monthlyRental)
     });
-    document.getElementById("money-add").onclick = openLedgerRental;
+    document.getElementById("money-add").onclick = () => openRentalSettings("account-rentals");
     const pending = document.getElementById("money-saved");
     if(pending) pending.onclick = () => { closeDrawer(); goMenu("jobs"); };
   };
@@ -4985,6 +5137,12 @@ function renderLedgerMoney(reload){
   };
 }
 
+function aximoteDayRange(day){
+  return {
+    since:new Date(aximoteTimestamp(day,"00:00")).toISOString(),
+    until:new Date(aximoteTimestamp(dateOffset(day,1),"00:00")).toISOString()
+  };
+}
 async function aximoteRequest(query){
   const session = await calcAuthHeaders();
   if(!session) throw new Error("Sign in to FareLookup first.");
@@ -5057,9 +5215,7 @@ function renderAximoteConsole(query){
     status.textContent = "Loading trips…";
     const day = form.elements.date.value;
     try{
-      const since = new Date(aximoteTimestamp(day,"00:00")).toISOString();
-      const until = new Date(aximoteTimestamp(dateOffset(day,1),"00:00")).toISOString();
-      const response = await aximoteRequest({since,until});
+      const response = await aximoteRequest(aximoteDayRange(day));
       const {trips} = await response.json();
       if(!form.isConnected) return;
       const time = new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
@@ -5152,14 +5308,23 @@ async function init(){
       }
       if(!fare || typeof fare.amount !== "string" || !fare.amount) throw new Error("Fare unavailable.");
       renderSharedFare(fare);
-      loadData().catch(() => {});
       return;
     }
-    await loadData();
-    await calcInitStore();
+    const viewParam = signInDestination || q.get("view");
+    const home = !viewParam && [...q.keys()].every(key => key.startsWith("utm_"));
+    if(home || LEDGER_VIEWS.includes(viewParam) || ["account","settings"].includes(viewParam)){
+      const catalog = loadData().catch(() => {});
+      await calcInitStore();
+      if(home || LEDGER_VIEWS.includes(viewParam)) tdRenderView(viewParam || "today",true);
+      else renderAccount();
+      await catalog;
+      loadProposals();
+      return;
+    }
+    await Promise.all([loadData(),calcInitStore()]);
+    loadProposals();
     const shRow = q.get("sh") ? await sb("shares?code=eq." + encodeURIComponent(q.get("sh")) + "&select=*").catch(() => null) : null;
     const shared = shRow && shRow[0];
-    const viewParam = signInDestination || q.get("view");
     if(viewParam === "resume-quote" && restoredSession && calcUser){
       const quote = JSON.parse(sessionStorage.getItem("fl_signin_quote") || "null");
       sessionStorage.removeItem("fl_signin_quote");
@@ -5170,17 +5335,12 @@ async function init(){
         renderCalc();
         document.getElementById("c-job")?.click();
       } else renderCalc();
-    } else if(viewParam === "calc" || viewParam === "calc-month" || viewParam === "account" || viewParam === "settings"){
-      backTarget = "step1";
-      if(viewParam === "calc"){ if(!calcOpenFromShare(q)) renderCalc(); } // v4.4.2: a share link opens a new trip on the result
-      else if(viewParam === "calc-month"){
-            renderLedgerJobs(true);
-      }
-      else renderAccount(); // "settings" still works as an alias for the old redirect URL
+    } else if(viewParam === "calc"){
+      if(!calcOpenFromShare(q)) renderCalc();
+    } else if(viewParam === "calc-month"){
+      renderLedgerJobs(true);
     } else if(viewParam === "fares"){
       goMenu("fares");
-    } else if(LEDGER_VIEWS.includes(viewParam) || [...q.keys()].every(key => key.startsWith("utm_"))){
-      tdRenderView(viewParam || "today",true);
     } else if(shared){
       sel.wait = { amount: shared.wait_amount != null ? String(shared.wait_amount) : "", unit: shared.wait_unit || "hour", hours: shared.wait_hours || 1 };
       sel.addons = (shared.addons || []).map(a => ({ name: a.name, amount: String(a.amount) }));
