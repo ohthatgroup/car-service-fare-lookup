@@ -779,6 +779,7 @@ body[data-view="today"] .simple-head{margin-bottom:19px}
 .ledger-form-actions{flex:none;padding-block-start:12px}
 .ledger-form-actions .btn{margin-top:0;min-block-size:44px}
 .review-totals h3{font-size:1rem;margin:12px 14px 8px}
+body[data-view="aximote"] #menu-pill,body[data-view="aximote"] #topnav{display:none}
 </style>
 </head>
 <body>
@@ -2404,7 +2405,8 @@ async function sbUser(path, opts){
 }
 function calcSignInGoogle(){
   const resumeQuote = view === "calc" && calc;
-  const target = resumeQuote ? "resume-quote" : LEDGER_VIEWS.includes(view) ? view : "account";
+  const target = resumeQuote ? "resume-quote" : view === "aximote" ? location.search :
+    LEDGER_VIEWS.includes(view) ? view : "account";
   if(resumeQuote) sessionStorage.setItem("fl_signin_quote",JSON.stringify({calc}));
   else sessionStorage.removeItem("fl_signin_quote");
   sessionStorage.setItem("fl_signin_destination",target);
@@ -4983,6 +4985,143 @@ function renderLedgerMoney(reload){
   };
 }
 
+async function aximoteRequest(query){
+  const session = await calcAuthHeaders();
+  if(!session) throw new Error("Sign in to FareLookup first.");
+  const response = await fetch("/api/aximote?" + new URLSearchParams(query),{
+    headers:{Authorization:session.Authorization},cache:"no-store"
+  });
+  if(!response.ok){
+    const error = await response.json().catch(() => null);
+    throw new Error(error?.error || (response.status === 401 ? "Sign in again." :
+      response.status === 403 ? "This screen is available to the FareLookup owner." : "Aximote request failed."));
+  }
+  return response;
+}
+function gpxMileageSplit(xml,cutoff){
+  const data = new DOMParser().parseFromString(xml,"application/xml");
+  if(data.documentElement.localName !== "gpx") return null;
+  let before = 0, after = 0, crossing = false;
+  const radians = n => n * Math.PI / 180;
+  for(const segment of data.getElementsByTagNameNS("*","trkseg")){
+    let prev = null;
+    for(const element of segment.children){
+      if(element.localName !== "trkpt") continue;
+      const lat = element.getAttribute("lat"), lon = element.getAttribute("lon");
+      const time = Date.parse([...element.children].find(child => child.localName === "time")?.textContent);
+      if(lat == null || lon == null || !lat.trim() || !lon.trim() ||
+        !Number.isFinite(time) || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon)) ||
+        Math.abs(Number(lat)) > 90 || Math.abs(Number(lon)) > 180) return null;
+      const point = {lat:radians(Number(lat)),lon:radians(Number(lon)),time};
+      if(prev){
+        if(time <= prev.time) return null;
+        const angle = Math.sin((point.lat-prev.lat)/2)**2 +
+          Math.cos(prev.lat)*Math.cos(point.lat)*Math.sin((point.lon-prev.lon)/2)**2;
+        const miles = 3958.76 * 2 * Math.asin(Math.sqrt(Math.max(0,Math.min(1,angle))));
+        const fraction = Math.max(0,Math.min(1,(cutoff-prev.time)/(time-prev.time)));
+        before += miles*fraction;
+        after += miles*(1-fraction);
+        crossing ||= prev.time <= cutoff && cutoff <= time;
+      }
+      prev = point;
+    }
+  }
+  return crossing && before > 0 && after > 0 ? {before,after} : null;
+}
+function renderAximoteConsole(query){
+  view = "aximote";
+  setStep(0,"Aximote");
+  const owner = "5ef9a6f2-14c6-4325-a934-e98e20110fa7";
+  const header = '<header class="simple-head"><a href="/">‹ Home</a><h1>Aximote</h1></header>';
+  if(calcUser?.id !== owner){
+    h(header + (calcUser ? '<p>This screen is available to the FareLookup owner.</p>' :
+      '<button type="button" class="btn" id="ax-console-signin">Sign in with Google</button>'));
+    document.getElementById("ax-console-signin")?.addEventListener("click",calcSignInGoogle);
+    return;
+  }
+  const date = query.get("date"), split = query.get("split");
+  h(header + '<form id="ax-console" class="ledger-form">' +
+    ledgerInput("date","Trip date","date",/^\d{4}-\d{2}-\d{2}$/.test(date ?? "") ? date : todayNY(),"required") +
+    ledgerInput("split","Split time (New York)","time",/^\d{2}:\d{2}$/.test(split ?? "") ? split : "") +
+    '<button class="btn" type="submit">Load trips</button></form>' +
+    '<p role="status" id="ax-console-status"></p><div id="ax-console-trips"></div>');
+  const form = document.getElementById("ax-console");
+  const status = document.getElementById("ax-console-status");
+  const results = document.getElementById("ax-console-trips");
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const submit = form.querySelector('button[type="submit"]');
+    if(submit.disabled) return;
+    submit.disabled = true;
+    results.replaceChildren();
+    status.textContent = "Loading trips…";
+    const day = form.elements.date.value;
+    try{
+      const since = new Date(aximoteTimestamp(day,"00:00")).toISOString();
+      const until = new Date(aximoteTimestamp(dateOffset(day,1),"00:00")).toISOString();
+      const response = await aximoteRequest({since,until});
+      const {trips} = await response.json();
+      if(!form.isConnected) return;
+      const time = new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
+      status.textContent = trips.length ? "" : "No Aximote trips for this date.";
+      trips.sort((a,b) => Date.parse(a.started_at)-Date.parse(b.started_at)).forEach((trip,index) => {
+        const card = document.createElement("section");
+        card.className = "card";
+        const title = [trip.origin,trip.destination].filter(Boolean).join(" → ") || "Trip";
+        const times = time.format(new Date(trip.started_at)) + (trip.ended_at ? " to " + time.format(new Date(trip.ended_at)) : "");
+        const canSplit = trip.ended_at && new Date(trip.ended_at) > new Date(trip.started_at);
+        card.innerHTML = '<h2 class="section-title">' + esc(title) + '</h2><div class="list">' +
+          tdLine("Time",times) + (trip.distance_mi == null ? "" : tdLine("Trip mileage",round2(trip.distance_mi) + " mi")) +
+          (trip.fuel_gallons == null ? "" : tdLine("Trip fuel",round3(trip.fuel_gallons) + " gal")) + '</div>' +
+          (trip.trip_id ? '<div class="drawer-actions"><button type="button" class="btn secondary" data-format="gpx">GPX</button>' +
+            '<button type="button" class="btn secondary" data-format="geojson">GeoJSON</button></div>' +
+            (canSplit ? '<button type="button" class="btn secondary" data-format="split">Estimate mileage split</button>' : '') : '') +
+          '<p role="status"></p>';
+        const feedback = card.querySelector('[role="status"]');
+        card.querySelectorAll("button").forEach(button => button.onclick = async () => {
+          const action = button.dataset.format;
+          button.disabled = true;
+          feedback.textContent = "";
+          try{
+            let cutoff;
+            if(action === "split"){
+              if(form.elements.date.value !== day || !form.elements.split.value) throw new Error("Enter a split time for the loaded date.");
+              cutoff = Date.parse(aximoteTimestamp(day,form.elements.split.value));
+              if(!(cutoff > Date.parse(trip.started_at) && cutoff < Date.parse(trip.ended_at))){
+                throw new Error("The split time must be within this trip.");
+              }
+            }
+            const format = action === "split" ? "gpx" : action;
+            feedback.textContent = "Retrieving route…";
+            const file = await aximoteRequest({format,tripId:trip.trip_id});
+            if(action === "split"){
+              const parts = gpxMileageSplit(await file.text(),cutoff);
+              feedback.textContent = parts ?
+                "GPS distance estimate · " + round2(parts.before) + " mi before · " + round2(parts.after) +
+                  " mi after. Fuel is available as a trip total." :
+                "The route has no usable timestamped points across that split.";
+            }else{
+              const url = URL.createObjectURL(await file.blob());
+              const anchor = document.createElement("a");
+              anchor.href = url;
+              anchor.download = "aximote-" + day + "-" + (index+1) + "." + format;
+              document.body.append(anchor);
+              anchor.click();
+              anchor.remove();
+              setTimeout(() => URL.revokeObjectURL(url),30000);
+              feedback.textContent = "Export ready.";
+            }
+          }catch(error){ feedback.textContent = error.message; }
+          finally{ button.disabled = false; }
+        });
+        results.append(card);
+      });
+    }catch(error){ status.textContent = error.message; }
+    finally{ submit.disabled = false; }
+  };
+  if(date === form.elements.date.value) form.requestSubmit();
+}
+
 async function init(){
   const restoredSession = calcHandleAuthCallback();
   const signInDestination = restoredSession ? sessionStorage.getItem("fl_signin_destination") : null;
@@ -4995,6 +5134,13 @@ async function init(){
   h('<div class="empty">Loading prices…</div>');
   try {
     const q = new URLSearchParams(location.search);
+    const returnQuery = signInDestination?.startsWith("?view=aximote") ? new URLSearchParams(signInDestination) : q;
+    if(returnQuery.get("view") === "aximote"){
+      if(returnQuery !== q) history.replaceState(null,"","/?" + returnQuery);
+      calcApplySession();
+      renderAximoteConsole(returnQuery);
+      return;
+    }
     const fragment = new URLSearchParams(location.hash.slice(1));
     if(q.get("view") === "shared" || fragment.has("fare")){
       let fare;
