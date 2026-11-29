@@ -106,6 +106,45 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "12-shared");
     });
 
+    test("owner adjusts the price", async ({ page }) => {
+      await owner(page);
+      // On your rate: a new price for the trip.
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate/ }).click();
+      await more(page, "Adjust price");
+      const sheet = page.getByRole("dialog", { name: "Adjust price" });
+      await sheet.getByLabel("One way").fill("120");
+      await snap(page, "24-adjust-rate-sheet");
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await expect(sheet).toBeHidden();
+      await snap(page, "24b-adjust-rate-price");
+
+      // On the fare sheet price: a new price and a toll.
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await more(page, "Adjust price");
+      await sheet.getByLabel("One way").fill("100");
+      await sheet.getByRole("button", { name: "Add a charge" }).click();
+      await sheet.getByLabel("Charge 1 name").fill("Toll");
+      await sheet.getByLabel("Charge 1 amount").fill("7");
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await expect(sheet).toBeHidden();
+      await snap(page, "24c-adjust-sheet-price");
+
+      // A route the sheet doesn't list: the owner's rate is the only price.
+      await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
+      await page.getByRole("button", { name: "Add miles and time" }).click();
+      const rate = page.getByRole("dialog", { name: "Your rate" });
+      await rate.getByLabel("Miles").first().fill("120");
+      await rate.getByLabel("Drive time").first().fill("150");
+      await rate.getByRole("button", { name: "Done" }).click();
+      await expect(rate).toBeHidden();
+      await more(page, "Adjust price");
+      await sheet.getByLabel("One way").fill("400");
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await expect(sheet).toBeHidden();
+      await snap(page, "24d-adjust-unlisted-price");
+    });
+
     test("owner quote", async ({ page }) => {
       await owner(page);
       await page.goto("/?f=Borough%20Park&t=JFK");
