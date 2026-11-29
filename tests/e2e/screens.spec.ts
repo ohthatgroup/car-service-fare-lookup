@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { expect, mockDatabase, more, signInAsOwner, test, type Ledger } from "./fixtures";
+import { expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -137,9 +137,12 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       await snap(page, "30-today-day");
       await snap(page, "30-today-day-full", true);
-      await page.getByRole("radio", { name: "Week" }).click();
+      await page.getByRole("button", { name: /^Period/ }).click();
+      await expect(page.getByRole("menuitemradio", { name: "Day" })).toHaveAttribute("aria-checked", "true");
+      await snap(page, "30b-today-periods");
+      await page.getByRole("menuitemradio", { name: "Week" }).click();
       await snap(page, "31-today-week");
-      await page.getByRole("radio", { name: "Rental" }).click();
+      await period(page, "Rental");
       await snap(page, "32-today-rental");
       await snap(page, "32-today-rental-full", true);
 

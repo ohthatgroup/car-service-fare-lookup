@@ -1,4 +1,4 @@
-import { expect, mockDatabase, signInAsOwner, test, type Ledger } from "./fixtures";
+import { expect, mockDatabase, period, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -184,15 +184,15 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await list.getByRole("button", { name: "Close" }).click();
 
   // 3. The month and all time: what was paid for its jobs, and cash that came in.
-  await page.getByRole("radio", { name: "Month" }).click();
+  await period(page, "Month");
   await expect(page.getByText("This month, November", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Transactions/ })).toBeVisible();
   await expect(page.locator("section").filter({ hasText: "Cash received" })).toContainText("$145");
-  await page.getByRole("radio", { name: "All" }).click();
+  await period(page, "All");
   await expect(page.locator("section").filter({ hasText: "Cash received" })).toContainText("$145");
 
   // 4. The rental's payments, from the rental period.
-  await page.getByRole("radio", { name: "Rental" }).click();
+  await period(page, "Rental");
   await page.getByRole("button", { name: /^Paid so far/ }).click();
   const payments = page.getByRole("dialog", { name: "Test car" });
   await expect(payments).toContainText("$500");

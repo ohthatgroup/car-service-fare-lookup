@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
-import { ChevronLeft, ChevronRight, Plus, Row, Screen, Section, Segmented } from "../../ui";
+import { ChevronLeft, ChevronRight, Plus, PullDown, Row, Screen, Section } from "../../ui";
 import { rentalOn, todayNY, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
 import { AddSheet, EntrySheet } from "./AddSheet";
 import { closeoutState } from "./closeout";
@@ -107,6 +107,11 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
   const view = search.v ?? "day";
   const date = search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today;
   const onDate = (d: string) => onSearch({ ...search, d: d === today ? undefined : d });
+  // The period is chosen from the title of the period shown, so the five choices stay out of sight until wanted.
+  const period = (title: string) => (
+    <PullDown label="Period" title={title} value={view} options={PERIODS} onChange={value => onSearch({ v: value === "day" ? undefined : value, d: search.d })} />
+  );
+  const props = ledger ? { ledger, date, today, onDate, onOpen, period } : null;
   return (
     <Screen
       title="Today"
@@ -121,18 +126,12 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
           {(waiting === 1 ? "1 entry" : waiting + " entries") + " waiting to send"}
         </p>
       ) : null}
-      <Segmented
-        label="Period"
-        value={view}
-        options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "rental", label: "Rental" }, { value: "all", label: "All" }]}
-        onChange={value => onSearch({ v: value === "day" ? undefined : value, d: search.d })}
-      />
-      {ledger ? (
-        view === "day" ? <DayView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
-          : view === "week" ? <WeekView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
-            : view === "month" ? <MonthView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
-              : view === "rental" ? <RentalView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
-                : <AllView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
+      {props ? (
+        view === "day" ? <DayView {...props} />
+          : view === "week" ? <WeekView {...props} />
+            : view === "month" ? <MonthView {...props} />
+              : view === "rental" ? <RentalView {...props} />
+                : <AllView {...props} />
       ) : (
         <p className="px-4 py-8 text-center text-label-2">{status}</p>
       )}
@@ -140,14 +139,18 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
   );
 }
 
-type ViewProps = { ledger: Ledger; date: string; today: string; onDate: (date: string) => void; onOpen?: (target: Target) => void };
+type ViewProps = { ledger: Ledger; date: string; today: string; onDate: (date: string) => void; onOpen?: (target: Target) => void; period: (title: string) => ReactNode };
 
-function DayView({ ledger, date, today, onDate, onOpen }: ViewProps) {
+const PERIODS = [
+  { value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "rental", label: "Rental" }, { value: "all", label: "All" },
+] as const;
+
+function DayView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
   const day = dayTotals(date, ledger);
   const due = unpaidJobs(day.jobs, ledger);
   return (
     <>
-      <Stepper label={date === today ? "Today, " + dayLabel(date) : dayLabel(date, { weekday: "long", month: "short", day: "numeric" })}
+      <Stepper period={period} title={date === today ? "Today, " + dayLabel(date) : dayLabel(date, { weekday: "long", month: "short", day: "numeric" })}
         onPrev={() => onDate(dateOffset(date, -1))} onNext={date < today ? () => onDate(dateOffset(date, 1)) : undefined} />
       <TakeHome
         takeHome={day.takeHome}
@@ -168,7 +171,7 @@ function DayView({ ledger, date, today, onDate, onOpen }: ViewProps) {
   );
 }
 
-function WeekView({ ledger, date, today, onDate, onOpen }: ViewProps) {
+function WeekView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
   const week = useWorkWeek(date);
   const selected = periodLedger(week.period, ledger);
   const totals = periodTotals(selected);
@@ -176,7 +179,7 @@ function WeekView({ ledger, date, today, onDate, onOpen }: ViewProps) {
   const due = unpaidJobs(totals.jobs, ledger);
   return (
     <>
-      <Stepper label={(start <= today && today <= end ? "This week, " : "") + rangeLabel(start, end)}
+      <Stepper period={period} title={(start <= today && today <= end ? "This week, " : "") + rangeLabel(start, end)}
         onPrev={() => onDate(dateOffset(start, -7))} onNext={end < today ? () => onDate(dateOffset(start, 7)) : undefined} />
       <TakeHome
         takeHome={totals.takeHome}
@@ -197,7 +200,7 @@ function WeekView({ ledger, date, today, onDate, onOpen }: ViewProps) {
 }
 
 /** A calendar month, as the old Money screen's month periods. */
-function MonthView({ ledger, date, today, onDate, onOpen }: ViewProps) {
+function MonthView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
   const start = date.slice(0, 8) + "01";
   const end = dateOffset(dateOffset(start, 32).slice(0, 8) + "01", -1);
   const totals = periodTotals(periodLedger({ start, end }, ledger));
@@ -208,7 +211,7 @@ function MonthView({ ledger, date, today, onDate, onOpen }: ViewProps) {
   const planned = ledger.rentals.filter(rental => rental.starts_on <= end && rental.ends_before > start).reduce((total, rental) => total + rental.planned_hours, 0);
   return (
     <>
-      <Stepper label={current ? "This month, " + dayLabel(start, { month: "long" }) : name}
+      <Stepper period={period} title={current ? "This month, " + dayLabel(start, { month: "long" }) : name}
         onPrev={() => onDate(dateOffset(start, -1).slice(0, 8) + "01")} onNext={end < today ? () => onDate(dateOffset(end, 1)) : undefined} />
       <TakeHome
         takeHome={totals.takeHome}
@@ -229,12 +232,13 @@ function MonthView({ ledger, date, today, onDate, onOpen }: ViewProps) {
 }
 
 /** Everything in the ledger. The plan is every rental period's planned hours. */
-function AllView({ ledger, onOpen }: ViewProps) {
+function AllView({ ledger, onOpen, period }: ViewProps) {
   const totals = periodTotals(periodLedger({ start: null, end: null }, ledger));
   const due = unpaidJobs(totals.jobs, ledger);
   const planned = ledger.rentals.reduce((total, rental) => total + rental.planned_hours, 0);
   return (
     <>
+      <Stepper period={period} title="All time" />
       <TakeHome
         takeHome={totals.takeHome}
         note={missingLabel(totals.missing, totals.days.reduce((n, day) => n + day.unmatched.length, 0), totals.fuelEstimate > 0)}
@@ -253,11 +257,16 @@ function AllView({ ledger, onOpen }: ViewProps) {
   );
 }
 
-function RentalView({ ledger, date, today, onDate, onOpen }: ViewProps) {
+function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
   const rentals = [...ledger.rentals].sort((a, b) => a.starts_on.localeCompare(b.starts_on));
   const rental = rentalOn(rentals, date) ?? [...rentals].reverse().find(row => row.starts_on <= date) ?? null;
   if (!rental) {
-    return <p className="px-4 py-8 text-center text-label-2">No rental periods</p>;
+    return (
+      <>
+        <Stepper period={period} title="Rental" />
+        <p className="px-4 py-8 text-center text-label-2">No rental periods</p>
+      </>
+    );
   }
   const index = rentals.indexOf(rental);
   const last = dateOffset(rental.ends_before, -1);
@@ -271,7 +280,7 @@ function RentalView({ ledger, date, today, onDate, onOpen }: ViewProps) {
   const due = unpaidJobs(totals.jobs, ledger);
   return (
     <>
-      <Stepper label={rangeLabel(rental.starts_on, last)}
+      <Stepper period={period} title={rangeLabel(rental.starts_on, last)}
         onPrev={index > 0 ? () => onDate(rentals[index - 1]?.starts_on ?? date) : undefined}
         onNext={index < rentals.length - 1 ? () => onDate(rentals[index + 1]?.starts_on ?? date) : undefined} />
       <TakeHome
@@ -302,14 +311,15 @@ function carDetail(entries: { rate: number | null; minutes: number }[]): string 
   return rates.length === 1 && rates[0] != null ? money(rates[0]) + " an hour" : undefined;
 }
 
-function Stepper({ label, onPrev, onNext }: { label: string; onPrev?: () => void; onNext?: () => void }) {
+function Stepper({ title, period, onPrev, onNext }: { title: string; period: ViewProps["period"]; onPrev?: () => void; onNext?: () => void }) {
+  const arrows = !!(onPrev || onNext);
   return (
     <div className="mb-3 flex items-center gap-2">
-      <button type="button" aria-label="Earlier" disabled={!onPrev} onClick={onPrev} className="grid size-tap place-items-center rounded-full text-tint disabled:text-label-3">
+      <button type="button" aria-label="Earlier" disabled={!onPrev} onClick={onPrev} className={"grid size-tap shrink-0 place-items-center rounded-full text-tint disabled:text-label-3" + (arrows ? "" : " invisible")}>
         <ChevronLeft className="h-3.5" />
       </button>
-      <p className="flex-1 text-center font-semibold" aria-live="polite">{label}</p>
-      <button type="button" aria-label="Later" disabled={!onNext} onClick={onNext} className="grid size-tap place-items-center rounded-full text-tint disabled:text-label-3">
+      <div className="flex min-w-0 flex-1 justify-center">{period(title)}</div>
+      <button type="button" aria-label="Later" disabled={!onNext} onClick={onNext} className={"grid size-tap shrink-0 place-items-center rounded-full text-tint disabled:text-label-3" + (arrows ? "" : " invisible")}>
         <ChevronRight className="h-3.5" />
       </button>
     </div>

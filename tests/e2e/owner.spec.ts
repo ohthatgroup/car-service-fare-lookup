@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, more, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -140,7 +140,7 @@ test("Today shows take-home for the day and the week, with what's estimated mark
   await expect(page.getByRole("heading", { name: "To collect" })).toBeVisible();
   await page.screenshot(shot("12-today-day"));
 
-  await page.getByRole("radio", { name: "Week" }).click();
+  await period(page, "Week");
   await expect(page.getByText(/This week, Nov 21 – 27/)).toBeVisible();
   await page.screenshot(shot("13-today-week"));
 });

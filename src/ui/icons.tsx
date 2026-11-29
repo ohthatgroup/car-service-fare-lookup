@@ -40,3 +40,9 @@ export const GearIcon = ({ className }: IconProps) => (
 export const Ellipsis = ({ className }: IconProps) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
 );
+export const ChevronDown = ({ className }: IconProps) => (
+  <svg viewBox="0 0 14 8" strokeWidth={2} className={className} {...base}><path d="M1 1l6 6 6-6" /></svg>
+);
+export const Checkmark = ({ className }: IconProps) => (
+  <svg viewBox="0 0 16 13" strokeWidth={2.2} className={className} {...base}><path d="M1.5 7l4.5 4.5L14.5 1.5" /></svg>
+);

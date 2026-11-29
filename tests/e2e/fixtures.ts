@@ -115,6 +115,12 @@ export const test = base.extend<{ mocked: Page }>({
 export { expect } from "@playwright/test";
 
 /** Opens the quote's More menu and picks an item, as a driver would. */
+/** Today's period is picked from the menu under the date. */
+export async function period(page: Page, name: "Day" | "Week" | "Month" | "Rental" | "All") {
+  await page.getByRole("button", { name: /^Period/ }).click();
+  await page.getByRole("menuitemradio", { name }).click();
+}
+
 export async function more(page: Page, item: string | RegExp) {
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: item }).click();
