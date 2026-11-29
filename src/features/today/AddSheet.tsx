@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Sheet, SwitchRow } from "../../ui";
 import { costEntry, gasEntry, paymentEntry, rentalOn, rentalPaymentEntry, useOutbox, type Ledger } from "../ledger";
-import { dayTotals, rentalReadyToPay, unpaidJobs } from "./totals";
+import { dayTotals, unpaidJobs } from "./totals";
 
 export type AddKind = "toll" | "parking" | "gas" | "payment" | "rental";
 const TITLES: Record<AddKind, string> = { toll: "Toll", parking: "Parking", gas: "Gas receipt", payment: "Payment received", rental: "Rental payment" };
@@ -44,13 +44,9 @@ export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, t
 }) {
   const outbox = useOutbox();
   const dueFor = forJob ? unpaidJobs(ledger.jobs, ledger).find(entry => entry.job.id === forJob) : undefined;
-  // From a rental's own payments, the payment is for that rental, and starts at what's ready to pay.
+  // From a rental's own payments, the payment is for that rental, whatever its date.
   const forRental = rentalId ? ledger.rentals.find(row => row.id === rentalId) : undefined;
-  const readyForRental = forRental ? rentalReadyToPay(forRental, today, ledger) : null;
-  const [amount, setAmount] = useState(
-    kind === "payment" && dueFor && dueFor.due > 0 ? String(dueFor.due)
-      : kind === "rental" && readyForRental ? String(Math.round(readyForRental * 100) / 100) : "",
-  );
+  const [amount, setAmount] = useState(kind === "payment" && dueFor && dueFor.due > 0 ? String(dueFor.due) : "");
   const [gallons, setGallons] = useState("");
   const [date, setDate] = useState(initialDate);
   const [linked, setLinked] = useState<string[]>(forJob ? [forJob] : []);

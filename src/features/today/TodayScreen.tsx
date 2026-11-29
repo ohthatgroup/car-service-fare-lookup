@@ -13,7 +13,7 @@ import { normalize, type Layer, type Open } from "./layers";
 import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./TransactionsSheet";
 import { rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
-import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalReadyToPay, unpaidJobs, workWeekDates } from "./totals";
+import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, unpaidJobs, workWeekDates } from "./totals";
 import { useWorkWeek } from "./zmanim";
 
 export type TodayView = "day" | "week" | "month" | "rental" | "all";
@@ -297,7 +297,7 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
             subtitle={"Estimate " + money(Math.round(totals.fuelEstimate * 100) / 100)} />
         }
       />
-      <RentalMoney rental={rental} ledger={ledger} today={today} onOpen={onOpen} />
+      <RentalMoney rental={rental} ledger={ledger} recovered={totals.carCost} onOpen={onOpen} />
       <Collect due={due} onOpen={onOpen} />
       <Money ledger={ledger} jobs={totals.jobs} start={rental.starts_on} end={last} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
@@ -367,13 +367,13 @@ function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned
   );
 }
 
-function RentalMoney({ rental, ledger, today, onOpen }: { rental: RentalRow; ledger: Ledger; today: string; onOpen?: Open }) {
+/** The rental: what the car has recovered at its hourly cost, what's been paid, and the hourly cost itself. */
+function RentalMoney({ rental, ledger, recovered, onOpen }: { rental: RentalRow; ledger: Ledger; recovered: number; onOpen?: Open }) {
   if (!rental.repayment_required) return null;
   const paid = rentalPayments(rental, ledger.expenses).reduce((total, row) => total + row.amount, 0);
-  const ready = rentalReadyToPay(rental, today, ledger) ?? 0;
   return (
     <Section header={rental.vehicle_name ?? "Rental"}>
-      <Row label="Ready to pay" detail={money(Math.round(ready * 100) / 100)} />
+      <Row label="Recovered" detail={money(Math.round(recovered * 100) / 100) + " of " + money(rental.fixed_cost)} />
       <Row label="Paid so far" detail={money(paid) + " of " + money(rental.fixed_cost)} onClick={onOpen ? () => onOpen({ kind: "rentalPayments", rentalId: rental.id }) : undefined} />
       <Row label="Car per hour" detail={money(rentalRecoveryRate(rental))} />
     </Section>
