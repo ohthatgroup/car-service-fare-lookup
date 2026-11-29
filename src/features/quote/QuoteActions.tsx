@@ -4,6 +4,8 @@ import type { TripType } from "../pricing";
 import { shareFare, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AdjustSheet } from "./AdjustSheet";
+import { LogJobSheet, type Logged } from "./LogJobSheet";
+import { useOutbox } from "../ledger";
 
 type Props = {
   fare: PublicFare;
@@ -12,12 +14,18 @@ type Props = {
   hasBreakdown: boolean;
   adjust: Adjustments;
   onAdjust: (value: Adjustments) => void;
+  /** For the owner: the price to log as a job, or null if it isn't one dollar amount. Absent for everyone else. */
+  logFare?: number | null;
 };
 
 /** Share the price in one tap, or adjust it first. */
-export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAdjust }: Props) {
+export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAdjust, logFare }: Props) {
   const [adjusting, setAdjusting] = useState(false);
+  const [logging, setLogging] = useState(0);
+  const [logged, setLogged] = useState<Logged | null>(null);
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const outbox = useOutbox();
+  const canLog = logFare !== undefined;
   const share = () => {
     setStatus("idle");
     shareFare(fare).then(
@@ -38,10 +46,22 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
           {status === "failed" ? (
             <p role="alert" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red">The link didn’t save, so it won’t open. Share it again.</p>
           ) : null}
-          <div className="grid grid-cols-2 gap-3">
+          {canLog && (logged || outbox.waiting) ? (
+            <p role="status" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote">
+              {outbox.waiting
+                ? (outbox.waiting === 1 ? "1 job is" : outbox.waiting + " jobs are") + " saved on your phone and will send when you have signal."
+                : logged === "sent" ? "Job logged." : "Job saved on your phone."}
+            </p>
+          ) : null}
+          <div className={"grid gap-3 " + (canLog ? "grid-cols-3" : "grid-cols-2")}>
             <button type="button" onClick={() => setAdjusting(true)} className="glass min-h-13 rounded-full font-semibold text-tint active:scale-[0.97] transition-transform">
               Adjust
             </button>
+            {canLog ? (
+              <button type="button" onClick={() => { setLogged(null); setLogging(count => count + 1); }} className="glass min-h-13 rounded-full font-semibold text-tint active:scale-[0.97] transition-transform">
+                Log job
+              </button>
+            ) : null}
             <button type="button" onClick={share} className="glass-tint flex min-h-13 items-center justify-center gap-2 rounded-full font-semibold active:scale-[0.97] transition-transform">
               <ShareIcon className="size-5" />
               {status === "copied" ? "Link copied" : "Share"}
@@ -49,6 +69,20 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
           </div>
         </div>
       </div>
+      {canLog ? (
+        <LogJobSheet
+          key={logging}
+          open={logging > 0}
+          onClose={() => setLogging(0)}
+          from={fare.from ?? ""}
+          to={fare.to ?? ""}
+          fare={logFare ?? null}
+          onLogged={result => {
+            setLogged(result);
+            setTimeout(() => setLogged(current => (current === result ? null : current)), 2400);
+          }}
+        />
+      ) : null}
       <AdjustSheet
         open={adjusting}
         onClose={() => setAdjusting(false)}

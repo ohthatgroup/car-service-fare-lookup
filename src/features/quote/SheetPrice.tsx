@@ -42,12 +42,13 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft });
   const useRate = pick === "rate" && own.status === "ready";
 
+  const extras = extrasLines(adjust.extras);
+  const extrasTotal = extras.reduce((total, line) => total + line.amount, 0);
   let amount = sheetAmount;
   let lines: QuoteLine[] = quote.lines;
   if (useRate) {
-    const extras = extrasLines(adjust.extras);
     lines = extras.length ? [{ label: "Your rate", amount: own.result.fare }, ...extras] : [];
-    amount = money(own.result.fare + extras.reduce((total, line) => total + line.amount, 0));
+    amount = money(own.result.fare + extrasTotal);
   }
   const shareLines = lines.filter(line => line.label !== "List price");
   const caption = (round ? "Round trip" : "One way") + (useRate ? " · your rate" : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
@@ -83,6 +84,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         hasBreakdown={shareLines.length > 1}
         adjust={adjust}
         onAdjust={onAdjust}
+        logFare={own.status === "hidden" ? undefined : useRate ? own.result.fare + extrasTotal : quote.total}
       />
       {options.any ? (
         <Section header="Trip">

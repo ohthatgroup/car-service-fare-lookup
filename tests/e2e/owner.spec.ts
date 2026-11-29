@@ -58,3 +58,42 @@ test("signed out, there is no rate beside the sheet price", async ({ mocked: pag
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
   await expect(page.getByRole("radiogroup", { name: "Price to use" })).toHaveCount(0);
 });
+
+test("the owner logs the job when it's done, paid today, and it reaches the ledger", async ({ page }) => {
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+
+  await page.getByRole("radio", { name: /Your rate/ }).click();
+  await page.getByRole("button", { name: "Log job" }).click();
+  const sheet = page.getByRole("dialog", { name: "Log job" });
+  await expect(sheet.getByLabel("Fare")).toHaveValue("90");
+  await expect(sheet.getByRole("switch", { name: "Paid today" })).toBeChecked();
+  await page.screenshot(shot("11-log-job"));
+  await sheet.getByRole("button", { name: "Log", exact: true }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Job logged." })).toBeVisible();
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
+  const [job, payment] = ledger.writes.map(write => write.row as Record<string, unknown>);
+  expect(job).toMatchObject({ pickup: "Borough Park", destination: "JFK", status: "completed", fare: 90, source: "manual", review_state: "unverified" });
+  expect(payment).toMatchObject({ job_id: job?.id, amount: 90, source: "manual", source_key: String(job?.id) + ":paid" });
+});
+
+test("with no signal the job waits on the phone and sends when signal returns", async ({ page, context }) => {
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
+
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Log job" }).click();
+  await page.getByRole("dialog", { name: "Log job" }).getByRole("button", { name: "Log", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /1 job is saved on your phone/ })).toBeVisible();
+  expect(ledger.writes).toEqual([]);
+
+  await context.setOffline(false);
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
+  await expect(page.getByRole("status").filter({ hasText: /saved on your phone/ })).toHaveCount(0);
+});

@@ -1,6 +1,7 @@
 import { Section } from "../../ui";
 import type { ZoneGrid } from "../fares";
 import { plainPrice } from "../../lib/money";
+import { useLedger } from "../ledger";
 import { quoteAmount, zoneQuote } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { PriceHero } from "./PriceHero";
@@ -18,6 +19,7 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
   const quote = printed ? zoneQuote(printed, adjust.customPrice, adjust.extras) : null;
   const amount = quote ? quoteAmount(quote) : "—";
   const lines = quote ? quote.lines.filter(line => line.label !== "List price") : [];
+  const owner = useLedger().userId != null;
   return (
     <>
       <PriceHero amount={amount} caption={label} route={<>{grid.base} · {r} × {c}</>} lines={lines} />
@@ -29,6 +31,7 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
           hasBreakdown={lines.length > 1}
           adjust={adjust}
           onAdjust={onAdjust}
+          logFare={owner ? quote.total : undefined}
         />
       ) : null}
       <Section header="Where in the zone">
