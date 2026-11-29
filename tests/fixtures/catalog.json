@@ -1,0 +1,31 @@
+{
+  "fares": [
+    {"id":1,"from_place":"Borough Park","category":"Airports","to_place":"JFK","price":"$85.00","round_trip":"$130.00","note":null,"origin":"sheet"},
+    {"id":2,"from_place":"Borough Park","category":"Airports","to_place":"Islip","price":"$135.00","round_trip":"$200.00","note":null,"origin":"sheet"},
+    {"id":3,"from_place":"Borough Park","category":"Brooklyn","to_place":"Bensonhurst","price":"$20-$24","round_trip":"$30-$36","note":null,"origin":"sheet"},
+    {"id":4,"from_place":"Borough Park","category":"Brooklyn","to_place":"Queens","price":"$95/$105","round_trip":"$140/$155","note":null,"origin":"sheet"},
+    {"id":5,"from_place":"Borough Park","category":"Long Distance","to_place":"Monsey","price":"$170.00","round_trip":"$255.00","note":"Tolls included","origin":"sheet"},
+    {"id":6,"from_place":"Borough Park","category":"Long Distance","to_place":"Lakewood","price":"$195.00","round_trip":null,"note":null,"origin":"sheet"},
+    {"id":7,"from_place":"Borough Park","category":"Brooklyn","to_place":"Local","price":"$15.00","round_trip":"$23.00","note":null,"origin":"sheet"},
+    {"id":8,"from_place":"Borough Park","category":"Long Distance","to_place":"Kiryas Kasho (Bedford Hills NY)","price":"$160.00","round_trip":"$240.00","note":null,"origin":"sheet"},
+    {"id":9,"from_place":"Borough Park","category":"Catskills","to_place":"Parksville","price":"$395.00","round_trip":"$590.00","note":null,"origin":"sheet"},
+    {"id":10,"from_place":"Borough Park","category":"Long Distance","to_place":"Palisiades Mall","price":"$160.00","round_trip":"$240.00","note":null,"origin":"sheet"},
+    {"id":11,"from_place":"Monsey","category":"Airports","to_place":"JFK","price":"$165.00","round_trip":"$250.00","note":null,"origin":"sheet"},
+    {"id":12,"from_place":"Monsey","category":"Brooklyn","to_place":"Williamsburg","price":"$150.00","round_trip":"$225.00","note":null,"origin":"sheet"},
+    {"id":13,"from_place":"Monroe","category":"Airports","to_place":"Newark","price":"$175.00","round_trip":null,"note":null,"origin":"sheet"},
+    {"id":14,"from_place":"Lakewood","category":"Airports","to_place":"LaGuardia","price":"$210.00","round_trip":"$1,050.00","note":null,"origin":"sheet"},
+    {"id":15,"from_place":"Monsey","category":"","to_place":"Upstate Camp","price":"$425.50","round_trip":null,"note":null,"origin":"community"}
+  ],
+  "grid": [
+    {"base":"Borough Park","row_index":0,"row_label":"McDonald, 2, 3, 4, 5","col_index":0,"col_label":"Church~H","price":"$18.00"},
+    {"base":"Borough Park","row_index":0,"row_label":"McDonald, 2, 3, 4, 5","col_index":1,"col_label":"I/J/K/L","price":"$19.00"},
+    {"base":"Borough Park","row_index":0,"row_label":"McDonald, 2, 3, 4, 5","col_index":5,"col_label":"S/T","price":"$25.20"},
+    {"base":"Borough Park","row_index":7,"row_label":"34, 35, Flatbush av.","col_index":0,"col_label":"Church~H","price":"$28.00"},
+    {"base":"Borough Park","row_index":7,"row_label":"34, 35, Flatbush av.","col_index":1,"col_label":"I/J/K/L","price":"$29.00"},
+    {"base":"Borough Park","row_index":7,"row_label":"34, 35, Flatbush av.","col_index":5,"col_label":"S/T","price":"$35.00"}
+  ],
+  "rules": [
+    {"base":"Borough Park","airport_pickup_fee":null,"minivan_brackets":[[50,5,8],[100,10,15],[200,15,23],[300,20,30],[400,25,40]],"grid_label":"Flatbush zone fare"},
+    {"base":"Monsey","airport_pickup_fee":5,"minivan_brackets":[[20,5],[100,10],[200,15],[300,20],[400,25]],"grid_label":null}
+  ]
+}

@@ -1,0 +1,48 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
+  e2e:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: pnpm build
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screens
+          path: |
+            test-results/screens
+            playwright-report
+          retention-days: 14
+      # A commit whose message has [screens] prints the review screenshots into the log as base64.
+      - name: Print review screens
+        if: always()
+        run: |
+          if git log -1 --format=%B "${{ github.event.pull_request.head.sha || github.sha }}" | grep -qF '[screens]'; then
+            for f in test-results/screens/review/*.jpg; do echo "=====BEGIN $(basename "$f")"; base64 -w 200 "$f"; echo "=====END"; done
+          fi

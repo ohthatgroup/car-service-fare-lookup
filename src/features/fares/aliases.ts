@@ -1,0 +1,73 @@
+// Printed spellings stay as they are on the sheets; these let people find them by everyday names.
+// Each entry: [sheet stops that share the names, everyday names].
+export const FARE_ALIAS_GROUPS: ReadonlyArray<readonly [readonly string[], readonly string[]]> = [
+  [["Borough Park"], ["Boro Park", "BoroPk", "BP"]],
+  [["JFK"], ["JFK Airport", "Kennedy Airport", "John F Kennedy International Airport"]],
+  [["LaGuardia"], ["LGA", "LGA Airport", "La Guardia", "LaGuardia Airport"]],
+  [["Newark"], ["EWR", "EWR Airport", "Newark Airport", "Newark Liberty", "Newark Liberty International Airport"]],
+  [["Islip"], ["ISP", "Islip Airport", "MacArthur Airport", "Long Island MacArthur Airport"]],
+  [["Teterboro"], ["TEB", "Teterboro Airport"]],
+  [["Philadefiphia (PHL)"], ["PHL", "Philadelphia Airport", "Philadelphia International Airport"]],
+  [["Monsey"], ["Monsey NY"]],
+  [["Monroe"], ["Monroe NY"]],
+  [["Lakewood"], ["Lakewood NJ"]],
+  [["New Square"], ["New Square NY", "Skver"]],
+  [["Monsey / New Square"], ["Monsey", "New Square"]],
+  [["Lakewood / Toms river / Howell"], ["Toms River", "Howell"]],
+  [["NYC"], ["New York City"]],
+  [["Williamsburg"], ["Williamsburg Brooklyn"]],
+  [["Long Island City"], ["LIC"]],
+  [["Green Point"], ["Greenpoint"]],
+  [["Down Town B'klyn"], ["Downtown Brooklyn", "Downtown BK", "Downtown Bklyn"]],
+  [["Lower Eastside / Westside", "Lower Westside/Eastside"], ["Lower East Side", "Lower West Side", "LES"]],
+  [["Washngtn Heights"], ["Washington Heights"]],
+  [["Wall Street area"], ["Wall Street", "Financial District", "FiDi"]],
+  [["Red Hook/ Ikea"], ["Red Hook", "IKEA Brooklyn", "Brooklyn IKEA"]],
+  [["Seagate"], ["Sea Gate"]],
+  [["Floyd Bennet Field"], ["Floyd Bennett Field"]],
+  [["1st Ave. & 69 Strt."], ["1st Avenue and 69th Street", "1st Ave 69th St"]],
+  [["40 8th Ave."], ["40 8th Avenue"]],
+  [["6740 4th Ave."], ["6740 4th Avenue"]],
+  [["80th Strett"], ["80th St", "80th Street"]],
+  [["West 8 Street."], ["West 8th Street", "W 8th St"]],
+  [["Palisades Mall", "Palisiades Mall"], ["Palisades Center"]],
+  [["Garden St Mall", "Garden state mall (RT. 4)"], ["Garden State Plaza", "Garden State Mall"]],
+  [["American Drea Mall"], ["American Dream", "American Dream Mall"]],
+  [["Jersy Garden"], ["Jersey Gardens", "The Mills at Jersey Gardens"]],
+  [["White Plains", "White Planes"], []],
+  [["Passaic", "Possiac NJ"], ["Passaic NJ"]],
+  [["Columbia Presb.", "Colubia Presbyterian"], ["Columbia Presbyterian", "NewYork-Presbyterian Columbia"]],
+  [["Westchester Medical", "Westchester Medical Center"], ["WMC Valhalla"]],
+  [["Kasho", "Kiryas Kasho (Bedford Hills NY)"], ["Kiryas Kasho"]],
+  [["Sufferen"], ["Suffern"]],
+  [["Good Samaritan (Sufferen NY)"], ["Good Samaritan Hospital Suffern"]],
+  [["L.I.C.H."], ["Long Island College Hospital"]],
+  [["L.I.J. / Northshore"], ["LIJ", "Long Island Jewish", "North Shore LIJ"]],
+  [["NY Cornell"], ["Weill Cornell", "Weill Cornell Medical Center"]],
+  [["Beth David"], ["Beth David Cemetery"]],
+  [["Beth Israel (Cemetery)"], ["Beth Israel Cemetery"]],
+  [["Beth Israel (Hospital)"], ["Beth Israel Hospital"]],
+  [["Ohel Chabad (Queens)"], ["The Ohel", "Chabad Ohel", "Ohel Chabad"]],
+  [["Engelwood"], ["Englewood", "Englewood NJ"]],
+  [["Newburg"], ["Newburgh"]],
+  [["New Winsor"], ["New Windsor"]],
+  [["West Havestraw"], ["West Haverstraw"]],
+  [["Perl Rive"], ["Pearl River"]],
+  [["Montgomrery"], ["Montgomery"]],
+  [["Napanach"], ["Napanoch"]],
+  [["Mount Kisko"], ["Mt Kisco"]],
+  [["Hopewell Jnct."], ["Hopewell Junction"]],
+  [["Fleishmman's"], ["Fleischmanns"]],
+  [["Platsburg (City)"], ["Plattsburgh", "Plattsburgh City"]],
+  [["Platsburg (Exit 42 on I87)"], ["Plattsburgh Exit 42", "I-87 Exit 42"]],
+  [["Jersey city"], ["Jersey City NJ"]],
+];
+
+/** Case-, accent- and punctuation-insensitive key: "Boro Park" and "boropark" match. */
+export function placeKey(name: unknown): string {
+  return String(name ?? "")
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/\p{M}/gu, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}

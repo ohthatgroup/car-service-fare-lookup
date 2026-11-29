@@ -1,0 +1,121 @@
+import { z } from "zod";
+
+const num = z.coerce.number();
+const optionalNum = z.union([z.null(), z.coerce.number()]).optional().transform(v => (v == null || !Number.isFinite(v) ? null : v));
+
+/** The driver's cost settings, kept in calc_configs.config. Unknown keys are kept as they are. */
+export const CalcSettings = z
+  .object({
+    monthlyFixed: optionalNum,
+    targetHours: optionalNum,
+    earningsTarget: optionalNum,
+    gasPrice: optionalNum,
+    mpg: optionalNum,
+    hourlyMiles: optionalNum,
+    dailyHours: optionalNum,
+    weeklyHours: optionalNum,
+    operatingZones: z.array(z.string()).optional().catch(undefined),
+    allFareSheetZones: z.boolean().optional().catch(undefined),
+    aliases: z.record(z.string(), z.string()).optional().catch(undefined),
+    customStops: z.array(z.string()).optional().catch(undefined),
+    vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
+  })
+  .passthrough();
+export type CalcSettings = z.infer<typeof CalcSettings>;
+
+export const RentalRow = z.object({
+  id: z.string(),
+  starts_on: z.string(),
+  ends_before: z.string(),
+  fixed_cost: num,
+  planned_hours: num,
+  hourly_goal: num,
+  vehicle_name: z.string().nullable(),
+  repayment_required: z.boolean(),
+});
+export type RentalRow = z.infer<typeof RentalRow>;
+
+export const JobRow = z.object({
+  id: z.string(),
+  business_date: z.string(),
+  pickup: z.string().nullable(),
+  destination: z.string().nullable(),
+  customer: z.string().nullable().optional().transform(v => v ?? null),
+  status: z.string(),
+  review_state: z.string(),
+  fare: optionalNum,
+  working_minutes: optionalNum,
+  waiting_minutes: optionalNum,
+  driving_minutes: optionalNum,
+  rental_id: z.string().nullable().optional().transform(v => v ?? null),
+  rental_hourly_snapshot: optionalNum,
+  started_at: z.string().nullable().optional().transform(v => v ?? null),
+  /** When it was logged. Jobs are logged when done, so drives that ended before this belong to it. */
+  created_at: z.string().nullable().optional().transform(v => v ?? null),
+  /** Null on older jobs, which link their drives through segments.job_id instead. */
+  drive_ids: z.array(z.string()).nullable().optional().transform(v => v ?? null),
+});
+export type JobRow = z.infer<typeof JobRow>;
+
+export const DriveRow = z.object({
+  id: z.string(),
+  job_id: z.string().nullable(),
+  business_date: z.string().optional().default(""),
+  started_at: z.string().nullable().optional().transform(v => v ?? null),
+  ended_at: z.string().nullable().optional().transform(v => v ?? null),
+  category: z.string(),
+  source: z.string(),
+  source_key: z.string().nullable(),
+  origin: z.string().nullable().optional().transform(v => v ?? null),
+  destination: z.string().nullable().optional().transform(v => v ?? null),
+  distance_mi: optionalNum,
+  duration_minutes: optionalNum,
+  reported_fuel_cost: optionalNum,
+  fuel_gallons: optionalNum,
+});
+export type DriveRow = z.infer<typeof DriveRow>;
+
+export const ExpenseRow = z.object({
+  id: z.string(),
+  job_id: z.string().nullable(),
+  job_ids: z.array(z.string()).nullable().optional().transform(v => v ?? []),
+  business_date: z.string(),
+  category: z.string(),
+  amount: num,
+  review_state: z.string(),
+  source: z.string(),
+  notes: z.string().nullable(),
+});
+export type ExpenseRow = z.infer<typeof ExpenseRow>;
+
+export const PurchaseRow = z.object({
+  id: z.string(),
+  business_date: z.string(),
+  purchased_at: z.string().nullable(),
+  amount: num,
+  gallons: optionalNum,
+});
+export type PurchaseRow = z.infer<typeof PurchaseRow>;
+
+export const AllocationRow = z.object({ segment_id: z.string(), allocated_cost: num, method: z.string() });
+export type AllocationRow = z.infer<typeof AllocationRow>;
+
+export const PaymentRow = z.object({ id: z.string(), job_id: z.string(), received_on: z.string().nullable(), amount: num });
+export type PaymentRow = z.infer<typeof PaymentRow>;
+
+export const ReconciliationRow = z.object({ business_date: z.string(), state: z.string(), reviewed_at: z.string().nullable(), notes: z.string().nullable() });
+export type ReconciliationRow = z.infer<typeof ReconciliationRow>;
+
+export const Ledger = z.object({
+  settings: CalcSettings,
+  rentals: z.array(RentalRow),
+  jobs: z.array(JobRow),
+  drives: z.array(DriveRow),
+  expenses: z.array(ExpenseRow).default([]),
+  purchases: z.array(PurchaseRow).default([]),
+  allocations: z.array(AllocationRow).default([]),
+  payments: z.array(PaymentRow).default([]),
+  /** Days closed out against Aximote. */
+  reconciliations: z.array(ReconciliationRow).default([]),
+});
+export type Ledger = z.infer<typeof Ledger>;

@@ -44,29 +44,18 @@ problems by building things — using LLMs and a bit of creativity.
   a download link for the original May 2023 price-sheets PDF, and an About
   section with the open-source link above a link to message Shimmy.
 
-## How it runs (all free tiers)
+## How it's built
 
-- **Hosting:** Vercel — static site plus two small functions in `api/`
-  (`quote` builds the share landing page, `ogimg` draws the amount preview
-  image). Netlify-format copies of the functions are kept in `netlify/` for
-  parity; the old Netlify copy of the site is frozen and no longer canonical.
-- **Database:** Supabase (Postgres). The browser talks to it directly with
-  the public anon key; row-level security in `supabase-setup.sql` decides
-  what that key may do. Nobody can edit or delete a price directly — a price
-  only changes inside the `cast_vote` database function when a proposal
-  reaches a net score of 10, and each person (browser ID) holds one vote
-  per proposal.
+- **App:** React with the React Compiler, strict TypeScript and Vite, TanStack Router (quote state lives in
+  the address, so old links keep working) and TanStack Query (prices are saved on the phone and work with no
+  signal), Tailwind, and a small in-house component kit built to Apple's Human Interface Guidelines.
+- **Hosting:** Vercel. Functions in `api/` build the share landing page and the amount preview image.
+- **Database:** Supabase (Postgres). Row-level security decides what the public key may do; the private
+  ledger is readable only by its owner.
+- **Checks:** `pnpm check` (types, lint, unit tests) runs before every commit; CI also runs Playwright in
+  WebKit at iPhone size. The pricing tests are locked to the old app's answers.
 
-## Setup
-
-1. Create a Supabase project, open its SQL Editor, and run
-   `supabase-setup.sql` once (creates the tables, rules, vote function, and
-   seeds the 263 place fares).
-2. Copy the project URL and anon key from Supabase (Settings → API) into
-   `config.js`.
-3. Deploy this repo to Vercel (no build command; `vercel.json` carries the
-   `/s/…` and `/ogimg` rewrites). The original sheets PDF is served from a
-   public Supabase Storage bucket (`site-files`).
+See `AGENTS.md` for the commands and where things live.
 
 ## License
 

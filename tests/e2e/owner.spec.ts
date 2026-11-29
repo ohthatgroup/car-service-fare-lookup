@@ -1,0 +1,255 @@
+import { captureShareSheet, expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
+
+const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
+
+function ownerLedger(): Ledger {
+  return {
+    tables: {
+      calc_configs: [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 } }],
+      fl2_rentals: [],
+      fl2_jobs: [{ id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", status: "completed", review_state: "confirmed", fare: 85, working_minutes: 90, drive_ids: ["d1"] }],
+      fl2_segments: [{ id: "d1", job_id: "j1", category: "passenger", source: "aximote", source_key: "csv:1", distance_mi: 18.4, duration_minutes: 45 }],
+    },
+    writes: [],
+  };
+}
+
+test("the owner sees the sheet price and their rate side by side, and shares the one picked", async ({ page }) => {
+  const saved = await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  const shared = await captureShareSheet(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+
+  const pair = page.getByRole("radiogroup", { name: "Price to use" });
+  await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeChecked();
+  // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
+  await expect(pair.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit miles and time" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.screenshot(shot("10-owner-price-pair"));
+
+  await pair.getByRole("radio", { name: /Your rate/ }).click();
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$90");
+  await expect(price).toContainText("One way · your rate");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.poll(async () => (await shared()).length).toBe(1);
+  await expect.poll(() => [...saved.values()]).toEqual([expect.objectContaining({ amount: "$90" })]);
+});
+
+test("on a route with no past job, the owner adds miles and time", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=Islip");
+
+  await page.getByRole("button", { name: /Add miles and time/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await sheet.getByLabel("Miles").fill("20");
+  await sheet.getByLabel("Drive time").fill("60");
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  // An hour at $55.50 and 20 miles of fuel, rounded to $5: $60. Picked once entered.
+  await expect(page.getByRole("radio", { name: /Your rate\s*\$60/ })).toBeChecked();
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("One way · your rate");
+});
+
+test("signed out, there is no rate beside the sheet price", async ({ mocked: page }) => {
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+  await expect(page.getByRole("radiogroup", { name: "Price to use" })).toHaveCount(0);
+});
+
+test("the owner logs the job when it's done, paid today, and it reaches the ledger", async ({ page }) => {
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+
+  await page.getByRole("radio", { name: /Your rate/ }).click();
+  await more(page, "Log job");
+  const sheet = page.getByRole("dialog", { name: "Log job" });
+  await expect(sheet.getByLabel("Fare")).toHaveValue("90");
+  await expect(sheet.getByRole("switch", { name: "Paid today" })).toBeChecked();
+  await page.screenshot(shot("11-log-job"));
+  await sheet.getByRole("button", { name: "Log", exact: true }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Job logged" })).toBeVisible();
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
+  const [job, payment] = ledger.writes.map(write => write.row as Record<string, unknown>);
+  expect(job).toMatchObject({ pickup: "Borough Park", destination: "JFK", status: "completed", fare: 90, source: "manual", review_state: "unverified" });
+  expect(payment).toMatchObject({ job_id: job?.id, amount: 90, source: "manual", source_key: String(job?.id) + ":paid" });
+});
+
+test("with no signal the job waits on the phone and sends when signal returns", async ({ page, context }) => {
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
+
+  ledger.offline = true;
+  await context.setOffline(true);
+  await more(page, "Log job");
+  await page.getByRole("dialog", { name: "Log job" }).getByRole("button", { name: "Log", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /1 job waiting to send/ })).toBeVisible();
+  expect(ledger.writes).toEqual([]);
+
+  ledger.offline = false;
+  await context.setOffline(false);
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
+  await expect(page.getByRole("status").filter({ hasText: /waiting to send/ })).toHaveCount(0);
+});
+
+test("a route the sheet doesn't list still gets the owner's rate", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
+
+  await page.getByRole("button", { name: "Add miles and time" }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await sheet.getByLabel("Miles").first().fill("120");
+  await sheet.getByLabel("Drive time").first().fill("150");
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText(/\$\d/);
+  await expect(price).toContainText("One way · your rate");
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Log job" })).toBeVisible();
+});
+
+test("Today shows take-home for the day and the week, with what's estimated marked", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  ledger.tables.fl2_payments = [{ id: "p1", job_id: "j1", received_on: "2026-11-26", amount: 60 }];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.goto("/");
+
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
+  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  const card = page.getByRole("region", { name: "Take-home" });
+  // $85 in fares; no rental period yet, so no car cost; gas from Aximote's estimate (none recorded here).
+  await expect(card).toContainText("Estimated take-home");
+  await expect(card).toContainText("$85");
+  await expect(card).toContainText("No rental period");
+  await expect(page.getByText("Borough Park → JFK").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "To collect" })).toBeVisible();
+  await page.screenshot(shot("12-today-day"));
+
+  await period(page, "Week");
+  await expect(page.getByText(/This week, Nov 21 – 27/)).toBeVisible();
+  await page.screenshot(shot("13-today-week"));
+});
+
+test("signed out, Today isn't there", async ({ mocked: page }) => {
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+});
+
+test("the owner logs a toll from Today and it counts at once", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.goto("/today");
+
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: "Toll" }).click();
+  const sheet = page.getByRole("dialog", { name: "Toll" });
+  await sheet.getByLabel("Amount").fill("6.94");
+  await sheet.getByRole("switch", { name: "Borough Park → JFK" }).check();
+  await sheet.getByRole("button", { name: "Save" }).click();
+
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_expenses"]);
+  expect(ledger.writes[0]?.row).toMatchObject({ category: "toll", amount: 6.94, job_id: "j1", job_ids: ["j1"], business_date: "2026-11-26", source: "manual" });
+});
+
+test("drives from Aximote are matched to the job they ended before and fill in its working time", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  Object.assign(ledger.tables.fl2_jobs?.[0] as object, { created_at: "2026-11-26T14:01:00Z" });
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+    { source_key: "api:v1:a", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:15:00Z", distance_mi: 3, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
+    { source_key: "api:v1:b", started_at: "2026-11-26T13:20:00Z", ended_at: "2026-11-26T14:00:00Z", distance_mi: 18, duration_minutes: 40, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
+    { source_key: "api:v1:c", started_at: "2026-11-26T17:00:00Z", ended_at: "2026-11-26T17:30:00Z", distance_mi: 12, duration_minutes: 30, fuel_gallons: 1, origin: "Jamaica", destination: "Brooklyn" },
+  ] } }));
+  await page.goto("/today");
+
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Drives" });
+  await expect(sheet.getByLabel("Kind of drive").nth(0)).toHaveValue("pickup");
+  await expect(sheet.getByLabel("Kind of drive").nth(1)).toHaveValue("passenger");
+  await expect(sheet.getByLabel("Kind of drive").nth(2)).toHaveValue("");
+  await page.screenshot(shot("14-drives"));
+  await sheet.getByRole("button", { name: "Save" }).click();
+
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_save_actuals"]);
+  const segments = ledger.writes[0]?.row as Record<string, unknown>[];
+  expect(segments.map(row => [row.source_key, row.job_id, row.category, row.reported_fuel_cost])).toEqual([
+    ["api:v1:a", "j1", "pickup", 0.7], ["api:v1:b", "j1", "passenger", 4.9],
+  ]);
+  // The job's own drive (45 min) and the two new ones (15 + 40) make its working time.
+  expect(ledger.writes[1]?.row).toMatchObject({ p_job: "j1", p_fare: 85, p_driving: 100, p_waiting: 0, p_paid_on: null, p_expected_status: "completed" });
+});
+
+test("Settings: rates change your rate, and a rental period saves its last day as the day after", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  ledger.tables.calc_configs = [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 }, updated_at: "2026-11-20T10:00:00Z" }];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/settings");
+
+  await expect(page.getByRole("button", { name: /Rates.*\$55\.50 an hour/ })).toBeVisible();
+  await page.screenshot(shot("15-settings"));
+  await page.getByRole("button", { name: /^Rates/ }).click();
+  const rates = page.getByRole("dialog", { name: "Rates" });
+  await rates.getByLabel("Earnings an hour").fill("45");
+  await rates.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: /Rates.*\$60\.50 an hour/ })).toBeVisible();
+  expect(ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ earningsTarget: 45 }) });
+
+  await page.getByRole("button", { name: "Add rental period" }).click();
+  const rental = page.getByRole("dialog", { name: "New rental period" });
+  await rental.getByLabel("First day").fill("2026-11-23");
+  await rental.getByLabel("Last day").fill("2026-12-20");
+  await rental.getByLabel("Vehicle").fill("Suburban LT");
+  await rental.getByLabel("Total rental cost").fill("2500");
+  await rental.getByRole("switch", { name: "I pay this back" }).check();
+  await rental.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => ledger.writes.find(write => write.table === "fl2_rentals")?.row).toMatchObject({
+    starts_on: "2026-11-23", ends_before: "2026-12-21", vehicle_name: "Suburban LT", fixed_cost: 2500, planned_hours: 160, repayment_required: true,
+  });
+});
+
+test("the owner quotes by the hour: job time at the hourly rate, with gas for the usual miles an hour", async ({ page }) => {
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("radiogroup", { name: "Price to use" })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await sheet.getByRole("radio", { name: "By the hour" }).click();
+  // $55.50 an hour plus 20 miles of gas at $0.278: $61.06 an hour.
+  await sheet.getByLabel("Miles an hour").fill("20");
+  await expect(sheet).toContainText("$61.06");
+  await sheet.getByLabel("Job time").fill("120");
+  await page.screenshot(shot("13-owner-hourly"));
+  await sheet.getByRole("button", { name: "Done" }).click();
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$122.12");
+  await expect(price).toContainText("by the hour");
+  await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ hourlyMiles: 20 }) });
+});

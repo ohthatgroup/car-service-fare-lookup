@@ -1,0 +1,51 @@
+{
+  "note": "Synthetic ledger for the take-home parity tests. Not real data.",
+  "rentals": [
+    { "id": "r0", "starts_on": "2026-10-26", "ends_before": "2026-11-23", "fixed_cost": 2000, "planned_hours": 160, "hourly_goal": 40, "vehicle_name": "Previous car", "repayment_required": false },
+    { "id": "r1", "starts_on": "2026-11-23", "ends_before": "2026-12-21", "fixed_cost": 2500, "planned_hours": 160, "hourly_goal": 40, "vehicle_name": "Suburban LT", "repayment_required": true }
+  ],
+  "jobs": [
+    { "id": "j1", "business_date": "2026-11-24", "pickup": "Borough Park", "destination": "JFK", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 95, "working_minutes": 90, "waiting_minutes": 10, "driving_minutes": 80, "rental_id": "r1", "rental_hourly_snapshot": 15.63, "started_at": "2026-11-24T13:00:00Z", "drive_ids": ["d1", "d2"] },
+    { "id": "j2", "business_date": "2026-11-24", "pickup": "JFK", "destination": "Williamsburg", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 60, "working_minutes": 50, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": null, "drive_ids": ["d2", "d3"] },
+    { "id": "j3", "business_date": "2026-11-25", "pickup": "Monsey", "destination": null, "customer": null, "status": "completed", "review_state": "unverified", "fare": null, "working_minutes": null, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": null, "drive_ids": null },
+    { "id": "j4", "business_date": "2026-11-25", "pickup": "Borough Park", "destination": "Lakewood", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 140, "working_minutes": 120, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": 12, "started_at": null, "drive_ids": null },
+    { "id": "j5", "business_date": "2026-11-20", "pickup": "Borough Park", "destination": "LGA", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 80, "working_minutes": 60, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": null, "drive_ids": [] },
+    { "id": "j6", "business_date": "2026-11-26", "pickup": "Borough Park", "destination": "Islip", "customer": null, "status": "cancelled", "review_state": "unverified", "fare": 50, "working_minutes": null, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": null, "drive_ids": null },
+    { "id": "j7", "business_date": "2026-11-22", "pickup": "Borough Park", "destination": "Monsey", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 70, "working_minutes": 45, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": "2026-11-22T15:00:00Z", "drive_ids": [] },
+    { "id": "j9", "business_date": "2026-10-01", "pickup": "Borough Park", "destination": "JFK", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 85, "working_minutes": 70, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": null, "drive_ids": [] },
+    { "id": "j10", "business_date": "2026-11-21", "pickup": "Borough Park", "destination": "JFK", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 50, "working_minutes": 30, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": "2026-11-21T20:00:00Z", "drive_ids": [] },
+    { "id": "j11", "business_date": "2026-11-27", "pickup": "Borough Park", "destination": "Monsey", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 65, "working_minutes": 40, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": null, "drive_ids": [] },
+    { "id": "j12", "business_date": "2026-11-21", "pickup": "Borough Park", "destination": "Queens", "customer": null, "status": "completed", "review_state": "confirmed", "fare": 45, "working_minutes": 35, "waiting_minutes": null, "driving_minutes": null, "rental_id": null, "rental_hourly_snapshot": null, "started_at": "2026-11-21T23:30:00Z", "drive_ids": [] }
+  ],
+  "segments": [
+    { "id": "d1", "job_id": null, "business_date": "2026-11-24", "started_at": "2026-11-24T13:05:00Z", "category": "passenger", "source": "aximote", "source_key": "csv:1", "origin": "Borough Park", "destination": "JFK", "distance_mi": 18.4, "duration_minutes": 45, "reported_fuel_cost": 5.1 },
+    { "id": "d2", "job_id": null, "business_date": "2026-11-24", "started_at": "2026-11-24T14:00:00Z", "category": "passenger", "source": "aximote", "source_key": "api:2", "origin": "JFK", "destination": "JFK", "distance_mi": 5, "duration_minutes": 20, "reported_fuel_cost": 1.4 },
+    { "id": "d3", "job_id": null, "business_date": "2026-11-24", "started_at": "2026-11-24T15:00:00Z", "category": "pickup", "source": "manual_car_trip", "source_key": "m:3", "origin": null, "destination": null, "distance_mi": 3, "duration_minutes": 10, "reported_fuel_cost": 0.8 },
+    { "id": "d4", "job_id": "j3", "business_date": "2026-11-25", "started_at": null, "category": "passenger", "source": "aximote", "source_key": "csv:4", "origin": null, "destination": null, "distance_mi": 10, "duration_minutes": 30, "reported_fuel_cost": 2.9 },
+    { "id": "d5", "job_id": "j4", "business_date": "2026-11-25", "started_at": "2026-11-25T12:00:00Z", "category": "passenger", "source": "aximote", "source_key": "csv:5", "origin": null, "destination": null, "distance_mi": 30, "duration_minutes": 60, "reported_fuel_cost": 8.2 },
+    { "id": "d6", "job_id": null, "business_date": "2026-11-25", "started_at": "2026-11-25T18:00:00Z", "category": "unclassified", "source": "aximote", "source_key": "csv:6", "origin": null, "destination": null, "distance_mi": 2, "duration_minutes": 8, "reported_fuel_cost": 0.5 },
+    { "id": "d7", "job_id": null, "business_date": "2026-11-24", "started_at": "2026-11-24T20:00:00Z", "category": "personal", "source": "aximote", "source_key": "csv:7", "origin": null, "destination": null, "distance_mi": 4, "duration_minutes": 12, "reported_fuel_cost": 1.1 },
+    { "id": "d8", "job_id": null, "business_date": "2026-11-26", "started_at": "2026-11-26T17:00:00Z", "category": "empty_return", "source": "aximote", "source_key": "csv:8", "origin": null, "destination": null, "distance_mi": 12, "duration_minutes": 25, "reported_fuel_cost": 3.3 },
+    { "id": "d9", "job_id": null, "business_date": "2026-11-27", "started_at": null, "category": "business_other", "source": "aximote", "source_key": "csv:9", "origin": null, "destination": null, "distance_mi": 6, "duration_minutes": 15, "reported_fuel_cost": 1.7 }
+  ],
+  "expenses": [
+    { "id": "e1", "job_id": null, "job_ids": [], "business_date": "2026-11-24", "category": "toll", "amount": 6.94, "review_state": "confirmed", "source": "manual", "notes": null },
+    { "id": "e2", "job_id": "j4", "job_ids": [], "business_date": "2026-11-25", "category": "parking", "amount": 15, "review_state": "unverified", "source": "manual", "notes": null },
+    { "id": "e3", "job_id": null, "job_ids": [], "business_date": "2026-11-25", "category": "fuel", "amount": 20, "review_state": "confirmed", "source": "manual_day_fuel", "notes": null },
+    { "id": "e4", "job_id": null, "job_ids": [], "business_date": "2026-11-26", "category": "rental", "amount": 300, "review_state": "confirmed", "source": "rental_payment", "notes": "r1" },
+    { "id": "e5", "job_id": null, "job_ids": [], "business_date": "2026-11-20", "category": "toll", "amount": 4, "review_state": "confirmed", "source": "manual", "notes": null }
+  ],
+  "purchases": [
+    { "id": "p1", "business_date": "2026-11-24", "purchased_at": "2026-11-24T15:00:00Z", "amount": 40, "gallons": 12 },
+    { "id": "p2", "business_date": "2026-11-21", "purchased_at": null, "amount": 35, "gallons": null }
+  ],
+  "allocations": [
+    { "segment_id": "d1", "allocated_cost": 4.8, "method": "receipt" }
+  ],
+  "payments": [
+    { "id": "pay1", "job_id": "j1", "received_on": "2026-11-24", "amount": 95 },
+    { "id": "pay2", "job_id": "j2", "received_on": "2026-11-24", "amount": 40 },
+    { "id": "pay3", "job_id": "j4", "received_on": "2026-11-25", "amount": 140 },
+    { "id": "pay4", "job_id": "j5", "received_on": "2026-11-20", "amount": 80 }
+  ]
+}

@@ -1,4 +1,9 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build",
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/q",
@@ -11,6 +16,26 @@
     {
       "source": "/ogimg",
       "destination": "/api/ogimg"
+    },
+    {
+      "source": "/((?!api/|assets/|icons/).*)",
+      "destination": "/index.html"
     }
-  ]
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/ogimg.ts": {
+      "includeFiles": "api/_fonts/**"
+    }
+  }
 }

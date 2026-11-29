@@ -1,0 +1,443 @@
+{
+ "days": [
+  {
+   "date": "2026-10-01",
+   "result": {
+    "jobs": [
+     "j9"
+    ],
+    "drives": [],
+    "expenses": [],
+    "fuelCost": 0,
+    "fuelConfirmed": false,
+    "operatingCost": 0,
+    "gross": 85,
+    "hours": 1.1666666666666667,
+    "completeTime": true,
+    "completeFare": true,
+    "rentalKnown": false,
+    "recordedWork": true,
+    "rent": 0,
+    "miles": 0
+   }
+  },
+  {
+   "date": "2026-11-20",
+   "result": {
+    "jobs": [
+     "j5"
+    ],
+    "drives": [],
+    "expenses": [
+     "e5"
+    ],
+    "fuelCost": 0,
+    "fuelConfirmed": false,
+    "operatingCost": 4,
+    "gross": 80,
+    "hours": 1,
+    "completeTime": true,
+    "completeFare": true,
+    "rentalKnown": true,
+    "recordedWork": true,
+    "rent": 12.5,
+    "miles": 0
+   }
+  },
+  {
+   "date": "2026-11-21",
+   "result": {
+    "jobs": [
+     "j10",
+     "j12"
+    ],
+    "drives": [],
+    "expenses": [],
+    "fuelCost": 0,
+    "fuelConfirmed": false,
+    "operatingCost": 0,
+    "gross": 95,
+    "hours": 1.0833333333333333,
+    "completeTime": true,
+    "completeFare": true,
+    "rentalKnown": true,
+    "recordedWork": true,
+    "rent": 13.541666666666668,
+    "miles": 0
+   }
+  },
+  {
+   "date": "2026-11-22",
+   "result": {
+    "jobs": [
+     "j7"
+    ],
+    "drives": [],
+    "expenses": [],
+    "fuelCost": 0,
+    "fuelConfirmed": false,
+    "operatingCost": 0,
+    "gross": 70,
+    "hours": 0.75,
+    "completeTime": true,
+    "completeFare": true,
+    "rentalKnown": true,
+    "recordedWork": true,
+    "rent": 9.375,
+    "miles": 0
+   }
+  },
+  {
+   "date": "2026-11-24",
+   "result": {
+    "jobs": [
+     "j1",
+     "j2"
+    ],
+    "drives": [
+     "d1",
+     "d2",
+     "d3"
+    ],
+    "expenses": [
+     "e1"
+    ],
+    "fuelCost": 7,
+    "fuelConfirmed": false,
+    "operatingCost": 13.940000000000001,
+    "gross": 155,
+    "hours": 2.3333333333333335,
+    "completeTime": true,
+    "completeFare": true,
+    "rentalKnown": true,
+    "recordedWork": true,
+    "rent": 36.47,
+    "miles": 26.4
+   }
+  },
+  {
+   "date": "2026-11-25",
+   "result": {
+    "jobs": [
+     "j3",
+     "j4"
+    ],
+    "drives": [
+     "d4",
+     "d5"
+    ],
+    "expenses": [
+     "e2"
+    ],
+    "fuelCost": 20,
+    "fuelConfirmed": true,
+    "operatingCost": 35,
+    "gross": 140,
+    "hours": 2,
+    "completeTime": false,
+    "completeFare": false,
+    "rentalKnown": false,
+    "recordedWork": true,
+    "rent": 24,
+    "miles": 40
+   }
+  },
+  {
+   "date": "2026-11-26",
+   "result": {
+    "jobs": [],
+    "drives": [
+     "d8"
+    ],
+    "expenses": [],
+    "fuelCost": 3.3,
+    "fuelConfirmed": false,
+    "operatingCost": 3.3,
+    "gross": 0,
+    "hours": 0,
+    "completeTime": true,
+    "completeFare": true,
+    "rentalKnown": true,
+    "recordedWork": true,
+    "rent": 0,
+    "miles": 12
+   }
+  },
+  {
+   "date": "2026-11-27",
+   "result": {
+    "jobs": [
+     "j11"
+    ],
+    "drives": [
+     "d9"
+    ],
+    "expenses": [],
+    "fuelCost": 1.7,
+    "fuelConfirmed": false,
+    "operatingCost": 1.7,
+    "gross": 65,
+    "hours": 0.6666666666666666,
+    "completeTime": true,
+    "completeFare": true,
+    "rentalKnown": true,
+    "recordedWork": true,
+    "rent": 10.42,
+    "miles": 6
+   }
+  }
+ ],
+ "periods": [
+  {
+   "name": "week with zmanim",
+   "period": {
+    "start": "2026-11-21",
+    "end": "2026-11-27",
+    "opens": 1795299600000,
+    "closes": 1795813800000
+   },
+   "result": {
+    "jobs": [
+     "j1",
+     "j12",
+     "j2",
+     "j3",
+     "j4",
+     "j7"
+    ],
+    "gross": 410,
+    "hours": 5.666666666666667,
+    "completeTime": false,
+    "completeFare": false,
+    "operating": 52.239999999999995,
+    "rentalCost": null,
+    "uncertain": 2,
+    "purchases": [
+     "p1",
+     "p2"
+    ],
+    "drives": [
+     "d1",
+     "d2",
+     "d3",
+     "d4",
+     "d5",
+     "d6",
+     "d8"
+    ],
+    "expenses": [
+     "e1",
+     "e2",
+     "e3"
+    ]
+   }
+  },
+  {
+   "name": "week by dates",
+   "period": {
+    "start": "2026-11-21",
+    "end": "2026-11-27"
+   },
+   "result": {
+    "jobs": [
+     "j1",
+     "j10",
+     "j11",
+     "j12",
+     "j2",
+     "j3",
+     "j4",
+     "j7"
+    ],
+    "gross": 525,
+    "hours": 6.833333333333334,
+    "completeTime": false,
+    "completeFare": false,
+    "operating": 53.94,
+    "rentalCost": null,
+    "uncertain": 0,
+    "purchases": [
+     "p1",
+     "p2"
+    ],
+    "drives": [
+     "d1",
+     "d2",
+     "d3",
+     "d4",
+     "d5",
+     "d6",
+     "d8",
+     "d9"
+    ],
+    "expenses": [
+     "e1",
+     "e2",
+     "e3"
+    ]
+   }
+  },
+  {
+   "name": "rental period",
+   "period": {
+    "start": "2026-11-23",
+    "end": "2026-12-20"
+   },
+   "result": {
+    "jobs": [
+     "j1",
+     "j11",
+     "j2",
+     "j3",
+     "j4"
+    ],
+    "gross": 360,
+    "hours": 5.000000000000001,
+    "completeTime": false,
+    "completeFare": false,
+    "operating": 53.94,
+    "rentalCost": null,
+    "uncertain": 0,
+    "purchases": [
+     "p1"
+    ],
+    "drives": [
+     "d1",
+     "d2",
+     "d3",
+     "d4",
+     "d5",
+     "d6",
+     "d8",
+     "d9"
+    ],
+    "expenses": [
+     "e1",
+     "e2",
+     "e3"
+    ]
+   }
+  },
+  {
+   "name": "all time",
+   "period": {
+    "start": null,
+    "end": null
+   },
+   "result": {
+    "jobs": [
+     "j1",
+     "j10",
+     "j11",
+     "j12",
+     "j2",
+     "j3",
+     "j4",
+     "j5",
+     "j7",
+     "j9"
+    ],
+    "gross": 690,
+    "hours": 9,
+    "completeTime": false,
+    "completeFare": false,
+    "operating": 57.94,
+    "rentalCost": null,
+    "uncertain": 0,
+    "purchases": [
+     "p1",
+     "p2"
+    ],
+    "drives": [
+     "d1",
+     "d2",
+     "d3",
+     "d4",
+     "d5",
+     "d6",
+     "d8",
+     "d9"
+    ],
+    "expenses": [
+     "e1",
+     "e2",
+     "e3",
+     "e5"
+    ]
+   }
+  }
+ ],
+ "ready": [
+  {
+   "cutoff": "2026-11-28",
+   "paid": null,
+   "result": 0
+  },
+  {
+   "cutoff": "2026-11-24",
+   "paid": null,
+   "result": 121.06
+  },
+  {
+   "cutoff": "2026-11-28",
+   "paid": 2400,
+   "result": 0
+  }
+ ],
+ "unpaid": [
+  {
+   "job": "j2",
+   "due": 20
+  },
+  {
+   "job": "j7",
+   "due": 70
+  },
+  {
+   "job": "j9",
+   "due": 85
+  },
+  {
+   "job": "j10",
+   "due": 50
+  },
+  {
+   "job": "j11",
+   "due": 65
+  },
+  {
+   "job": "j12",
+   "due": 45
+  }
+ ],
+ "weeks": [
+  {
+   "date": "2026-11-21",
+   "result": {
+    "start": "2026-11-21",
+    "end": "2026-11-27"
+   }
+  },
+  {
+   "date": "2026-11-24",
+   "result": {
+    "start": "2026-11-21",
+    "end": "2026-11-27"
+   }
+  },
+  {
+   "date": "2026-11-27",
+   "result": {
+    "start": "2026-11-21",
+    "end": "2026-11-27"
+   }
+  },
+  {
+   "date": "2026-11-28",
+   "result": {
+    "start": "2026-11-28",
+    "end": "2026-12-04"
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+/** The business day in New York, as YYYY-MM-DD, whatever time zone the phone is set to. */
+export function todayNY(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = (type: string) => parts.find(p => p.type === type)?.value ?? "";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+
+/** A rental period runs from starts_on up to, not including, ends_before. */
+export function rentalOn<T extends { starts_on: string; ends_before: string }>(rentals: readonly T[], date: string): T | null {
+  return rentals.find(rental => rental.starts_on <= date && date < rental.ends_before) ?? null;
+}

@@ -1,0 +1,14 @@
+{
+  // Vercel compiles api/*.ts with the nearest tsconfig. The package isn't "type": "module" (api/quote.js and
+  // api/aximote.js are CommonJS), so these functions are built as CommonJS too. Type checking runs from the root config.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "verbatimModuleSyntax": false,
+    "esModuleInterop": true,
+    "ignoreDeprecations": "6.0",
+    "noEmit": false
+  },
+  "include": ["./**/*.ts"]
+}

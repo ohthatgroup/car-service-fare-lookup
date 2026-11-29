@@ -1,0 +1,127 @@
+import { test as base, type Page } from "@playwright/test";
+import catalog from "../fixtures/catalog.json";
+
+/**
+ * Answers the app's database calls from the fixture catalog. Fares shared during the test are kept in
+ * `saved`, keyed by code, and the shared-fare lookup reads them back.
+ */
+export async function mockDatabase(page: Page, saved = new Map<string, unknown>(), ledger: Ledger | null = null) {
+  await page.route("**/rest/v1/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const table = path.split("/").pop() ?? "";
+    if (ledger && request.method() === "GET" && table in ledger.tables) {
+      let rows = ledger.tables[table] ?? [];
+      const keys = new URL(request.url()).searchParams.get("source_key");
+      if (keys?.startsWith("in.(")) {
+        const wanted = keys.slice(4, -1).split(",").map(key => key.replace(/^"|"$/g, ""));
+        rows = rows.filter(row => wanted.includes(String((row as { source_key?: string }).source_key)));
+      }
+      const single = (request.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+      await route.fulfill({ json: single ? (rows[0] ?? null) : rows });
+      return;
+    }
+    const writable = table.startsWith("fl2_") || table === "calc_configs";
+    // PostgREST filters like id=eq.x pick the rows an update or delete touches. Columns a fixture row leaves out don't filter.
+    const matches = (row: unknown) => [...new URL(request.url()).searchParams].every(([key, value]) =>
+      !value.startsWith("eq.") || !(key in (row as object)) || String((row as Record<string, unknown>)[key]) === value.slice(3));
+    if (ledger && request.method() === "DELETE" && writable) {
+      if (ledger.offline) {
+        await route.abort("internetdisconnected");
+        return;
+      }
+      ledger.writes.push({ table, row: Object.fromEntries(new URL(request.url()).searchParams), method: "DELETE" });
+      ledger.tables[table] = (ledger.tables[table] ?? []).filter(row => !matches(row));
+      await route.fulfill({ status: 204, body: "" });
+      return;
+    }
+    if (ledger && (request.method() === "POST" || request.method() === "PATCH") && writable) {
+      if (ledger.offline) {
+        await route.abort("internetdisconnected");
+        return;
+      }
+      const body = request.postDataJSON() as unknown;
+      ledger.writes.push({ table, row: body, method: request.method() });
+      const rows = Array.isArray(body) ? body : [body];
+      let answer: unknown[] = [];
+      if (request.method() === "PATCH") {
+        // An update changes the stored rows and answers with them, as PostgREST does with return=representation.
+        const stored = (ledger.tables[table] ?? []).filter(matches);
+        answer = stored.map(row => Object.assign(row as object, body as object));
+      } else if (table in ledger.tables) {
+        // Rows written are read back like the database would: kept, with an id.
+        answer = rows.map(row => ({ id: "new-" + ledger.writes.length + "-" + Math.random().toString(36).slice(2, 6), ...(row as object) }));
+        ledger.tables[table]?.push(...answer);
+      }
+      const wantsRows = new URL(request.url()).searchParams.has("select");
+      const one = (request.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+      await route.fulfill(wantsRows ? { status: 201, json: one ? (answer[0] ?? null) : answer } : { status: 201, body: "" });
+      return;
+    }
+    if (path.endsWith("/shares") && request.method() === "POST") {
+      const row = request.postDataJSON() as { code: string; public_fare: unknown };
+      saved.set(row.code, row.public_fare);
+      await route.fulfill({ status: 201, body: "" });
+      return;
+    }
+    if (path.endsWith("/rpc/fl_get_public_fare")) {
+      const { p_code } = request.postDataJSON() as { p_code: string };
+      await route.fulfill({ json: saved.get(p_code) ?? null });
+      return;
+    }
+    const body = path.endsWith("/fares") ? catalog.fares : path.endsWith("/grid_cells") ? catalog.grid : path.endsWith("/base_rules") ? catalog.rules : [];
+    await route.fulfill({ json: body });
+  });
+  return saved;
+}
+
+/** The owner's ledger as the database would answer it, and every row the app writes. */
+export type Ledger = {
+  tables: Record<string, unknown[]>;
+  writes: { table: string; row: unknown; method?: string }[];
+  /** Writes fail as with no signal. Playwright's offline mode still lets mocked routes answer, so this stands in for it. */
+  offline?: boolean;
+};
+
+export const OWNER_ID = "5ef9a6f2-14c6-4325-a934-e98e20110fa7";
+
+/** Starts the app signed in as the owner: a saved Supabase session, as after Google sign-in. */
+export async function signInAsOwner(page: Page) {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
+  const user = { id: OWNER_ID, aud: "authenticated", role: "authenticated", email: "driver@example.com", app_metadata: { provider: "google" }, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" };
+  const token = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({ sub: OWNER_ID, email: user.email, role: "authenticated", aud: "authenticated", exp }) + ".signature";
+  const session = { access_token: token, refresh_token: "refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user };
+  await page.addInitScript(value => localStorage.setItem("sb-axmamofelrnewhbtkwlu-auth-token", value), JSON.stringify(session));
+  await page.route("**/auth/v1/**", route => route.fulfill({ json: route.request().url().includes("/user") ? user : session }));
+}
+
+/** Records what the share sheet was given instead of opening it. */
+export async function captureShareSheet(page: Page) {
+  await page.addInitScript(() => {
+    const shared: string[] = [];
+    Object.assign(window, { __shared: shared });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (data: { url: string }) => void shared.push(data.url) });
+  });
+  return async () => page.evaluate(() => (window as unknown as { __shared: string[] }).__shared);
+}
+
+export const test = base.extend<{ mocked: Page }>({
+  mocked: async ({ page }, use) => {
+    await mockDatabase(page);
+    await use(page);
+  },
+});
+export { expect } from "@playwright/test";
+
+/** Opens the quote's More menu and picks an item, as a driver would. */
+/** Today's period is picked from the menu under the date. */
+export async function period(page: Page, name: "Day" | "Week" | "Month" | "Rental" | "All") {
+  await page.getByRole("button", { name: /^Period/ }).click();
+  await page.getByRole("menuitemradio", { name }).click();
+}
+
+export async function more(page: Page, item: string | RegExp) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
