@@ -314,7 +314,7 @@ function carDetail(entries: { rate: number | null; minutes: number }[]): string 
 function Stepper({ title, period, onPrev, onNext }: { title: string; period: ViewProps["period"]; onPrev?: () => void; onNext?: () => void }) {
   const arrows = !!(onPrev || onNext);
   return (
-    <div className="mb-3 flex items-center gap-2">
+    <div className="mb-3 flex items-center">
       <button type="button" aria-label="Earlier" disabled={!onPrev} onClick={onPrev} className={"grid size-tap shrink-0 place-items-center rounded-full text-tint disabled:text-label-3" + (arrows ? "" : " invisible")}>
         <ChevronLeft className="h-3.5" />
       </button>

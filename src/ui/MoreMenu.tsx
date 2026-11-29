@@ -63,9 +63,9 @@ export function PullDown<T extends string>({ label, title, value, options, onCha
   return (
     <>
       <button type="button" popoverTarget={id} onClick={place} aria-label={label + ", " + title} aria-haspopup="menu"
-        className="inline-flex min-h-tap items-center gap-1.5 rounded-full px-3 font-semibold active:bg-fill">
-        <span aria-live="polite">{title}</span>
-        <ChevronDown className="w-3 text-tint" />
+        className="inline-flex min-h-tap min-w-0 max-w-full items-center gap-1 rounded-full px-2 font-semibold active:bg-fill">
+        <span aria-live="polite" className="truncate">{title}</span>
+        <ChevronDown className="w-3 shrink-0 text-tint" />
       </button>
       <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-pull glass w-60 rounded-2xl p-1">
         {options.map(option => (
