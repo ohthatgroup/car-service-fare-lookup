@@ -17,9 +17,10 @@ function Change({ proposal }: { proposal: Proposal }) {
 export function VoteCard({ proposal }: { proposal: Proposal }) {
   const vote = useVote();
   const [problem, setProblem] = useState<string | null>(null);
-  const mine = myVotes()[proposal.id] ?? 0;
+  // Held in state: the phone's saved votes aren't React state, so a re-render alone wouldn't show the new vote.
+  const [mine, setMine] = useState(() => myVotes()[proposal.id] ?? 0);
   const progress = Math.max(0, Math.min(1, proposal.votes / VOTES_NEEDED));
-  const cast = (direction: 1 | -1) => vote(proposal, direction).then(() => setProblem(null), (error: unknown) => setProblem(error instanceof Error ? error.message : "Try again."));
+  const cast = (direction: 1 | -1) => vote(proposal, direction).then(next => { setMine(next); setProblem(null); }, (error: unknown) => setProblem(error instanceof Error ? error.message : "Try again."));
   return (
     <div className="px-4 py-3">
       {proposal.fare ? <p className="font-medium">{proposal.fare.from_place} → {proposal.fare.to_place}</p> : null}

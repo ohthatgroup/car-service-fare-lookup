@@ -54,16 +54,17 @@ function setMyVote(id: number, value: number, storage: Storage = localStorage) {
   storage.setItem("fl_my_votes", JSON.stringify(Object.fromEntries(votes)));
 }
 
-/** Vote up or down; the same vote again takes it back. */
+/** Vote up or down; the same vote again takes it back. Resolves to this phone's vote now. */
 export function useVote() {
   const queryClient = useQueryClient();
-  return async (proposal: Proposal, direction: 1 | -1) => {
+  return async (proposal: Proposal, direction: 1 | -1): Promise<number> => {
     const current = myVotes()[proposal.id] ?? 0;
     const next = current === direction ? 0 : direction;
     const { error } = await supabase.rpc("cast_vote", { p_proposal_id: proposal.id, p_voter_id: voterId(), p_value: next });
     if (error) throw new Error(error.message.includes("too many") ? "Too many votes from this phone. Try again later." : "Your vote didn’t go through. Try again.");
     setMyVote(proposal.id, next);
     await Promise.all([queryClient.invalidateQueries({ queryKey: ["proposals"] }), queryClient.invalidateQueries({ queryKey: ["catalog"] })]);
+    return next;
   };
 }
 
