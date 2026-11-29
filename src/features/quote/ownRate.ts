@@ -14,6 +14,8 @@ export type OwnRate =
       result: CalcResult;
       /** Take-home if the sheet price is charged instead, from the same miles, time and costs. */
       sheetTakeHome: number | null;
+      /** The trip at any price: gas, car recovery, time, take-home and per hour, from the same miles and time plus any waiting charged by the hour. */
+      at: (fare: number) => CalcResult;
       endsAtHub: boolean;
       inputs: RateDraft;
       /** Where miles and time came from: a past job's date, or typed in. */
@@ -34,8 +36,10 @@ export function endsAtHub(catalog: Catalog, settings: Ledger["settings"], to: st
  * The owner's own price for a route, beside the sheet price. Round trips count both ways with the
  * passenger and no empty drive back. Hidden for everyone but the owner.
  */
-export function useOwnRate({ catalog, from, to, round, sheetTotal, draft }: {
+export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHours = 0 }: {
   catalog: Catalog; from: string; to: string; round: boolean; sheetTotal: number | null; draft: RateDraft | null;
+  /** Waiting the quote charges for by the hour, counted as time worked. */
+  waitHours?: number;
 }): OwnRate {
   const ledger = useLedger();
   if (ledger.userId == null) return { status: "hidden" };
@@ -63,12 +67,15 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft }: {
     returnMiles: inputs.returnMiles, returnHours: inputs.returnHours, returnTolls: inputs.returnTolls,
   };
   const result = calcFare(trip, settings, rental, hub);
-  const sheetTakeHome = sheetTotal == null ? null : calcFare({ ...trip, adjustedFare: sheetTotal }, settings, rental, hub).takeHome;
+  const waited = { ...trip, waitHours: (Number(trip.waitHours) || 0) + waitHours };
+  const at = (fare: number) => calcFare({ ...waited, adjustedFare: fare }, settings, rental, hub);
+  const sheetTakeHome = sheetTotal == null ? null : at(sheetTotal).takeHome;
   const typed = draft && (draft.miles != null || draft.hours != null);
   return {
     status: "ready",
     result,
     sheetTakeHome,
+    at,
     endsAtHub: hub,
     inputs,
     from: !typed && past ? { kind: "job", date: past.jobDate } : { kind: "typed" },

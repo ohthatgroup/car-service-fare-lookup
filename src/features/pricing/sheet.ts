@@ -4,7 +4,9 @@ import type { BaseRule, FareMatch } from "../fares";
 export type TripType = "oneway" | "round";
 export type Wait = { amount: string; unit: "hour" | "once"; hours: number };
 export type Addon = { name: string; amount: string };
-export type CustomPrice = { trip: TripType | "zone"; price: number };
+/** Which price a custom price replaces: the sheet's one way or round trip, a zone fare, or the owner's rate for either trip. */
+export type PriceKey = TripType | "zone" | "rate-oneway" | "rate-round";
+export type CustomPrice = { trip: PriceKey; price: number };
 
 export type Extras = { wait: Wait; addons: Addon[] };
 export const NO_EXTRAS: Extras = { wait: { amount: "", unit: "hour", hours: 1 }, addons: [] };
@@ -66,7 +68,7 @@ export function extrasLines(extras: Extras): QuoteLine[] {
   return lines;
 }
 
-function withExtras(total: number, lines: QuoteLine[], extras: Extras): SheetQuote {
+function withExtras(total: number, lines: QuoteLine[], extras: Extras): SheetQuote & { complex: false } {
   for (const line of extrasLines(extras)) {
     lines.push(line);
     total += line.amount;
@@ -124,6 +126,22 @@ export function zoneQuote(printed: string, customPrice: CustomPrice | null, extr
   if (custom != null && list != null) lines.push({ label: "List price", amount: list });
   lines.push({ label: "Zone fare", amount: base });
   return withExtras(base, lines, extras);
+}
+
+/** The owner's own rate as a quote: their price for the trip if they set one, then waiting and extra charges. */
+export function rateQuote(rate: number, customPrice: CustomPrice | null, key: PriceKey, extras: Extras): SheetQuote & { complex: false } {
+  const custom = customPrice && customPrice.trip === key && customPrice.price > 0 ? customPrice.price : null;
+  const base = custom ?? rate;
+  const lines: QuoteLine[] = [];
+  if (custom != null) lines.push({ label: "List price", amount: rate });
+  lines.push({ label: "Base fare", amount: base });
+  return withExtras(base, lines, extras);
+}
+
+/** Hours of waiting the quote charges for by the hour; a flat waiting charge carries no hours. */
+export function waitHoursOf(extras: Extras): number {
+  if (extras.wait.unit !== "hour" || !(parseFloat(extras.wait.amount) > 0)) return 0;
+  return Math.max(1, Number(extras.wait.hours) || 1);
 }
 
 export function quoteAmount(quote: SheetQuote): string {

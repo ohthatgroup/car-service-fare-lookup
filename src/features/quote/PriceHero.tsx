@@ -6,8 +6,11 @@ import type { QuoteLine } from "../pricing";
  * The number the driver reads out or sends: large, rounded, tabular figures. For the owner, `pair` (the
  * sheet price and their rate side by side) takes the single amount's place.
  */
-export function PriceHero({ amount, caption, lines, footnote, pair }: {
-  amount: string; caption: string; lines?: QuoteLine[]; footnote?: ReactNode; pair?: ReactNode;
+export function PriceHero({ amount, caption, lines, details, footnote, pair }: {
+  amount: string; caption: string; lines?: QuoteLine[];
+  /** In place of the lines: for the owner, what the price leaves per hour. */
+  details?: ReactNode;
+  footnote?: ReactNode; pair?: ReactNode;
 }) {
   const breakdown = (lines ?? []).filter(line => line.label !== "List price");
   return (
@@ -23,7 +26,7 @@ export function PriceHero({ amount, caption, lines, footnote, pair }: {
           <p className="mt-1.5 text-subhead font-medium text-label-2">{caption}</p>
         </>
       )}
-      {breakdown.length > 1 ? (
+      {details ?? (breakdown.length > 1 ? (
         <dl className="mt-4 border-t border-separator/60 pt-3 text-subhead">
           {breakdown.map(line => (
             <div key={line.label} className="flex justify-between gap-3 py-0.5">
@@ -32,7 +35,7 @@ export function PriceHero({ amount, caption, lines, footnote, pair }: {
             </div>
           ))}
         </dl>
-      ) : null}
+      ) : null)}
       {footnote ? <p className="mt-3 text-footnote text-label-2">{footnote}</p> : null}
     </section>
   );

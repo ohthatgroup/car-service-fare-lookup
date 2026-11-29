@@ -28,6 +28,7 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
           fare={{ from: grid.base, to: label + " · " + r + " × " + c, amount, lines: adjust.shareBreakdown ? lines : [] }}
           trip="zone"
           listPrice={printed ? plainPrice(printed) : null}
+          listLabel="Zone fare"
           hasBreakdown={lines.length > 1}
           adjust={adjust}
           onAdjust={onAdjust}
