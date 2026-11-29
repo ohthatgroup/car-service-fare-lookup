@@ -34,7 +34,8 @@ for (const theme of ["light", "dark"] as const) {
     test.use({ colorScheme: theme });
     const snap = async (page: Page, name: string, fullPage = false) => {
       await page.waitForTimeout(500);
-      await page.screenshot({ path: `test-results/screens/review/${theme}-${name}.png`, fullPage });
+      // Small JPEGs at CSS pixels, so CI can print them into its log for review (artifact downloads aren't reachable everywhere).
+      await page.screenshot({ path: `test-results/screens/review/${theme}-${name}.jpg`, fullPage, type: "jpeg", quality: 80, scale: "css" });
     };
     const owner = async (page: Page) => {
       await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
