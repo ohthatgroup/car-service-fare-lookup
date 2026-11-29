@@ -18,7 +18,7 @@ export function PricePair({ sheetAmount, own, pick, onPick, onEdit }: {
         <Tile
           label="Fare sheet"
           amount={sheetAmount}
-          detail={ready && own.sheetTakeHome != null ? "Take-home " + money(own.sheetTakeHome) : null}
+          detail={ready && own.sheetTakeHome != null ? "Take-home ≈ " + money(own.sheetTakeHome) : null}
           checked={pick === "sheet"}
           onClick={() => onPick("sheet")}
         />
@@ -26,22 +26,19 @@ export function PricePair({ sheetAmount, own, pick, onPick, onEdit }: {
           <Tile
             label="Your rate"
             amount={money(own.result.fare)}
-            detail={"Take-home " + money(own.result.takeHome)}
+            detail={"Take-home ≈ " + money(own.result.takeHome)}
             checked={pick === "rate"}
             onClick={() => onPick("rate")}
           />
         ) : (
           <button type="button" onClick={onEdit} disabled={own.status === "loading"} className="flex min-h-24 flex-col items-start justify-center rounded-card bg-surface px-4 py-3 text-left">
             <span className="text-footnote font-medium text-label-2">Your rate</span>
-            <span className="mt-1 font-semibold text-tint">{own.status === "loading" ? "Loading your costs…" : "Add miles and time"}</span>
+            <span className="mt-1 font-semibold text-tint">{own.status === "loading" ? "Loading…" : "Add miles and time"}</span>
           </button>
         )}
       </div>
       {ready ? (
-        <p className="mt-2 px-4 text-footnote text-label-2">
-          {(own.from.kind === "job" ? "Miles and time from your " + shortDate(own.from.date) + " job" : "Miles and time you entered") + ". Take-home is an estimate. "}
-          <button type="button" onClick={onEdit} className="font-medium text-tint">Edit</button>
-        </p>
+        <button type="button" onClick={onEdit} className="mt-1 min-h-tap px-4 text-subhead font-medium text-tint">Edit miles and time</button>
       ) : null}
     </section>
   );
@@ -61,10 +58,4 @@ function Tile({ label, amount, detail, checked, onClick }: { label: string; amou
       {detail ? <span className="text-footnote text-label-2 tabular-nums">{detail}</span> : null}
     </button>
   );
-}
-
-function shortDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }

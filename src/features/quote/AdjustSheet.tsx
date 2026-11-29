@@ -68,7 +68,7 @@ export function AdjustSheet({ open, onClose, trip, listPrice, total, hasBreakdow
         ) : null}
       </Section>
 
-      <Section header="Extra charges" footer="Tolls, parking, a stop on the way.">
+      <Section header="Extra charges">
         {value.extras.addons.map((addon, index) => (
           <div key={index} className="flex min-h-tap items-center gap-2 pl-4 pr-1">
             <input
@@ -96,7 +96,7 @@ export function AdjustSheet({ open, onClose, trip, listPrice, total, hasBreakdow
       </Section>
 
       {hasBreakdown ? (
-        <Section footer="Off: the link shows the total only.">
+        <Section>
           <SwitchRow label="Show the breakdown on links" checked={value.shareBreakdown} onChange={shareBreakdown => onChange({ ...value, shareBreakdown })} />
         </Section>
       ) : null}

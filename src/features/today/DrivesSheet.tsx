@@ -88,11 +88,11 @@ export function DrivesSheet({ open, onClose, date, ledger, userId }: { open: boo
       title="Drives"
       trailing={toSave.length ? <button type="button" disabled={saving} onClick={() => void save()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Save</button> : undefined}
     >
-      {trips.isLoading ? <p className="px-4 py-6 text-center text-label-2">Getting drives from Aximote…</p> : null}
+      {trips.isLoading ? <p className="px-4 py-6 text-center text-label-2">Loading…</p> : null}
       {trips.isError ? <p role="alert" className="px-4 py-6 text-center text-label-2">{trips.error.message}</p> : null}
-      {trips.data && !proposals.length ? <p className="px-4 py-6 text-center text-label-2">No drives on Aximote for this day.</p> : null}
+      {trips.data && !proposals.length ? <p className="px-4 py-6 text-center text-label-2">No drives</p> : null}
       {proposals.length ? (
-        <Section footer={problem ?? "Matched by when each job was logged: drives that ended before it belong to it. Change any that are wrong."}>
+        <Section footer={problem ?? undefined}>
           {proposals.map(p => (
             <TripRow key={p.trip.source_key} proposal={p} choice={choice(p)} jobs={jobs} time={time.format(new Date(p.trip.started_at))}
               onChange={c => setChoices(current => ({ ...current, [p.trip.source_key]: c }))} />

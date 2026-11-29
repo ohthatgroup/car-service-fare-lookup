@@ -44,7 +44,7 @@ export function ZonesSheet({ open, onClose, settings, catalog, onSave }: {
   const sheet = settings.allFareSheetZones ?? !Array.isArray(settings.operatingZones);
   return (
     <Sheet open={open} onClose={onClose} title="Where you work">
-      <Section footer="A trip that ends in one of these needs no empty drive back on your rate.">
+      <Section>
         <SwitchRow label="Every fare-sheet place" checked={sheet} onChange={value => onSave({ allFareSheetZones: value, operatingZones: zones })} />
       </Section>
       <Section header="Also">
@@ -74,18 +74,18 @@ export function AliasesSheet({ open, onClose, settings, catalog, onSave }: {
   };
   return (
     <Sheet open={open} onClose={onClose} title="Your names for places">
-      <Section footer="Search finds the place by your name for it.">
+      <Section>
         {aliases.length ? aliases.map(([alias, target]) => <RemoveRow key={alias} label={alias} detail={target} onRemove={() => onSave({ [alias]: null })} />)
-          : <Row label="None yet" />}
+          : <Row label="None" />}
       </Section>
       <Section header="Add">
         <div className="flex min-h-tap items-center gap-3 px-4">
           <label htmlFor={nameId} className="flex-1">Your name</label>
-          <input id={nameId} value={name} onChange={event => setName(event.target.value)} placeholder="Boro" className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
+          <input id={nameId} value={name} onChange={event => setName(event.target.value)} className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
         </div>
         <div className="flex min-h-tap items-center gap-3 px-4">
           <label htmlFor={placeId} className="flex-1">Place</label>
-          <input id={placeId} list={list} value={place} onChange={event => setPlace(event.target.value)} placeholder="Borough Park" className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
+          <input id={placeId} list={list} value={place} onChange={event => setPlace(event.target.value)} className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
           <datalist id={list}>{catalog?.places.map(option => <option key={option} value={option} />)}</datalist>
         </div>
         <Row label="Add name" tint onClick={add} />

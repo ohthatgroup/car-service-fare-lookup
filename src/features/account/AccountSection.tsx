@@ -11,7 +11,7 @@ export function AccountSection() {
   if (account.status === "loading") return null;
   if (account.status === "signedOut") {
     return (
-      <Section header="Driver" footer={failed ? "Sign-in didn’t start. Check your signal and try again." : "For the driver who keeps a ledger here. The price list needs no sign-in."}>
+      <Section header="Driver" footer={failed ? "Sign-in didn’t start" : undefined}>
         <Row
           label="Sign in with Google"
           tint
@@ -24,11 +24,8 @@ export function AccountSection() {
     );
   }
   return (
-    <Section
-      header="Driver"
-      footer={account.owner ? "Your rate and job logging show on every quote." : "This account has no ledger here. The price list works as before."}
-    >
-      <Row label={account.email || "Signed in"} subtitle="Signed in with Google" />
+    <Section header="Driver">
+      <Row label={account.email || "Signed in"} />
       <Row
         label="Sign out"
         tint

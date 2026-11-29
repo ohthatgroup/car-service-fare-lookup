@@ -47,13 +47,13 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem+var(--tab-bar,0px))]">
         <div className="pointer-events-auto mx-auto max-w-xl">
           {status === "failed" ? (
-            <p role="alert" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red">The link didn’t save, so it won’t open. Share it again.</p>
+            <p role="alert" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red">Link didn’t save. Share again.</p>
           ) : null}
           {canLog && (logged || outbox.waiting) ? (
             <p role="status" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote">
               {outbox.waiting
-                ? (outbox.waiting === 1 ? "1 job is" : outbox.waiting + " jobs are") + " saved on your phone and will send when you have signal."
-                : logged === "sent" ? "Job logged." : "Job saved on your phone."}
+                ? (outbox.waiting === 1 ? "1 job" : outbox.waiting + " jobs") + " waiting to send"
+                : logged === "sent" ? "Job logged" : "Job saved"}
             </p>
           ) : null}
           <div className={"grid gap-3 " + (canLog ? "grid-cols-3" : "grid-cols-2")}>

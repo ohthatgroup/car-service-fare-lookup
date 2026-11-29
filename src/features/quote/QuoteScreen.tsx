@@ -3,6 +3,7 @@ import { Info, Row, Screen, Section, SwapVertical } from "../../ui";
 import { useCatalog, type Catalog } from "../fares";
 import type { TripType } from "../pricing";
 import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
+import { AddPriceSheet } from "../community";
 import { AboutSheet } from "./AboutSheet";
 import { OwnRatePrice } from "./OwnRatePrice";
 import { readRecentRoutes, rememberRoute } from "./recent";
@@ -68,7 +69,7 @@ export function QuoteScreen({ search, onSearch }: Props) {
           />
         </>
       ) : catalog.isError ? (
-        <Section footer="Check the signal and try again.">
+        <Section>
           <Row label="Couldn’t load prices" />
           <Row label="Try again" tint onClick={() => void catalog.refetch()} />
         </Section>
@@ -76,7 +77,7 @@ export function QuoteScreen({ search, onSearch }: Props) {
         <p className="px-4 text-subhead text-label-2" role="status">Loading prices…</p>
       )}
       {catalog.data && catalog.isError ? (
-        <p className="px-4 text-footnote text-label-2" role="status">No signal. Showing the prices saved on this phone.</p>
+        <p className="px-4 text-footnote text-label-2" role="status">Offline · saved prices</p>
       ) : null}
       <AboutSheet open={about} onClose={() => setAbout(false)} />
     </Screen>
@@ -127,7 +128,7 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
 
   if (zoneBase) {
     const grid = catalog.gridFor(zoneBase);
-    if (!grid || !priced) return <NotListed from={from} to={to} reason={"The zone fare only runs to and from " + zoneBase + "."} />;
+    if (!grid || !priced) return <NotListed catalog={catalog} from={from} to={to} addable={false} />;
     return (
       <ZonePrice
         grid={grid}
@@ -141,7 +142,7 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
     );
   }
   if (!match) {
-    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={setAdjust} notListed={<NotListed from={from} to={to} />} />;
+    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={setAdjust} notListed={<NotListed catalog={catalog} from={from} to={to} />} />;
   }
   const trip: TripType = search.trip === "round" ? "round" : "oneway";
   return (
@@ -167,11 +168,22 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
   );
 }
 
-function NotListed({ from, to, reason }: { from: string; to: string; reason?: string }) {
+function NotListed({ catalog, from, to, addable = true }: { catalog: Catalog; from: string; to: string; addable?: boolean }) {
+  const [adding, setAdding] = useState(false);
   return (
-    <Section footer={reason}>
-      <Row label={<>{from} → {to}</>} subtitle="Not on the fare sheet yet" />
-    </Section>
+    <>
+      <Section>
+        <Row label={<>{from} → {to}</>} detail="No price" />
+      </Section>
+      {addable ? (
+        <>
+          <Section>
+            <Row label="Add this price" tint onClick={() => setAdding(true)} />
+          </Section>
+          <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} />
+        </>
+      ) : null}
+    </>
   );
 }
 

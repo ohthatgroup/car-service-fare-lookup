@@ -35,7 +35,7 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
     <Sheet open={open} onClose={close} title={which === "pickup" ? "Pickup" : "Drop-off"}>
       <SearchField
         label={which === "pickup" ? "Search pickups" : "Search drop-offs"}
-        placeholder="Search or type a stop"
+        placeholder="Search"
         value={query}
         onChange={setQuery}
         onEnter={() => { const first = hits[0]?.place ?? (typed || undefined); if (first) pick(first); }}
@@ -93,7 +93,7 @@ function DropoffSuggestions({ catalog, pickup, onPick }: { catalog: Catalog; pic
     <>
       {zone ? (
         <Section>
-          <Row label={catalog.zoneLabel(resolved)} subtitle="By street and cross street" onClick={() => onPick(catalog.zoneLabel(resolved))} />
+          <Row label={catalog.zoneLabel(resolved)} onClick={() => onPick(catalog.zoneLabel(resolved))} />
         </Section>
       ) : null}
       {groups.map(group => (
@@ -102,7 +102,7 @@ function DropoffSuggestions({ catalog, pickup, onPick }: { catalog: Catalog; pic
         </Section>
       ))}
       {!groups.length && !zone ? (
-        <p className="px-4 text-subhead text-label-2">No sheet prices from {pickup}. Search for a stop instead.</p>
+        <p className="px-4 text-subhead text-label-2">No prices from {pickup}</p>
       ) : null}
     </>
   );

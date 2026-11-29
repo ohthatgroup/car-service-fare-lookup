@@ -44,10 +44,10 @@ export function VehicleSheet({ open, onClose, settings, onSave }: {
   return (
     <Sheet open={open} onClose={onClose} title="Vehicle" trailing={<button type="button" onClick={done} className="min-h-tap px-2 font-semibold text-tint">Done</button>}>
       {photo ? <img src={photo} alt="" className="mb-4 w-full rounded-card object-cover" /> : null}
-      <Section footer={problem ?? "Shown on fares you share."}>
+      <Section footer={problem ?? undefined}>
         <div className="flex min-h-tap items-center gap-3 px-4">
           <label htmlFor={nameId} className="flex-1">Name</label>
-          <input id={nameId} value={name} maxLength={80} onChange={event => setName(event.target.value)} placeholder="Suburban LT" className="w-44 bg-transparent text-right outline-none placeholder:text-label-3" />
+          <input id={nameId} value={name} maxLength={80} onChange={event => setName(event.target.value)} className="w-44 bg-transparent text-right outline-none placeholder:text-label-3" />
         </div>
         <label htmlFor={fileId} className="flex min-h-tap cursor-pointer items-center px-4 text-tint">{photo ? "Change photo" : "Add photo"}</label>
         <input id={fileId} type="file" accept="image/*" className="sr-only"

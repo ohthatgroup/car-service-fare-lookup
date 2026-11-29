@@ -46,7 +46,7 @@ export function LogJobSheet({ open, onClose, from, to, fare, onLogged }: {
         </div>
         <SwitchRow label={date === today ? "Paid today" : "Paid that day"} checked={paid} onChange={setPaid} />
       </Section>
-      <Section footer="Optional. Leave it blank and your drives fill it in once they're matched.">
+      <Section>
         <NumberField label="Working time" unit="min" value={minutes} onChange={setMinutes} placeholder="" />
       </Section>
     </Sheet>

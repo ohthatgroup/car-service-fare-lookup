@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { money } from "../../lib/money";
 import { MoneyField, NumberField, Section, Sheet } from "../../ui";
-import type { calcRates } from "../pricing";
 import type { RateDraft } from "./ownRate";
 
 type Text = Record<"miles" | "minutes" | "wait" | "tolls" | "parking" | "returnMiles" | "returnMinutes" | "returnTolls", string>;
@@ -10,13 +8,12 @@ const show = (value: number | undefined, scale = 1) => (value == null || value =
 const read = (text: string, scale = 1) => (text === "" ? undefined : (parseFloat(text) || 0) / scale);
 
 /** Miles and time for your rate. Prefilled from your last job on the route; anything typed here wins. */
-export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onChange }: {
+export function RateSheet({ open, onClose, inputs, endsAtHub, round, onChange }: {
   open: boolean;
   onClose: () => void;
   inputs: RateDraft;
   endsAtHub: boolean;
   round: boolean;
-  rates: ReturnType<typeof calcRates>;
   onChange: (draft: RateDraft) => void;
 }) {
   const initial = (): Text => ({
@@ -43,7 +40,6 @@ export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onCh
     >
       <Section
         header={round ? "Both ways, with the passenger" : "With the passenger"}
-        footer={"Your costs: " + money(rates.passengerPerHr) + " an hour for your time and car, fuel " + money(rates.fuelPerMile) + " a mile."}
       >
         <NumberField label="Miles" unit="mi" {...field("miles")} />
         <NumberField label="Drive time" unit="min" {...field("minutes")} />
@@ -52,7 +48,7 @@ export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onCh
         <MoneyField label="Parking" {...field("parking")} />
       </Section>
       {endsAtHub ? null : (
-        <Section header="Drive back, empty" footer="The trip ends outside your zones, so the drive back is charged at your car cost and fuel.">
+        <Section header="Drive back, empty">
           <NumberField label="Miles" unit="mi" {...field("returnMiles")} />
           <NumberField label="Drive time" unit="min" {...field("returnMinutes")} />
           <MoneyField label="Tolls" {...field("returnTolls")} />

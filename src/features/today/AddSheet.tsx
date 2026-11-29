@@ -21,14 +21,14 @@ export function AddSheet({ open, onClose, ledger, date, onPick }: {
   };
   return (
     <Sheet open={open} onClose={onClose} title="Add">
-      <Section footer="Log a job from its quote, so the route and price come with it.">
+      <Section>
         <Row label="Job" onClick={() => { onClose(); void navigate({ to: "/" }); }} />
       </Section>
       <Section>
         <Row label="Toll" onClick={() => pick("toll")} />
         <Row label="Parking" onClick={() => pick("parking")} />
         <Row label="Gas receipt" onClick={() => pick("gas")} />
-        {owed ? <Row label="Payment received" subtitle={owed === 1 ? "1 job to collect" : owed + " jobs to collect"} onClick={() => pick("payment")} /> : null}
+        {owed ? <Row label="Payment received" detail={owed} onClick={() => pick("payment")} /> : null}
         {rental?.repayment_required ? <Row label="Rental payment" onClick={() => pick("rental")} /> : null}
       </Section>
     </Sheet>
@@ -90,16 +90,16 @@ export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, t
           </div>
         </Section>
       ) : null}
-      <Section footer={problem ?? (kind === "rental" && rental ? "Toward the " + (rental.vehicle_name ?? "rental") + " period." : undefined)}>
+      <Section footer={problem ?? undefined}>
         <MoneyField label="Amount" value={amount} onChange={value => setAmount(cleanMoney(value))} />
-        {kind === "gas" ? <NumberField label="Gallons" unit="gal" value={gallons} onChange={value => setGallons(cleanNumber(value))} placeholder="Optional" /> : null}
+        {kind === "gas" ? <NumberField label="Gallons" unit="gal" value={gallons} onChange={value => setGallons(cleanNumber(value))} /> : null}
         <div className="flex min-h-tap items-center gap-3 px-4">
           <label htmlFor={dateId} className="flex-1">Date</label>
           <input id={dateId} type="date" value={date} max={today} onChange={event => setDate(event.target.value)} className="bg-transparent text-right tabular-nums text-tint outline-none" />
         </div>
       </Section>
       {(kind === "toll" || kind === "parking") && dayJobs.length ? (
-        <Section header="For which jobs" footer="Optional. Linked costs show on the job.">
+        <Section header="For which jobs">
           {dayJobs.map(job => (
             <SwitchRow key={job.id} label={[job.pickup, job.destination].filter(Boolean).join(" → ") || "Job"} checked={linked.includes(job.id)}
               onChange={on => setLinked(current => (on ? [...current, job.id] : current.filter(id => id !== job.id)))} />

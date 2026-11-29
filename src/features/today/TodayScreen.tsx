@@ -29,7 +29,7 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
         onSearch={onSearch}
         today={today}
         ledger={data}
-        status={ledger.isError ? "Couldn’t load your ledger. Check your signal." : "Loading your ledger…"}
+        status={ledger.isError ? "Couldn’t load your ledger" : "Loading your ledger…"}
         onAdd={data ? () => setAdding(true) : undefined}
         onDrives={data ? () => setDrives(true) : undefined}
         waiting={outbox.waiting}
@@ -63,7 +63,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
     >
       {waiting ? (
         <p role="status" className="mb-3 rounded-2xl bg-surface px-4 py-2.5 text-footnote text-label-2">
-          {(waiting === 1 ? "1 entry is" : waiting + " entries are") + " saved on your phone and will send when you have signal."}
+          {(waiting === 1 ? "1 entry" : waiting + " entries") + " waiting to send"}
         </p>
       ) : null}
       <Segmented
@@ -105,7 +105,7 @@ function DayView({ ledger, date, today, onDate, onDrives }: ViewProps & { onDriv
       <Collect due={due} />
       <Jobs ledger={ledger} jobs={day.jobs} showDates={false} />
       {onDrives ? (
-        <Section footer="Your Aximote drives for the day, matched to your jobs. They fill in working time and gas.">
+        <Section>
           <Row label="Drives" detail={day.unmatched.length ? day.unmatched.length + " to match" : day.drives.length ? day.drives.length + " saved" : undefined} onClick={onDrives} />
         </Section>
       ) : null}
@@ -133,7 +133,6 @@ function WeekView({ ledger, date, today, onDate }: ViewProps) {
         carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
         hours={totals.hours}
         planned={ledger.settings.weeklyHours ?? null}
-        footnote={week.byDates ? "Saturday to Friday by date: Shabbos times couldn’t load." : "Saturday nightfall to Friday candle lighting."}
       />
       <Collect due={due} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates />
@@ -145,7 +144,7 @@ function RentalView({ ledger, date, today, onDate }: ViewProps) {
   const rentals = [...ledger.rentals].sort((a, b) => a.starts_on.localeCompare(b.starts_on));
   const rental = rentalOn(rentals, date) ?? [...rentals].reverse().find(row => row.starts_on <= date) ?? null;
   if (!rental) {
-    return <p className="px-4 py-8 text-center text-label-2">No rental period yet. Add one in Settings.</p>;
+    return <p className="px-4 py-8 text-center text-label-2">No rental periods</p>;
   }
   const index = rentals.indexOf(rental);
   const last = dateOffset(rental.ends_before, -1);
@@ -173,7 +172,7 @@ function RentalView({ ledger, date, today, onDate }: ViewProps) {
         planned={rental.planned_hours}
         extra={
           <Row label="Gas receipts" detail={money(totals.receipts)}
-            subtitle={(closed ? "Used for take-home. " : "") + "Aximote estimated " + money(Math.round(totals.fuelEstimate * 100) / 100) + "."} />
+            subtitle={"Estimate " + money(Math.round(totals.fuelEstimate * 100) / 100)} />
         }
       />
       <RentalMoney rental={rental} ledger={ledger} today={today} />
@@ -185,7 +184,7 @@ function RentalView({ ledger, date, today, onDate }: ViewProps) {
 
 function carDetail(entries: { rate: number | null; minutes: number }[]): string | undefined {
   const rates = [...new Set(entries.filter(entry => entry.rate != null && entry.minutes).map(entry => entry.rate))];
-  return rates.length === 1 && rates[0] != null ? money(rates[0]) + " an hour of work" : undefined;
+  return rates.length === 1 && rates[0] != null ? money(rates[0]) + " an hour" : undefined;
 }
 
 function Stepper({ label, onPrev, onNext }: { label: string; onPrev?: () => void; onNext?: () => void }) {
@@ -202,9 +201,9 @@ function Stepper({ label, onPrev, onNext }: { label: string; onPrev?: () => void
   );
 }
 
-function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned, extra, footnote }: {
+function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned, extra }: {
   takeHome: number; note: string | null; gross: number; costs: number; car: number; carDetail?: string;
-  hours: number; planned: number | null; extra?: ReactNode; footnote?: string;
+  hours: number; planned: number | null; extra?: ReactNode;
 }) {
   const round = (n: number) => Math.round(n * 100) / 100;
   return (
@@ -218,7 +217,7 @@ function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned
         </p>
         {note ? <p className="mt-3 text-footnote text-label-2">{note}</p> : null}
       </section>
-      <Section footer={footnote}>
+      <Section>
         <Row label="Fares" detail={money(round(gross))} />
         <Row label="Gas, tolls and parking" detail={"−" + money(round(costs))} />
         <Row label="Car" subtitle={carDetail} detail={"−" + money(round(car))} />
@@ -233,9 +232,10 @@ function RentalMoney({ rental, ledger, today }: { rental: RentalRow; ledger: Led
   const paid = rentalPayments(rental, ledger.expenses).reduce((total, row) => total + row.amount, 0);
   const ready = rentalReadyToPay(rental, today, ledger) ?? 0;
   return (
-    <Section header="Rental" footer={"The car costs " + money(rentalRecoveryRate(rental)) + " an hour of work: " + money(rental.fixed_cost) + " over " + rental.planned_hours + " planned hours."}>
-      <Row label="Ready to pay" detail={money(Math.round(ready * 100) / 100)} subtitle="Cash collected, less costs and payments made" />
+    <Section header="Rental">
+      <Row label="Ready to pay" detail={money(Math.round(ready * 100) / 100)} />
       <Row label="Paid so far" detail={money(paid) + " of " + money(rental.fixed_cost)} />
+      <Row label="Car per hour" detail={money(rentalRecoveryRate(rental))} />
     </Section>
   );
 }
@@ -254,7 +254,7 @@ function Collect({ due }: { due: ReturnType<typeof unpaidJobs> }) {
 }
 
 function Jobs({ ledger, jobs, showDates }: { ledger: Ledger; jobs: Ledger["jobs"]; showDates: boolean }) {
-  if (!jobs.length) return <Section header="Jobs"><Row label="No jobs" subtitle="Log a job from a quote when it’s done." /></Section>;
+  if (!jobs.length) return <Section header="Jobs"><Row label="No jobs" /></Section>;
   const sorted = [...jobs].sort((a, b) => b.business_date.localeCompare(a.business_date) || (b.started_at ?? "").localeCompare(a.started_at ?? ""));
   return (
     <Section header={jobs.length === 1 ? "1 job" : jobs.length + " jobs"}>
@@ -275,7 +275,7 @@ function Costs({ ledger, expenses, fuel, fuelConfirmed }: { ledger: Ledger; expe
   if (!rows.length && !fuel) return null;
   return (
     <Section header="Costs">
-      {fuel ? <Row label="Gas" subtitle={fuelConfirmed ? "From your receipts" : "Aximote’s estimate for the drives"} detail={money(Math.round(fuel * 100) / 100)} /> : null}
+      {fuel ? <Row label="Gas" subtitle={fuelConfirmed ? undefined : "Estimate"} detail={money(Math.round(fuel * 100) / 100)} /> : null}
       {rows.map(row => <Row key={row.id} label={row.label} subtitle={row.job ? route(row.job.pickup, row.job.destination) : undefined} detail={money(row.amount)} />)}
     </Section>
   );

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { cleanMoney, cleanNumber, MoneyField, NumberField, Section, Sheet } from "../../ui";
+import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Sheet } from "../../ui";
 import type { CalcSettings } from "../ledger";
 import { calcRates, CALC_DEFAULTS } from "../pricing";
 
@@ -28,19 +28,23 @@ export function RatesSheet({ open, onClose, settings, onSave }: {
   };
   return (
     <Sheet open={open} onClose={onClose} title="Rates" trailing={<button type="button" onClick={done} className="min-h-tap px-2 font-semibold text-tint">Done</button>}>
-      <Section header="The car" footer={"Without a rental period, the car costs " + money(rates.vehiclePerHr) + " an hour of work."}>
+      <Section header="The car">
         <MoneyField label="Monthly car cost" placeholder={String(CALC_DEFAULTS.monthlyFixed)} {...field("monthlyFixed", cleanMoney)} />
         <NumberField label="Hours a month" unit="hr" placeholder={String(CALC_DEFAULTS.targetHours)} {...field("targetHours")} />
+        <Row label="Car per hour" detail={money(rates.vehiclePerHr)} />
       </Section>
-      <Section header="You" footer={"Your rate charges " + money(rates.passengerPerHr) + " an hour with a passenger."}>
+      <Section header="You">
         <MoneyField label="Earnings an hour" placeholder={String(CALC_DEFAULTS.earningsTarget)} {...field("earningsTarget", cleanMoney)} />
+        <Row label="Rate per hour" detail={money(rates.passengerPerHr)} />
       </Section>
-      <Section header="Gas" footer={"Fuel costs " + money(rates.fuelPerMile) + " a mile" + (rates.hourlyFee != null ? "; hourly jobs " + money(rates.hourlyFee) + " an hour." : ".")}>
+      <Section header="Gas">
         <MoneyField label="Gas price" placeholder={String(CALC_DEFAULTS.gasPrice)} {...field("gasPrice", cleanMoney)} />
         <NumberField label="Miles a gallon" unit="mpg" placeholder={String(CALC_DEFAULTS.mpg)} {...field("mpg")} />
         <NumberField label="Miles an hour, hourly jobs" unit="mi" placeholder="" {...field("hourlyMiles")} />
+        <Row label="Gas per mile" detail={money(rates.fuelPerMile)} />
+        {rates.hourlyFee != null ? <Row label="Gas per hour, hourly jobs" detail={money(rates.hourlyFee)} /> : null}
       </Section>
-      <Section header="Plan" footer={problem ?? "Today shows your hours against these."}>
+      <Section header="Plan" footer={problem ?? undefined}>
         <NumberField label="Hours a day" unit="hr" placeholder="" {...field("dailyHours")} />
         <NumberField label="Hours a week" unit="hr" placeholder="" {...field("weeklyHours")} />
       </Section>

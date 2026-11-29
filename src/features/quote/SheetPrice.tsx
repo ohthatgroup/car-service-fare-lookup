@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { money, plainPrice } from "../../lib/money";
 import { Section, SwitchRow } from "../../ui";
+import { SuggestRow, SuggestSheet } from "../community";
 import type { Catalog, FareMatch } from "../fares";
 import { airportFee, extrasLines, miniVanAddition, quoteAmount, sheetOptions, sheetQuote, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
@@ -39,6 +40,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState(0);
+  const [suggesting, setSuggesting] = useState(false);
   const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft });
   const useRate = pick === "rate" && own.status === "ready";
 
@@ -70,7 +72,6 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
           inputs={own.status === "ready" ? own.inputs : (draft ?? {})}
           endsAtHub={own.endsAtHub}
           round={round}
-          rates={own.status === "ready" ? own.result.rates : own.rates}
           onChange={next => {
             setDraft(next);
             setPick("rate");
@@ -99,6 +100,8 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
           ) : null}
         </Section>
       ) : null}
+      <SuggestRow fare={match.fare} onOpen={() => setSuggesting(true)} />
+      <SuggestSheet open={suggesting} onClose={() => setSuggesting(false)} fare={match.fare} route={from + " → " + to} />
     </>
   );
 }

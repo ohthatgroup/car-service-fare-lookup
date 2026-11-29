@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { Row, Section } from "../../ui";
+import { AddPriceSheet } from "../community";
 import type { Catalog } from "../fares";
 import { extrasLines, type QuoteLine } from "../pricing";
 import type { Adjustments } from "./adjust";
@@ -10,8 +11,8 @@ import { QuoteActions } from "./QuoteActions";
 import { RateSheet } from "./RateSheet";
 
 /**
- * A route the sheet doesn't list. Everyone is told so; the owner gets their own rate for it instead,
- * as the old calculator gave for any route.
+ * A route the sheet doesn't list. The owner gets their own rate for it instead, as the old calculator
+ * gave for any route, and can add the price for every driver.
  */
 export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }: {
   catalog: Catalog; from: string; to: string; adjust: Adjustments; onAdjust: (value: Adjustments) => void; notListed: ReactNode;
@@ -19,6 +20,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState(0);
+  const [adding, setAdding] = useState(false);
   const own = useOwnRate({ catalog, from, to, round: false, sheetTotal: null, draft });
   if (own.status === "hidden") return notListed;
 
@@ -35,23 +37,16 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
     <>
       <PriceHero
         amount={fare == null ? "—" : money(fare)}
-        caption={"One way · your rate" + (ready ? " · take-home " + money(own.result.takeHome) : "")}
+        caption={"One way · your rate" + (ready ? " · take-home ≈ " + money(own.result.takeHome) : "")}
         route={<>{from} → {to}</>}
         lines={lines}
-        footnote={
-          ready ? (
-            <>
-              {(own.from.kind === "job" ? "Miles and time from a past job" : "Miles and time you entered") + ". Not on the fare sheet. "}
-              <button type="button" onClick={edit} className="font-medium text-tint">Edit</button>
-            </>
-          ) : "Not on the fare sheet."
-        }
+        footnote={ready ? <button type="button" onClick={edit} className="min-h-tap font-medium text-tint">Edit miles and time</button> : undefined}
       />
-      {ready ? null : (
-        <Section>
-          <Row label={own.status === "loading" ? "Loading your costs…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />
-        </Section>
-      )}
+      <Section>
+        {ready ? null : <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />}
+        <Row label="Add this price" tint onClick={() => setAdding(true)} />
+      </Section>
+      <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} />
       {own.status === "ready" || own.status === "needsInputs" ? (
         <RateSheet
           key={edits}
@@ -60,7 +55,6 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
           inputs={own.status === "ready" ? own.inputs : (draft ?? {})}
           endsAtHub={own.endsAtHub}
           round={false}
-          rates={own.status === "ready" ? own.result.rates : own.rates}
           onChange={setDraft}
         />
       ) : null}

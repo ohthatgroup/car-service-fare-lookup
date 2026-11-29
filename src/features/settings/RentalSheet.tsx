@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { cleanMoney, cleanNumber, MoneyField, NumberField, Section, Sheet, SwitchRow } from "../../ui";
+import { money } from "../../lib/money";
+import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Sheet, SwitchRow } from "../../ui";
 import type { Ledger, RentalRow } from "../ledger";
 import { dateOffset } from "../today/totals";
 
@@ -55,7 +56,7 @@ export function RentalSheet({ open, onClose, rental, ledger, userId, today }: {
       await queryClient.invalidateQueries({ queryKey: ["ledger"] });
       onClose();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Couldn’t save. Check your signal.");
+      setProblem(error instanceof Error ? error.message : "Couldn’t save");
     } finally {
       setSaving(false);
     }
@@ -78,9 +79,10 @@ export function RentalSheet({ open, onClose, rental, ledger, userId, today }: {
           <input id={vehicleId} type="text" value={vehicle} maxLength={80} onChange={event => setVehicle(event.target.value)} placeholder="Name" className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
         </div>
       </Section>
-      <Section footer={problem ?? "The car's hourly cost is the total over the planned hours."}>
+      <Section footer={problem ?? undefined}>
         <MoneyField label="Total rental cost" value={cost} onChange={value => setCost(cleanMoney(value))} />
         <NumberField label="Planned working hours" unit="hr" value={hours} onChange={value => setHours(cleanNumber(value))} />
+        {parseFloat(cost) > 0 && parseFloat(hours) > 0 ? <Row label="Car per hour" detail={money(Math.round((parseFloat(cost) / parseFloat(hours)) * 100) / 100)} /> : null}
         <SwitchRow label="I pay this back" checked={repay} onChange={setRepay} />
       </Section>
     </Sheet>

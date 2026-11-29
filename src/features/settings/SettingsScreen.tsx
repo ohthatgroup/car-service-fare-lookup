@@ -2,6 +2,7 @@ import { useState } from "react";
 import { money } from "../../lib/money";
 import { Row, Screen, Section } from "../../ui";
 import { AccountSection } from "../account";
+import { CommunityChanges } from "../community";
 import { useCatalog } from "../fares";
 import { todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
 import { calcRates, rentalRecoveryRate } from "../pricing";
@@ -25,11 +26,11 @@ export function SettingsScreen() {
   const close = () => setOpen(null);
   const saved = async (patch: Parameters<typeof save>[0]) => {
     const result = await save(patch);
-    setNote(result.status === "pending" ? "Saved on your phone. It sends when you have signal." : null);
+    setNote(result.status === "pending" ? "Waiting to send" : null);
   };
   const data = ledger.data;
   if (!data || !ledger.userId) {
-    return <Screen title="Settings"><p className="px-4 py-8 text-center text-label-2">{ledger.isError ? "Couldn’t load your settings. Check your signal." : "Loading…"}</p></Screen>;
+    return <Screen title="Settings"><p className="px-4 py-8 text-center text-label-2">{ledger.isError ? "Couldn’t load settings" : "Loading…"}</p></Screen>;
   }
   const settings = data.settings;
   const rates = calcRates(settings);
@@ -41,10 +42,10 @@ export function SettingsScreen() {
     <Screen title="Settings">
       {note ? <p role="status" className="mb-3 rounded-2xl bg-surface px-4 py-2.5 text-footnote text-label-2">{note}</p> : null}
       <Section header="Your rate">
-        <Row label="Rates" subtitle={money(rates.passengerPerHr) + " an hour with a passenger · gas " + money(rates.fuelPerMile) + " a mile"} onClick={() => show("rates")} />
-        <Row label="Where you work" subtitle={[sheetZones ? "Every fare-sheet place" : null, ...zones].filter(Boolean).join(", ") || "Nowhere set"} onClick={() => show("zones")} />
+        <Row label="Rates" subtitle={money(rates.passengerPerHr) + " an hour · " + money(rates.fuelPerMile) + " a mile"} onClick={() => show("rates")} />
+        <Row label="Where you work" subtitle={[sheetZones ? "Every fare-sheet place" : null, ...zones].filter(Boolean).join(", ") || "None"} onClick={() => show("zones")} />
       </Section>
-      <Section header="Rental periods" footer="The car's hourly cost on each job comes from the rental period it falls in.">
+      <Section header="Rental periods">
         {rentals.map(rental => (
           <Row key={rental.id} label={(rental.vehicle_name ?? "Rental") + (rental.starts_on <= today && today < rental.ends_before ? " · now" : "")}
             subtitle={dayLabel(rental.starts_on, { month: "short", day: "numeric" }) + " – " + dayLabel(dateOffset(rental.ends_before, -1), { month: "short", day: "numeric", year: "numeric" }) +
@@ -54,9 +55,10 @@ export function SettingsScreen() {
         <Row label="Add rental period" tint onClick={() => show("rental", null)} />
       </Section>
       <Section header="Sharing and search">
-        <Row label="Vehicle" subtitle={settings.vehicle?.name || "Shown on fares you share"} onClick={() => show("vehicle")} />
-        <Row label="Your names for places" subtitle={Object.keys(settings.aliases ?? {}).length + " names"} onClick={() => show("aliases")} />
+        <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />
+        <Row label="Your names for places" detail={Object.keys(settings.aliases ?? {}).length || undefined} onClick={() => show("aliases")} />
       </Section>
+      <CommunityChanges />
       <AccountSection />
       {open?.sheet === "rates" ? <RatesSheet key={open.key} open onClose={close} settings={settings} onSave={saved} /> : null}
       {open?.sheet === "zones" ? <ZonesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}

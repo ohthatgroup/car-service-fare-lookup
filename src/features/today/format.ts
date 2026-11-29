@@ -24,12 +24,12 @@ export function rangeLabel(start: string, end: string): string {
 export function missingLabel(missing: readonly Missing[], unmatched: number, fuelFromAximote: boolean): string | null {
   const words = missing.map(part => {
     switch (part) {
-      case "fares": return "a fare missing";
-      case "hours": return "working time missing";
-      case "rental": return "no rental period";
-      case "fuel": return fuelFromAximote ? "gas estimated from Aximote" : "no gas recorded";
+      case "fares": return "Fare missing";
+      case "hours": return "Working time missing";
+      case "rental": return "No rental period";
+      case "fuel": return fuelFromAximote ? "Gas estimated" : "No gas";
       case "drives": return unmatched === 1 ? "1 drive to match" : unmatched + " drives to match";
     }
   });
-  return words.length ? "Estimate: " + words.join(", ") + "." : null;
+  return words.length ? words.join(" · ") : null;
 }

@@ -24,7 +24,7 @@ test("the owner sees the sheet price and their rate side by side, and shares the
   await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeChecked();
   // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
   await expect(pair.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
-  await expect(page.getByText(/Miles and time from your Nov 26 job/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit miles and time" })).toBeVisible();
   await page.screenshot(shot("10-owner-price-pair"));
 
   await pair.getByRole("radio", { name: /Your rate/ }).click();
@@ -73,7 +73,7 @@ test("the owner logs the job when it's done, paid today, and it reaches the ledg
   await page.screenshot(shot("11-log-job"));
   await sheet.getByRole("button", { name: "Log", exact: true }).click();
 
-  await expect(page.getByRole("status").filter({ hasText: "Job logged." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Job logged" })).toBeVisible();
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
   const [job, payment] = ledger.writes.map(write => write.row as Record<string, unknown>);
   expect(job).toMatchObject({ pickup: "Borough Park", destination: "JFK", status: "completed", fare: 90, source: "manual", review_state: "unverified" });
@@ -91,13 +91,13 @@ test("with no signal the job waits on the phone and sends when signal returns", 
   await context.setOffline(true);
   await page.getByRole("button", { name: "Log job" }).click();
   await page.getByRole("dialog", { name: "Log job" }).getByRole("button", { name: "Log", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: /1 job is saved on your phone/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /1 job waiting to send/ })).toBeVisible();
   expect(ledger.writes).toEqual([]);
 
   ledger.offline = false;
   await context.setOffline(false);
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
-  await expect(page.getByRole("status").filter({ hasText: /saved on your phone/ })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /waiting to send/ })).toHaveCount(0);
 });
 
 test("a route the sheet doesn't list still gets the owner's rate", async ({ page }) => {
@@ -105,7 +105,7 @@ test("a route the sheet doesn't list still gets the owner's rate", async ({ page
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
 
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("Not on the fare sheet");
+  await expect(page.getByRole("button", { name: "Add this price" })).toBeVisible();
   await page.getByRole("button", { name: "Add miles and time" }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").first().fill("120");
@@ -118,7 +118,7 @@ test("a route the sheet doesn't list still gets the owner's rate", async ({ page
   await expect(page.getByRole("button", { name: "Log job" })).toBeVisible();
 });
 
-test("Today shows take-home for the day and the week, with what's estimated said plainly", async ({ page }) => {
+test("Today shows take-home for the day and the week, with what's estimated marked", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
   const ledger = ownerLedger();
   ledger.tables.fl2_payments = [{ id: "p1", job_id: "j1", received_on: "2026-11-26", amount: 60 }];
@@ -133,14 +133,13 @@ test("Today shows take-home for the day and the week, with what's estimated said
   // $85 in fares; no rental period yet, so no car cost; gas from Aximote's estimate (none recorded here).
   await expect(card).toContainText("Estimated take-home");
   await expect(card).toContainText("$85");
-  await expect(card).toContainText("no rental period");
+  await expect(card).toContainText("No rental period");
   await expect(page.getByText("Borough Park → JFK").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "To collect" })).toBeVisible();
   await page.screenshot(shot("12-today-day"));
 
   await page.getByRole("radio", { name: "Week" }).click();
   await expect(page.getByText(/This week, Nov 21 – 27/)).toBeVisible();
-  await expect(page.getByText(/by date: Shabbos times couldn’t load/)).toBeVisible();
   await page.screenshot(shot("13-today-week"));
 });
 
