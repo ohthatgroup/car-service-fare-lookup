@@ -92,7 +92,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
       />
       {options.any || own.status === "ready" ? (
         <Section header="Trip">
-          {own.status === "ready" ? <Row label="Miles and time" detail={milesAndTime(own.inputs)} onClick={edit} /> : null}
+          {own.status === "ready" ? <Row label="Miles and time" subtitle={milesAndTime(own.inputs)} onClick={edit} /> : null}
           {options.hasRT ? (
             <SwitchRow label="Round trip" checked={round} onChange={checked => onChange({ trip: checked ? "round" : "oneway" })} />
           ) : null}

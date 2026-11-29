@@ -219,10 +219,12 @@ function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned
         <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-separator/60 pt-3">
           <div>
             <dt className="text-footnote text-label-2">Worked</dt>
-            <dd className="text-headline font-semibold tabular-nums">
-              {hoursLabel(hours)}
-              {planned ? <span className="font-normal text-label-2">{" of " + hoursLabel(planned)}</span> : null}
-            </dd>
+            <dd className="text-headline font-semibold tabular-nums">{hoursLabel(hours)}</dd>
+            {planned ? (
+              <dd className="mt-1.5 h-1 overflow-hidden rounded-full bg-fill" role="img" aria-label={"of " + hoursLabel(planned) + " planned"}>
+                <span className="block h-full rounded-full bg-tint" style={{ width: Math.min(100, (hours / planned) * 100) + "%" }} />
+              </dd>
+            ) : null}
           </div>
           <div>
             <dt className="text-footnote text-label-2">Per hour</dt>

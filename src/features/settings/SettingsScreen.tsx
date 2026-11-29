@@ -49,7 +49,7 @@ export function SettingsScreen() {
         {rentals.map(rental => (
           <Row key={rental.id} label={(rental.vehicle_name ?? "Rental") + (rental.starts_on <= today && today < rental.ends_before ? " · now" : "")}
             subtitle={dayLabel(rental.starts_on, { month: "short", day: "numeric" }) + " – " + dayLabel(dateOffset(rental.ends_before, -1), { month: "short", day: "numeric" }) +
-              " · " + money(rentalRecoveryRate(rental)) + " an hour" + (rental.repayment_required ? " · paid back" : "")}
+              " · " + money(rentalRecoveryRate(rental)) + " an hour"}
             onClick={() => show("rental", rental)} />
         ))}
         <Row label="Add rental period" tint onClick={() => show("rental", null)} />

@@ -37,7 +37,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
     <>
       {ready ? <PriceHero amount={money(fare)} caption={"One way · your rate · take-home ≈ " + money(own.result.takeHome)} lines={lines} /> : null}
       <Section>
-        {ready ? <Row label="Miles and time" detail={milesAndTime(own.inputs)} onClick={edit} />
+        {ready ? <Row label="Miles and time" subtitle={milesAndTime(own.inputs)} onClick={edit} />
           : <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />}
         <Row label="Add this price" tint onClick={() => setAdding(true)} />
       </Section>
