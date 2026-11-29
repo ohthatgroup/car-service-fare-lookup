@@ -19,7 +19,7 @@ const SOLID_QUERY = "(prefers-reduced-transparency: reduce), (prefers-contrast: 
  * The map is made again only when the size changes, and each size gets a new filter id because Safari
  * caches filter output by id. Turns off where the phone asks for less transparency or more contrast.
  */
-export function LiquidLens({ children, className, radius, bezel = 14, strength = 28 }: Props) {
+export function LiquidLens({ children, className, radius, bezel = 10, strength = 12 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -57,14 +57,16 @@ export function LiquidLens({ children, className, radius, bezel = 14, strength =
   );
 }
 
+/** The map is drawn at the screen's pixel density, so the bent rim stays smooth on a Retina screen. */
 function mapImage(width: number, height: number, radius: number, bezel: number): string | null {
   if (width < 2 || height < 2) return null;
+  const scale = Math.min(3, Math.max(1, Math.round(window.devicePixelRatio || 1)));
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  context.putImageData(new ImageData(lensMap(width, height, radius, bezel), width, height), 0, 0);
+  context.putImageData(new ImageData(lensMap(width * scale, height * scale, radius * scale, bezel * scale), width * scale, height * scale), 0, 0);
   return canvas.toDataURL("image/png");
 }
 
