@@ -4,6 +4,7 @@ import { useCatalog, type Catalog } from "../fares";
 import type { TripType } from "../pricing";
 import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
 import { AboutSheet } from "./AboutSheet";
+import { OwnRatePrice } from "./OwnRatePrice";
 import { readRecentRoutes, rememberRoute } from "./recent";
 import type { QuoteSearch } from "./route";
 import { SheetPrice } from "./SheetPrice";
@@ -139,7 +140,9 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
       />
     );
   }
-  if (!match) return <NotListed from={from} to={to} />;
+  if (!match) {
+    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={setAdjust} notListed={<NotListed from={from} to={to} />} />;
+  }
   const trip: TripType = search.trip === "round" ? "round" : "oneway";
   return (
     <SheetPrice

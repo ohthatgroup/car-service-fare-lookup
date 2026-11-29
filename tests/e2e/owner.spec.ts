@@ -99,3 +99,21 @@ test("with no signal the job waits on the phone and sends when signal returns", 
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
   await expect(page.getByRole("status").filter({ hasText: /saved on your phone/ })).toHaveCount(0);
 });
+
+test("a route the sheet doesn't list still gets the owner's rate", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
+
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("Not on the fare sheet");
+  await page.getByRole("button", { name: "Add miles and time" }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await sheet.getByLabel("Miles").first().fill("120");
+  await sheet.getByLabel("Drive time").first().fill("150");
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText(/\$\d/);
+  await expect(price).toContainText("One way · your rate");
+  await expect(page.getByRole("button", { name: "Log job" })).toBeVisible();
+});
