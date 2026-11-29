@@ -1,6 +1,6 @@
 import { money } from "../../lib/money";
 import { round2, type CalcResult } from "../pricing";
-import { hoursLabel } from "../today/format";
+import { hoursLabel } from "../../lib/time";
 
 /** What a price leaves the owner: gas, car recovery and any tolls taken off, over the time the trip takes. */
 export function TripCosts({ trip }: { trip: CalcResult }) {
