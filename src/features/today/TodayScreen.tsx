@@ -15,6 +15,7 @@ import { rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
 import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, unpaidJobs, workWeekDates } from "./totals";
 import { useWorkWeek } from "./zmanim";
+import { CollectCard, layoutFromAddress, LayoutContext, MoneyPair, RentalProgress, StoryHero, TilesHero, useLayout } from "./layouts";
 
 export type TodayView = "day" | "week" | "month" | "rental" | "all";
 export type TodaySearch = { v?: TodayView; d?: string };
@@ -113,6 +114,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
   );
   const props = ledger ? { ledger, date, today, onDate, onOpen, period } : null;
   return (
+    <LayoutContext.Provider value={layoutFromAddress()}>
     <Screen
       title="Today"
       trailing={onAdd ? (
@@ -136,6 +138,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
         <p className="px-4 py-8 text-center text-label-2">{status}</p>
       )}
     </Screen>
+    </LayoutContext.Provider>
   );
 }
 
@@ -330,7 +333,10 @@ function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned
   takeHome: number; note: string | null; gross: number; costs: number; car: number; carDetail?: string;
   hours: number; planned: number | null; extra?: ReactNode;
 }) {
+  const layout = useLayout();
   const round = (n: number) => Math.round(n * 100) / 100;
+  if (layout === "story") return <StoryHero {...{ takeHome, note, gross, costs, car, carDetail, hours, planned, extra }} />;
+  if (layout === "tiles") return <TilesHero {...{ takeHome, note, gross, costs, car, carDetail, hours, planned, extra }} />;
   return (
     <>
       <section className="mb-3 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Take-home">
@@ -369,8 +375,13 @@ function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned
 
 /** The rental: what the car has recovered at its hourly cost, what's been paid, and the hourly cost itself. */
 function RentalMoney({ rental, ledger, recovered, onOpen }: { rental: RentalRow; ledger: Ledger; recovered: number; onOpen?: Open }) {
+  const layout = useLayout();
   if (!rental.repayment_required) return null;
   const paid = rentalPayments(rental, ledger.expenses).reduce((total, row) => total + row.amount, 0);
+  if (layout !== "list") {
+    return <RentalProgress name={rental.vehicle_name ?? "Rental"} recovered={recovered} paid={paid} total={rental.fixed_cost} perHour={rentalRecoveryRate(rental)}
+      onOpen={onOpen ? () => onOpen({ kind: "rentalPayments", rentalId: rental.id }) : undefined} tiles={layout === "tiles"} />;
+  }
   return (
     <Section header={rental.vehicle_name ?? "Rental"}>
       <Row label="Recovered" detail={money(Math.round(recovered * 100) / 100) + " of " + money(rental.fixed_cost)} />
@@ -381,13 +392,16 @@ function RentalMoney({ rental, ledger, recovered, onOpen }: { rental: RentalRow;
 }
 
 function Collect({ due, onOpen }: { due: ReturnType<typeof unpaidJobs>; onOpen?: (target: Target) => void }) {
+  const layout = useLayout();
   if (!due.length) return null;
   const total = due.reduce((sum, entry) => sum + entry.due, 0);
+  const rows = due.map(({ job, due: amount }) => (
+    <Row key={job.id} label={jobRoute(job)} subtitle={dayLabel(job.business_date)} detail={money(amount)} onClick={onOpen ? () => onOpen({ kind: "job", id: job.id }) : undefined} />
+  ));
+  if (layout !== "list") return <CollectCard total={total}>{rows}</CollectCard>;
   return (
     <Section header="To collect">
-      {due.map(({ job, due: amount }) => (
-        <Row key={job.id} label={jobRoute(job)} subtitle={dayLabel(job.business_date)} detail={money(amount)} onClick={onOpen ? () => onOpen({ kind: "job", id: job.id }) : undefined} />
-      ))}
+      {rows}
       {due.length > 1 ? <Row label="Total" detail={money(Math.round(total * 100) / 100)} /> : null}
     </Section>
   );
@@ -443,7 +457,9 @@ function Money({ ledger, jobs, start, end }: { ledger: Ledger; jobs: Ledger["job
   const paid = ledger.payments.filter(row => ids.has(row.job_id)).reduce((total, row) => total + row.amount, 0);
   const cash = ledger.payments.filter(row => !!row.received_on && (!start || row.received_on >= start) && (!end || row.received_on <= end))
     .reduce((total, row) => total + row.amount, 0);
+  const layout = useLayout();
   if (!paid && !cash) return null;
+  if (layout !== "list") return <MoneyPair paid={paid} cash={cash} />;
   const round = (n: number) => Math.round(n * 100) / 100;
   return (
     <Section>
