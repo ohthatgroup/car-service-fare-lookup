@@ -141,7 +141,9 @@ for (const theme of ["light", "dark"] as const) {
         await page.goto("/today?v=rental&layout=" + layout);
         await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
         await snap(page, "61-" + layout + "-rental");
-        await snap(page, "61-" + layout + "-rental-full", true);
+        await page.getByRole("button", { name: /recovered/ }).scrollIntoViewIfNeeded();
+        await page.mouse.wheel(0, 120);
+        await snap(page, "61-" + layout + "-rental-lower");
       }
     });
 

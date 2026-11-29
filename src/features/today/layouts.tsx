@@ -136,30 +136,28 @@ function Tile({ label, value, sub, tone, children, onClick, wide }: {
   return onClick ? <button type="button" onClick={onClick} className={className + " active:opacity-70"}>{body}</button> : <div className={className}>{body}</div>;
 }
 
-/** Option 2, Tiles: a smaller result, then one tile for each kind of figure. */
+/** Option 2, Tiles: the result alone on top, then one tile for each kind of figure. */
 export function TilesHero({ takeHome, note, gross, costs, car, hours, planned, extra }: HeroProps) {
   return (
     <>
       <section className="mb-3 rounded-card bg-surface px-5 pt-4 pb-4" aria-label="Take-home">
         <p className="text-subhead text-label-2">{note ? "Estimated take-home" : "Take-home"}</p>
-        <p className="mt-1 flex items-baseline justify-between gap-2">
-          <span className="font-rounded text-[2.5rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</span>
-          <span className="text-headline font-semibold tabular-nums">{hours > 0 ? money(round(takeHome / hours)) + " an hour" : ""}</span>
-        </p>
+        <p className="mt-1 font-rounded text-[2.75rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</p>
         <Pills note={note} />
       </section>
       <div className="mb-7 grid grid-cols-2 gap-3">
         <Tile label="Fares" value={"+" + money(round(gross))} tone="green" />
         <Tile label="Costs" value={"−" + money(round(costs + car))} tone="orange" sub={"Car " + money(round(car))} />
-        <Tile label="Worked" wide>
-          <span className="mt-1 flex items-center gap-3">
-            <Ring value={hours} of={planned} size={44} />
+        <Tile label="Worked">
+          <span className="mt-1.5 flex items-center gap-2.5">
+            <Ring value={hours} of={planned} size={36} />
             <span>
-              <span className="block font-rounded text-title2 font-bold tabular-nums">{hoursLabel(hours)}</span>
+              <span className="block font-rounded text-headline font-bold tabular-nums">{hoursLabel(hours)}</span>
               {planned ? <span className="block text-footnote text-label-2 tabular-nums">of {hoursLabel(planned)}</span> : null}
             </span>
           </span>
         </Tile>
+        <Tile label="Per hour" value={hours > 0 ? money(round(takeHome / hours)) : "—"} />
       </div>
       {extra ? <section className="mb-7 overflow-hidden rounded-card bg-surface">{extra}</section> : null}
     </>
