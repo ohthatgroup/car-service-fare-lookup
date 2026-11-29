@@ -13,7 +13,7 @@ React + strict TypeScript + Vite, TanStack Router and Query, Tailwind, Supabase 
 - `src/features/pricing/`: pure pricing. `tests/unit/pricing.parity.test.ts` locks it to the old app's answers; never change an expected value to make a test pass.
 - `src/ui/`: the in-house iOS component kit. Build screens from it; follow Apple's Human Interface Guidelines (44 pt targets, system font, Dynamic Type, dark mode).
 - `src/lib/database.types.ts`: generated from the live schema. Regenerate it; don't hand-edit the generated part.
-- `supabase/migrations/`: the database's source of truth. Every schema change is a new migration file.
+- `supabase/migrations/`: every schema change since the ledger, as a new migration file. Each file's version and name match the live database's migration history (`supabase_migrations.schema_migrations`), so `supabase db push` only sends what's new; never rename an applied one. Tables from before the ledger (fares, shares, votes, calc_*) predate migrations: `supabase/schema/live-2026-11-29.sql` is the full schema as it stood.
 - `api/`: Vercel functions (share pages, preview images, Aximote).
 
 ## Rules
