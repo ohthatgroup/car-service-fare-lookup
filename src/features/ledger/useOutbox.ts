@@ -11,15 +11,13 @@ const notify = () => {
   for (const listener of listeners) listener();
 };
 
-const writer: OutboxWriter = {
-  job: async row => {
-    const { error } = await supabase.from("fl2_jobs").upsert(row, { onConflict: "user_id,source,source_key", ignoreDuplicates: true });
-    if (error) throw new Error(error.message);
-  },
-  payment: async row => {
-    const { error } = await supabase.from("fl2_payments").upsert(row, { onConflict: "user_id,source,source_key", ignoreDuplicates: true });
-    if (error) throw new Error(error.message);
-  },
+const options = { onConflict: "user_id,source,source_key", ignoreDuplicates: true };
+const writer: OutboxWriter = async write => {
+  const { error } = write.table === "fl2_jobs" ? await supabase.from("fl2_jobs").upsert(write.row, options)
+    : write.table === "fl2_payments" ? await supabase.from("fl2_payments").upsert(write.row, options)
+      : write.table === "fl2_expenses" ? await supabase.from("fl2_expenses").upsert(write.row, options)
+        : await supabase.from("fl2_fuel_purchases").upsert(write.row, options);
+  if (error) throw new Error(error.message);
 };
 
 let running: Promise<void> | null = null;
@@ -62,6 +60,7 @@ export function useOutbox() {
 
   return {
     waiting: waiting.length,
+    entries: waiting,
     failed: waiting.find(entry => entry.lastError)?.lastError ?? null,
     add(entry: OutboxEntry) {
       enqueue(localStorage, entry);

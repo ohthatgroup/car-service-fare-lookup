@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
-import { ChevronLeft, ChevronRight, Row, Screen, Section, Segmented } from "../../ui";
-import { rentalOn, todayNY, useLedger, type Ledger, type RentalRow } from "../ledger";
+import { ChevronLeft, ChevronRight, Plus, Row, Screen, Section, Segmented } from "../../ui";
+import { rentalOn, todayNY, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
+import { AddSheet, EntrySheet, type AddKind } from "./AddSheet";
 import { rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
 import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalReadyToPay, unpaidJobs, workWeekDates } from "./totals";
@@ -13,25 +14,54 @@ export type TodaySearch = { v?: TodayView; d?: string };
 /** Take-home for the day, the work week or the rental period, always shown, with what's estimated said plainly. */
 export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearch: (next: TodaySearch) => void }) {
   const ledger = useLedger();
+  const outbox = useOutbox();
+  const today = todayNY();
+  const [adding, setAdding] = useState(false);
+  const [entry, setEntry] = useState<{ kind: AddKind; key: number } | null>(null);
+  const data = ledger.data ? withPending(ledger.data, outbox.entries) : null;
+  const date = search.d ?? today;
   return (
-    <TodayContent
-      search={search}
-      onSearch={onSearch}
-      today={todayNY()}
-      ledger={ledger.data ?? null}
-      status={ledger.isError ? "Couldn’t load your ledger. Check your signal." : "Loading your ledger…"}
-    />
+    <>
+      <TodayContent
+        search={search}
+        onSearch={onSearch}
+        today={today}
+        ledger={data}
+        status={ledger.isError ? "Couldn’t load your ledger. Check your signal." : "Loading your ledger…"}
+        onAdd={data ? () => setAdding(true) : undefined}
+        waiting={outbox.waiting}
+      />
+      {data && ledger.userId ? (
+        <>
+          <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={kind => setEntry({ kind, key: Date.now() })} />
+          <EntrySheet key={entry?.key} kind={entry?.kind ?? null} onClose={() => setEntry(null)} ledger={data} userId={ledger.userId} date={date} today={today} />
+        </>
+      ) : null}
+    </>
   );
 }
 
-export function TodayContent({ search, onSearch, today, ledger, status }: {
+export function TodayContent({ search, onSearch, today, ledger, status, onAdd, waiting = 0 }: {
   search: TodaySearch; onSearch: (next: TodaySearch) => void; today: string; ledger: Ledger | null; status?: string;
+  onAdd?: () => void; waiting?: number;
 }) {
   const view = search.v ?? "day";
   const date = search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today;
   const onDate = (d: string) => onSearch({ ...search, d: d === today ? undefined : d });
   return (
-    <Screen title="Today">
+    <Screen
+      title="Today"
+      trailing={onAdd ? (
+        <button type="button" onClick={onAdd} aria-label="Add" className="glass grid size-tap place-items-center rounded-full text-tint">
+          <Plus className="size-6" />
+        </button>
+      ) : undefined}
+    >
+      {waiting ? (
+        <p role="status" className="mb-3 rounded-2xl bg-surface px-4 py-2.5 text-footnote text-label-2">
+          {(waiting === 1 ? "1 entry is" : waiting + " entries are") + " saved on your phone and will send when you have signal."}
+        </p>
+      ) : null}
       <Segmented
         label="Period"
         value={view}

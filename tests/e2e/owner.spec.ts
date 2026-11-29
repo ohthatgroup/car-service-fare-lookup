@@ -149,3 +149,22 @@ test("signed out, Today isn't there", async ({ mocked: page }) => {
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
 });
+
+test("the owner logs a toll from Today and it counts at once", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.goto("/today");
+
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: "Toll" }).click();
+  const sheet = page.getByRole("dialog", { name: "Toll" });
+  await sheet.getByLabel("Amount").fill("6.94");
+  await sheet.getByRole("switch", { name: "Borough Park → JFK" }).check();
+  await sheet.getByRole("button", { name: "Save" }).click();
+
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_expenses"]);
+  expect(ledger.writes[0]?.row).toMatchObject({ category: "toll", amount: 6.94, job_id: "j1", job_ids: ["j1"], business_date: "2026-11-26", source: "manual" });
+});
