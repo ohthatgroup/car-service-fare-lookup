@@ -179,7 +179,7 @@ for (const theme of ["light", "dark"] as const) {
 
       await page.goto("/today");
       await page.getByRole("button", { name: /^Close out/ }).click();
-      await expect(page.getByRole("dialog", { name: /^Close out/ })).toBeVisible();
+      await expect(page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Close day" }) })).toBeVisible();
       await snap(page, "39-closeout");
 
       await page.goto("/today");

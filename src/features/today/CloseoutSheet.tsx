@@ -54,7 +54,7 @@ export function CloseoutSheet({ date, ledger, userId, onClose, onOpen }: { date:
   };
   const savedDetail = (key: Metric) => <span className={byKey(key).matches ? undefined : "text-red"}>{show(key, saved[key])}</span>;
   return (
-    <Sheet open onClose={onClose} title={closed ? dayLabel(date) : "Close out " + dayLabel(date, { month: "short", day: "numeric" })} closeLabel={closed ? "Close" : "Cancel"}
+    <Sheet open onClose={onClose} title={dayLabel(date, { month: "short", day: "numeric" })} closeLabel={closed ? "Close" : "Cancel"}
       trailing={closed ? undefined : (
         <>
           <button type="button" disabled={!ready || edit.busy} onClick={() => void close()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Close day</button>

@@ -151,7 +151,7 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
 
   // 1. Close out: the pickup drive still needs its job, so Close day waits.
   await page.getByRole("button", { name: /^Close out/ }).click();
-  const closeout = page.getByRole("dialog", { name: /^Close out/ });
+  const closeout = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Close day" }) });
   await expect(closeout).toContainText("To match");
   await expect(closeout).toContainText("21.5 mi");
   await expect(closeout.getByRole("button", { name: "Close day" })).toBeDisabled();
