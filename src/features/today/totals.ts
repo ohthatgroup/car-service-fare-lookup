@@ -1,9 +1,11 @@
 // Take-home, hours and costs for a day or a period, ported from the old app (tdDay, homePeriodLedger,
 // homePeriodTotals, rentalReadyToPay, unpaidTrips). tests/unit/today.parity.test.ts checks these against
 // the old app's own answers. One change, by the owner's decision: take-home is always given, with the
-// parts that are estimates or missing listed, instead of staying blank until every part is confirmed.
+// parts that are estimates or missing listed, instead of staying blank until every part is confirmed. A second:
+// a job on the week's first or last day with no start time and no drives falls back to when it was logged,
+// when that was the same day, instead of counting as uncertain.
 import { rentalRecoveryRate, round2 } from "../pricing";
-import { rentalOn, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger";
+import { rentalOn, todayNY, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger";
 
 export const MANUAL_FUEL = "manual_day_fuel";
 export const RENTAL_PAYMENT = "rental_payment";
@@ -94,6 +96,11 @@ export function dayTotals(date: string, ledger: Ledger) {
 export type Period = { start: string | null; end: string | null; opens?: number | null; closes?: number | null };
 
 /** The rows that fall in a period. A work week opens at Saturday nightfall and closes at Friday candle lighting. */
+/** When a job was logged, if that was on its own day (a job is logged when it's done). Older imported rows don't qualify. */
+function loggedThatDay(job: { business_date: string; created_at: string | null }) {
+  return job.created_at && todayNY(new Date(job.created_at)) === job.business_date ? job.created_at : undefined;
+}
+
 export function periodLedger(period: Period, ledger: Ledger) {
   const { start, end, opens, closes } = period;
   const uncertain: unknown[] = [];
@@ -117,7 +124,8 @@ export function periodLedger(period: Period, ledger: Ledger) {
   const jobs = ledger.jobs.filter(row => {
     if (row.status === "cancelled" || !inRange(row.business_date)) return false;
     if (opens == null || (row.business_date !== start && row.business_date !== end)) return true;
-    const timestamp = row.started_at ?? jobDrives(row, ledger.drives).map(drive => drive.started_at).filter(Boolean).sort()[0] ?? firstDrive.get(row.id);
+    const timestamp = row.started_at ?? jobDrives(row, ledger.drives).map(drive => drive.started_at).filter(Boolean).sort()[0] ?? firstDrive.get(row.id)
+      ?? loggedThatDay(row);
     return included(row.business_date, timestamp, row.status === "completed", row);
   });
   const jobIds = new Set(jobs.map(job => job.id));

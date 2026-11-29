@@ -19,7 +19,9 @@ const entry = (userId: string, id: string, now: Date, writes: OutboxWrite[]): Ou
 
 /**
  * A completed job and, when paid, its payment, as the old app wrote them: source "manual", keyed by an id
- * made on the phone. The rental period that covers the day stamps the job with its hourly car cost.
+ * made on the phone. The rental period that covers the day stamps the job with its hourly car cost. The job
+ * keeps the time it was logged on the phone, not the time it reached the server, so drives match it after a
+ * stretch with no signal.
  */
 export function jobEntry(log: JobLog, rentals: readonly RentalRow[], id: string = crypto.randomUUID(), now = new Date()): OutboxEntry {
   const rental = rentalOn(rentals, log.date);
@@ -30,7 +32,7 @@ export function jobEntry(log: JobLog, rentals: readonly RentalRow[], id: string 
       status: "completed", fare: log.fare, working_minutes: log.workingMinutes,
       review_state: log.workingMinutes == null ? "unverified" : "confirmed",
       rental_id: rental?.id ?? null, rental_hourly_snapshot: rental ? rentalRecoveryRate(rental) : null,
-      source: "manual", source_key: id,
+      source: "manual", source_key: id, created_at: now.toISOString(),
     },
   }];
   if (log.paid && log.fare > 0) {

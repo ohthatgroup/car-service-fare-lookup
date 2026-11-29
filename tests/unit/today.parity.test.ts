@@ -51,3 +51,22 @@ test("money to collect matches the old app", () => {
 test("the work week runs Saturday to Friday", () => {
   for (const { date, result } of legacy.weeks) expect(workWeekDates(date), date).toEqual(result);
 });
+
+describe("a job on the week's edge with no start time", () => {
+  const week = { start: "2026-11-21", end: "2026-11-27", opens: Date.parse("2026-11-21T22:30:00Z"), closes: Date.parse("2026-11-27T21:11:00Z") };
+  const job = { id: "edge", business_date: "2026-11-27", pickup: "A", destination: "B", customer: null, status: "completed", review_state: "confirmed",
+    fare: 90, working_minutes: 60, waiting_minutes: null, driving_minutes: null, rental_id: null, rental_hourly_snapshot: null, started_at: null, drive_ids: null };
+  const only = (created_at: string | null) => Ledger.parse({ settings: {}, rentals: [], jobs: [{ ...job, created_at }], drives: [], expenses: [], purchases: [], allocations: [], payments: [] });
+
+  test("counts when it was logged that day, before the week closed", () => {
+    const selected = periodLedger(week, only("2026-11-27T18:05:00Z"));
+    expect(ids(selected.ledger.jobs)).toEqual(["edge"]);
+    expect(selected.uncertain).toBe(0);
+  });
+
+  test("stays uncertain when it was logged on another day, as in the old app", () => {
+    const selected = periodLedger(week, only("2026-11-29T15:00:00Z"));
+    expect(ids(selected.ledger.jobs)).toEqual([]);
+    expect(selected.uncertain).toBe(1);
+  });
+});

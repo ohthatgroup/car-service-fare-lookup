@@ -8,6 +8,11 @@ export function money(value: unknown): string {
   return (v < 0 ? "-$" : "$") + (cents === undefined ? grouped : grouped + "." + cents);
 }
 
+/** Gas per mile reads to the tenth of a cent, as on the old Rates screen: "$0.286". */
+export function perMile(value: unknown): string {
+  return "$" + (Number(value) || 0).toFixed(3);
+}
+
 /** A sheet price is "plain" when it is one dollar amount like "$85.00". Ranges like "$20-$24" are not. */
 export function plainPrice(price: unknown): number | null {
   const match = /^\$?\s*([\d,]+(?:\.\d{1,2})?)\s*$/.exec(String(price ?? ""));

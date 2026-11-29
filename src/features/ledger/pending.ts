@@ -21,7 +21,7 @@ export function withPending(ledger: Ledger, entries: readonly OutboxEntry[]): Le
           id, business_date: r.business_date, pickup: r.pickup ?? null, destination: r.destination ?? null, customer: null,
           status: r.status ?? "completed", review_state: r.review_state ?? "unverified", fare: r.fare ?? null,
           working_minutes: r.working_minutes ?? null, waiting_minutes: null, driving_minutes: null, rental_id: r.rental_id ?? null,
-          rental_hourly_snapshot: r.rental_hourly_snapshot ?? null, started_at: null, created_at: null, drive_ids: null,
+          rental_hourly_snapshot: r.rental_hourly_snapshot ?? null, started_at: null, created_at: r.created_at ?? null, drive_ids: null,
         });
       } else if (write.table === "fl2_payments" && !has(payments, id)) {
         payments.push({ id, job_id: write.row.job_id, received_on: write.row.received_on ?? null, amount: write.row.amount });

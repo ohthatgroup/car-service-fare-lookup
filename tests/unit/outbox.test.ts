@@ -21,6 +21,7 @@ describe("entries", () => {
       ["fl2_jobs", {
         id: "k1", user_id: "u1", business_date: "2026-11-29", pickup: "Borough Park", destination: "JFK", status: "completed",
         fare: 85, working_minutes: null, review_state: "unverified", rental_id: "r1", rental_hourly_snapshot: 15.63, source: "manual", source_key: "k1",
+        created_at: "2026-11-29T17:00:00.000Z",
       }],
       ["fl2_payments", { user_id: "u1", job_id: "k1", received_on: "2026-11-29", amount: 85, source: "manual", source_key: "k1:paid" }],
     ]);

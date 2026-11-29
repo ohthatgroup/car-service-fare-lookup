@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { money } from "../../lib/money";
+import { money, perMile } from "../../lib/money";
 import { Row, Screen, Section } from "../../ui";
 import { AccountSection } from "../account";
 import { CommunityChanges } from "../community";
 import { useCatalog } from "../fares";
-import { todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
+import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
 import { calcRates, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
 import { dateOffset } from "../today/totals";
@@ -33,16 +33,17 @@ export function SettingsScreen() {
     return <Screen title="Settings"><p className="px-4 py-8 text-center text-label-2">{ledger.isError ? "Couldn’t load settings" : "Loading…"}</p></Screen>;
   }
   const settings = data.settings;
-  const rates = calcRates(settings);
+  const today = todayNY();
+  const activeRental = rentalOn(data.rentals, today);
+  const rates = calcRates(settings, activeRental);
   const zones = settings.operatingZones ?? [];
   const sheetZones = settings.allFareSheetZones ?? !Array.isArray(settings.operatingZones);
   const rentals = [...data.rentals].sort((a, b) => b.starts_on.localeCompare(a.starts_on));
-  const today = todayNY();
   return (
     <Screen title="Settings">
       {note ? <p role="status" className="mb-3 rounded-2xl bg-surface px-4 py-2.5 text-footnote text-label-2">{note}</p> : null}
       <Section header="Your rate">
-        <Row label="Rates" subtitle={money(rates.passengerPerHr) + " an hour · " + money(rates.fuelPerMile) + " a mile"} onClick={() => show("rates")} />
+        <Row label="Rates" subtitle={money(rates.passengerPerHr) + " an hour · " + perMile(rates.fuelPerMile) + " a mile"} onClick={() => show("rates")} />
         <Row label="Where you work" subtitle={[sheetZones ? "Every fare-sheet place" : null, ...zones].filter(Boolean).join(", ") || "None"} onClick={() => show("zones")} />
       </Section>
       <Section header="Rental periods">
@@ -60,7 +61,7 @@ export function SettingsScreen() {
       </Section>
       <CommunityChanges />
       <AccountSection />
-      {open?.sheet === "rates" ? <RatesSheet key={open.key} open onClose={close} settings={settings} onSave={saved} /> : null}
+      {open?.sheet === "rates" ? <RatesSheet key={open.key} open onClose={close} settings={settings} rental={activeRental} onSave={saved} /> : null}
       {open?.sheet === "zones" ? <ZonesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={aliasEdits => void saved({ aliasEdits })} /> : null}
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}

@@ -64,7 +64,7 @@ export function AdjustSheet({ open, onClose, trip, listPrice, total, hasBreakdow
         />
         <MoneyField label={wait.unit === "hour" ? "Rate per hour" : "Amount"} placeholder="None" value={wait.amount} onChange={amount => setWait({ amount })} />
         {wait.unit === "hour" ? (
-          <Stepper label="Hours" value={wait.hours} display={wait.hours + (wait.hours === 1 ? " hr" : " hrs")} min={0.5} step={0.5} onChange={hours => setWait({ hours })} />
+          <Stepper label="Hours" value={wait.hours} display={wait.hours + (wait.hours === 1 ? " hr" : " hrs")} min={1} max={24} step={0.5} onChange={hours => setWait({ hours })} />
         ) : null}
       </Section>
 

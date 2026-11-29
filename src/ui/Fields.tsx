@@ -54,8 +54,8 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 }
 
 /** A − value + stepper in a list row. */
-export function Stepper({ label, value, display, min, step, onChange }: {
-  label: string; value: number; display: string; min: number; step: number; onChange: (value: number) => void;
+export function Stepper({ label, value, display, min, max = Infinity, step, onChange }: {
+  label: string; value: number; display: string; min: number; max?: number; step: number; onChange: (value: number) => void;
 }) {
   return (
     <div className="flex min-h-tap items-center gap-3 px-4">
@@ -64,7 +64,7 @@ export function Stepper({ label, value, display, min, step, onChange }: {
       <div className="flex overflow-hidden rounded-[9px] bg-fill">
         <button type="button" aria-label={"Less " + label.toLowerCase()} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))} className="grid h-8 w-11 place-items-center text-title2 leading-none disabled:text-label-3">−</button>
         <span className="my-1.5 w-px bg-separator/60" aria-hidden="true" />
-        <button type="button" aria-label={"More " + label.toLowerCase()} onClick={() => onChange(value + step)} className="grid h-8 w-11 place-items-center text-title2 leading-none">+</button>
+        <button type="button" aria-label={"More " + label.toLowerCase()} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))} className="grid h-8 w-11 place-items-center text-title2 leading-none disabled:text-label-3">+</button>
       </div>
     </div>
   );
