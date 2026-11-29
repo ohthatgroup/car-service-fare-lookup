@@ -1,0 +1,67 @@
+import { expect, mockDatabase, test } from "./fixtures";
+
+const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
+
+test("a driver quotes Borough Park to JFK in three taps and adds trip options", async ({ mocked: page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+  await page.screenshot(shot("01-quote-empty"));
+
+  await page.getByRole("button", { name: /Pickup/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Pickup" });
+  await expect(sheet.getByText("Fare sheet bases")).toBeVisible();
+  await page.screenshot(shot("02-pickup-sheet"));
+  await sheet.getByRole("button", { name: "Borough Park" }).click();
+
+  const dropoff = page.getByRole("dialog", { name: "Drop-off" });
+  await expect(dropoff.getByRole("heading", { name: "Airports" })).toBeVisible();
+  await expect(dropoff.getByRole("button", { name: /JFK\s*\$85/ })).toBeVisible();
+  await page.screenshot(shot("03-dropoff-sheet"));
+  await dropoff.getByRole("button", { name: /JFK/ }).click();
+
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$85");
+  await expect(price).toContainText("One way · fare sheet");
+  await page.screenshot(shot("04-price"));
+
+  await page.getByRole("switch", { name: "Round trip" }).check();
+  await expect(price).toContainText("$130");
+  await page.getByRole("switch", { name: /Mini van/ }).check();
+  await expect(price).toContainText("$145");
+  await expect(page).toHaveURL(/trip=round/);
+  await expect(page).toHaveURL(/mv=1/);
+  await page.screenshot(shot("05-price-options"));
+});
+
+test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
+  await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$130");
+});
+
+test("zone links open the Flatbush grid price", async ({ mocked: page }) => {
+  await page.goto("/?gf=Borough%20Park&gr=34%2C%2035%2C%20Flatbush%20av.&gc=S%2FT");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$35");
+  await page.screenshot(shot("06-zone"));
+});
+
+test("a route with no sheet price says so", async ({ mocked: page }) => {
+  await page.goto("/?f=Borough%20Park&t=Nowhere");
+  await expect(page.getByText("Not on the fare sheet yet")).toBeVisible();
+});
+
+test("prices saved on the phone still work with no signal", async ({ page }) => {
+  await mockDatabase(page);
+  await page.goto("/?f=Monsey&t=Williamsburg");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.route("**/rest/v1/**", route => route.abort("internetdisconnected"));
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
+});
+
+test("the screen reads well in dark mode", async ({ mocked: page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+  await page.screenshot(shot("07-price-dark"));
+});

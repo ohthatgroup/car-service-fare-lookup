@@ -1,0 +1,32 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "../../lib/supabase";
+import { buildCatalog } from "./catalog";
+import { CatalogData } from "./types";
+
+export async function fetchCatalog(): Promise<CatalogData> {
+  const [fares, grid, rules] = await Promise.all([
+    supabase.from("fares").select("id,from_place,category,to_place,price,round_trip,note,origin")
+      .order("from_place").order("to_place"),
+    supabase.from("grid_cells").select("base,row_index,row_label,col_index,col_label,price")
+      .order("base").order("row_index").order("col_index"),
+    supabase.from("base_rules").select("base,airport_pickup_fee,minivan_brackets,grid_label"),
+  ]);
+  const error = fares.error ?? grid.error ?? rules.error;
+  if (error) throw new Error("Couldn’t load prices: " + error.message);
+  return CatalogData.parse({ fares: fares.data, grid: grid.data, rules: rules.data });
+}
+
+/**
+ * The fare sheet. Cached on the phone (see app/queryClient.ts), so quotes work with no signal;
+ * refreshed in the background whenever there is signal.
+ */
+export function useCatalog() {
+  return useQuery({
+    queryKey: ["catalog"],
+    queryFn: fetchCatalog,
+    select: buildCatalog,
+    staleTime: 10 * 60 * 1000,
+    gcTime: 30 * 24 * 60 * 60 * 1000,
+    networkMode: "offlineFirst",
+  });
+}

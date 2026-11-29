@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+export const FareRow = z.object({
+  id: z.number(),
+  from_place: z.string(),
+  category: z.string(),
+  to_place: z.string(),
+  price: z.string(),
+  round_trip: z.string().nullable(),
+  note: z.string().nullable(),
+  origin: z.string(),
+});
+export type FareRow = z.infer<typeof FareRow>;
+
+export const GridCell = z.object({
+  base: z.string(),
+  row_index: z.number(),
+  row_label: z.string(),
+  col_index: z.number(),
+  col_label: z.string(),
+  price: z.string(),
+});
+export type GridCell = z.infer<typeof GridCell>;
+
+/** A bracket is [up to one-way price, one-way addition, optional round-trip addition]. */
+export const MinivanBracket = z.tuple([z.number(), z.number()]).rest(z.number());
+
+export const BaseRule = z.object({
+  base: z.string(),
+  airport_pickup_fee: z.number().nullable(),
+  minivan_brackets: z.array(MinivanBracket).nullable(),
+  grid_label: z.string().nullable(),
+});
+export type BaseRule = z.infer<typeof BaseRule>;
+
+export const CatalogData = z.object({
+  fares: z.array(FareRow),
+  grid: z.array(GridCell),
+  rules: z.array(BaseRule),
+});
+export type CatalogData = z.infer<typeof CatalogData>;
