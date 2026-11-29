@@ -29,6 +29,7 @@ export function missingLabel(missing: readonly Missing[], unmatched: number, fue
       case "rental": return "No rental period";
       case "fuel": return fuelFromAximote ? "Gas estimated" : "No gas";
       case "drives": return unmatched === 1 ? "1 drive to match" : unmatched + " drives to match";
+      case "times": return "Start time missing";
     }
   });
   return words.length ? words.join(" · ") : null;

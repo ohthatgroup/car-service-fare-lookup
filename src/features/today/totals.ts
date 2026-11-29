@@ -1,9 +1,10 @@
 // Take-home, hours and costs for a day or a period, ported from the old app (tdDay, homePeriodLedger,
 // homePeriodTotals, rentalReadyToPay, unpaidTrips). tests/unit/today.parity.test.ts checks these against
 // the old app's own answers. One change, by the owner's decision: take-home is always given, with the
-// parts that are estimates or missing listed, instead of staying blank until every part is confirmed. A second:
-// a job on the week's first or last day with no start time and no drives falls back to when it was logged,
-// when that was the same day, instead of counting as uncertain.
+// parts that are estimates or missing listed, instead of staying blank until every part is confirmed. So a job
+// or drive on the week's first or last day with no time to place it is counted by its date (no one works over
+// Shabbos, which is where the week turns) and marks the week as an estimate, where the old app left it out. A job
+// with no start time and no drives is placed by when it was logged, when that was the same day.
 import { rentalRecoveryRate, round2 } from "../pricing";
 import { rentalOn, todayNY, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger";
 
@@ -48,7 +49,7 @@ function workEntries(jobs: readonly JobRow[], drives: readonly DriveRow[], renta
   });
 }
 
-export type Missing = "fares" | "hours" | "rental" | "fuel" | "drives";
+export type Missing = "fares" | "hours" | "rental" | "fuel" | "drives" | "times";
 
 export type DayTotals = ReturnType<typeof dayTotals>;
 
@@ -103,15 +104,15 @@ function loggedThatDay(job: { business_date: string; created_at: string | null }
 
 export function periodLedger(period: Period, ledger: Ledger) {
   const { start, end, opens, closes } = period;
-  const uncertain: unknown[] = [];
+  const uncertain: { id: string }[] = [];
   const inRange = (date: string | null | undefined) => !!date && (!start || date >= start) && (!end || date <= end);
-  const included = (date: string, timestamp: string | null | undefined, counts = true, row: unknown = null) => {
+  const included = (date: string, timestamp: string | null | undefined, counts = true, row: { id: string } | null = null) => {
     if (!inRange(date)) return false;
     if (opens == null || closes == null || (date !== start && date !== end)) return true;
     const time = Date.parse(timestamp ?? "");
     if (Number.isFinite(time)) return time >= opens && time < closes;
-    if (counts) uncertain.push(row);
-    return false;
+    if (counts && row) uncertain.push(row);
+    return counts;
   };
   const firstDrive = new Map<string, string>();
   if (opens != null) {
@@ -132,7 +133,7 @@ export function periodLedger(period: Period, ledger: Ledger) {
   const drives = ledger.drives.filter(row => (row.job_id ? jobIds.has(row.job_id) : row.category !== "personal" && included(row.business_date, row.started_at, true, row)));
   const expenses = ledger.expenses.filter(row => row.source !== RENTAL_PAYMENT && (row.job_id ? jobIds.has(row.job_id) : inRange(row.business_date)));
   const purchases = ledger.purchases.filter(row => (row.purchased_at ? included(row.business_date, row.purchased_at, false) : inRange(row.business_date)));
-  return { ledger: { ...ledger, jobs, drives, expenses, purchases }, uncertain: uncertain.length };
+  return { ledger: { ...ledger, jobs, drives, expenses, purchases }, uncertain: uncertain.length, uncertainIds: new Set(uncertain.map(row => row.id)) };
 }
 
 export function periodTotals({ ledger, uncertain }: ReturnType<typeof periodLedger>) {
@@ -145,7 +146,7 @@ export function periodTotals({ ledger, uncertain }: ReturnType<typeof periodLedg
   const fuelEstimate = sum(days, day => day.fuelCost);
   const carCost = sum(days, day => day.carCost);
   const missing = [...new Set(days.flatMap(day => day.missing))];
-  if (uncertain && !missing.includes("drives")) missing.push("drives");
+  if (uncertain) missing.push("times");
   return {
     jobs: completed, days, gross, hours, operating, fuelEstimate, carCost,
     completeTime: !uncertain && completed.every(job => job.working_minutes != null),

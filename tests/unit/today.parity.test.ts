@@ -24,9 +24,19 @@ describe("a day adds up as in the old app", () => {
   });
 });
 
+/** The old app left out what it couldn't place in the week; the new one counts it by date. Taking those rows back out gives the old answer. */
+function asTheOldAppDid(selected: ReturnType<typeof periodLedger>): ReturnType<typeof periodLedger> {
+  const out = selected.uncertainIds;
+  const jobs = selected.ledger.jobs.filter(row => !out.has(row.id));
+  const kept = new Set(jobs.map(row => row.id));
+  return { ...selected, ledger: { ...selected.ledger, jobs,
+    drives: selected.ledger.drives.filter(row => !out.has(row.id) && (!row.job_id || kept.has(row.job_id))),
+    expenses: selected.ledger.expenses.filter(row => !row.job_id || kept.has(row.job_id)) } };
+}
+
 describe("a period adds up as in the old app", () => {
   test.each(legacy.periods.map(p => [p.name, p] as const))("%s", (_, { period, result: old }) => {
-    const selected = periodLedger(period, ledger);
+    const selected = asTheOldAppDid(periodLedger(period, ledger));
     const totals = periodTotals(selected);
     expect({
       jobs: ids(totals.jobs), gross: totals.gross, hours: close(totals.hours), completeTime: totals.completeTime, completeFare: totals.completeFare,
@@ -64,9 +74,20 @@ describe("a job on the week's edge with no start time", () => {
     expect(selected.uncertain).toBe(0);
   });
 
-  test("stays uncertain when it was logged on another day, as in the old app", () => {
+  test("counts by its date and marks the week as an estimate when it was logged on another day", () => {
     const selected = periodLedger(week, only("2026-11-29T15:00:00Z"));
-    expect(ids(selected.ledger.jobs)).toEqual([]);
+    expect(ids(selected.ledger.jobs)).toEqual(["edge"]);
     expect(selected.uncertain).toBe(1);
+    const totals = periodTotals(selected);
+    expect(totals.gross).toBe(90);
+    expect(totals.missing).toContain("times");
+  });
+
+  test("the fixture's week counts the two rows the old app left out", () => {
+    const zmanim = legacy.periods.find(p => p.name === "week with zmanim");
+    if (!zmanim) throw new Error("fixture period missing");
+    const selected = periodLedger(zmanim.period, ledger);
+    expect(selected.uncertain).toBe(2);
+    expect(periodTotals(selected).missing).toContain("times");
   });
 });
