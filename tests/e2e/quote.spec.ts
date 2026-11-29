@@ -64,6 +64,8 @@ test("prices saved on the phone still work with no signal", async ({ page }) => 
   await mockDatabase(page);
   await page.goto("/?f=Monsey&t=Williamsburg");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
+  // The fare sheet is saved on the phone right after it loads.
+  await page.waitForFunction(() => localStorage.getItem("fl2-query-cache")?.includes("Williamsburg"), undefined, { timeout: 2000 });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/rest/v1/**", route => route.abort("internetdisconnected"));
   await page.reload();
