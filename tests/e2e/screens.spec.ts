@@ -141,8 +141,8 @@ for (const theme of ["light", "dark"] as const) {
         await page.goto("/today?v=rental&layout=" + layout);
         await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
         await snap(page, "61-" + layout + "-rental");
-        await page.getByRole("button", { name: /recovered/ }).scrollIntoViewIfNeeded();
-        await page.mouse.wheel(0, 120);
+        // The rental card in the middle of the screen, clear of the tab bar.
+        await page.getByRole("button", { name: /recovered/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
         await snap(page, "61-" + layout + "-rental-lower");
       }
     });
