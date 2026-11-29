@@ -17,6 +17,13 @@ describe("closing out a day", () => {
     expect(short.map(row => [row.key, row.difference, row.matches])).toEqual([["count", 1, false], ["miles", 3, false], ["minutes", 10, false]]);
   });
 
+  it("leaves a blank Aximote total uncompared, but an incomplete saved total never matches a given one", () => {
+    const blank = compareTotals(recordedTotals("2026-11-26", ledger().drives), { count: 1, miles: null, minutes: null });
+    expect(blank.map(row => row.matches)).toEqual([true, true, true]);
+    const incomplete = compareTotals({ count: 1, miles: null, minutes: 45 }, { count: 1, miles: 18.4, minutes: 45 });
+    expect(incomplete.map(row => row.matches)).toEqual([true, false, true]);
+  });
+
   it("lists jobs missing a fare or time and drives still to match", () => {
     const day = ledger({
       jobs: [{ id: "j1", business_date: "2026-11-26", pickup: "A", destination: "B", status: "completed", review_state: "confirmed", fare: null, working_minutes: 60 }],

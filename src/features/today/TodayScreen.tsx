@@ -203,9 +203,12 @@ function MonthView({ ledger, date, today, onDate, onOpen }: ViewProps) {
   const totals = periodTotals(periodLedger({ start, end }, ledger));
   const due = unpaidJobs(totals.jobs, ledger);
   const name = dayLabel(start, { month: "long", year: "numeric" });
+  const current = start <= today && today <= end;
+  // The plan is the planned hours of the rental periods the month touches, as the old app's periods did.
+  const planned = ledger.rentals.filter(rental => rental.starts_on <= end && rental.ends_before > start).reduce((total, rental) => total + rental.planned_hours, 0);
   return (
     <>
-      <Stepper label={(start <= today && today <= end ? "This month, " : "") + name}
+      <Stepper label={current ? "This month, " + dayLabel(start, { month: "long" }) : name}
         onPrev={() => onDate(dateOffset(start, -1).slice(0, 8) + "01")} onNext={end < today ? () => onDate(dateOffset(end, 1)) : undefined} />
       <TakeHome
         takeHome={totals.takeHome}
@@ -215,7 +218,7 @@ function MonthView({ ledger, date, today, onDate, onOpen }: ViewProps) {
         car={totals.carCost}
         carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
         hours={totals.hours}
-        planned={null}
+        planned={planned || null}
       />
       <Collect due={due} onOpen={onOpen} />
       <Money ledger={ledger} jobs={totals.jobs} start={start} end={end} />

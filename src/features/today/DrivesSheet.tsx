@@ -3,9 +3,9 @@ import { useId, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { MoreMenu, Row, Section, Sheet } from "../../ui";
 import type { DriveRow, Ledger } from "../ledger";
-import { DriveEditSheet, driveFacts, driveTitle } from "./DriveEditSheet";
+import { DriveEditSheet } from "./DriveEditSheet";
 import { DRIVE_KINDS, matchDrives, nyDayRange, tripFuelCost, type AximoteTrip, type DriveKind, type Proposal } from "./drives";
-import { hoursLabel } from "./format";
+import { driveFacts, driveTitle, hoursLabel } from "./format";
 import { driveNeedsMatch, isCarTrip, jobDrives } from "./totals";
 
 export async function fetchTrips(date: string): Promise<AximoteTrip[]> {
@@ -39,6 +39,16 @@ export function DrivesSheet({ open, onClose, date, ledger, userId }: { open: boo
   const saved = ledger.drives.filter(drive => isCarTrip(drive) && drive.business_date === date)
     .sort((a, b) => (a.started_at ?? "").localeCompare(b.started_at ?? ""));
   const fresh = proposals.filter(p => !p.recorded);
+  // Saved drives under the job they belong to, then those still to match, then by kind, in the order they started.
+  const groups: { key: string; header: string; drives: DriveRow[] }[] = [];
+  for (const drive of saved) {
+    const job = ledger.jobs.find(other => other.status !== "cancelled" && jobDrives(other, ledger.drives).some(d => d.id === drive.id));
+    const key = job ? job.id : driveNeedsMatch(drive, ledger.jobs) ? "match" : drive.category;
+    const header = job ? [job.pickup, job.destination].filter(Boolean).join(" → ") || "Job" : key === "match" ? "To match" : (DRIVE_KINDS[drive.category as DriveKind] as string | undefined) ?? "Other";
+    const group = groups.find(entry => entry.key === key);
+    if (group) group.drives.push(drive);
+    else groups.push({ key, header, drives: [drive] });
+  }
   const choice = (p: Proposal): Choice => choices[p.trip.source_key] ?? { jobId: p.jobId, kind: p.kind };
   const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
   const toSave = proposals.filter(p => !p.recorded && (choice(p).kind === "personal" || (choice(p).jobId && choice(p).kind)));
@@ -110,19 +120,13 @@ export function DrivesSheet({ open, onClose, date, ledger, userId }: { open: boo
           ))}
         </Section>
       ) : null}
-      {saved.length ? (
-        <Section header="Saved">
-          {saved.map(drive => {
-            const job = ledger.jobs.find(other => other.status !== "cancelled" && jobDrives(other, ledger.drives).some(d => d.id === drive.id));
-            const kind = DRIVE_KINDS[drive.category as DriveKind] as string | undefined;
-            return (
-              <Row key={drive.id} label={driveTitle(drive)}
-                subtitle={[driveFacts(drive) || null, job ? [job.pickup, job.destination].filter(Boolean).join(" → ") : driveNeedsMatch(drive, ledger.jobs) ? "To match" : kind].filter(Boolean).join(" · ")}
-                onClick={() => setEditing({ drive, key: Date.now() })} />
-            );
-          })}
+      {groups.map(group => (
+        <Section key={group.key} header={group.header}>
+          {group.drives.map(drive => (
+            <Row key={drive.id} label={driveTitle(drive)} subtitle={driveFacts(drive) || undefined} onClick={() => setEditing({ drive, key: Date.now() })} />
+          ))}
         </Section>
-      ) : null}
+      ))}
       {editing ? <DriveEditSheet key={editing.key} drive={editing.drive} date={date} ledger={ledger} userId={userId} onClose={() => setEditing(null)} /> : null}
     </Sheet>
   );

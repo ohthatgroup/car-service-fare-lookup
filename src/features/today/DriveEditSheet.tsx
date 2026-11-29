@@ -2,12 +2,11 @@ import { useId, useState, type ReactNode } from "react";
 import { cleanNumber, MoreMenu, NumberField, Row, Section, Sheet } from "../../ui";
 import { edits, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
 import { DRIVE_KINDS, newYorkMidnight, type DriveKind } from "./drives";
-import { hoursLabel } from "./format";
+import { driveFacts, driveTitle } from "./format";
 import { route } from "./JobSheet";
 import { relinkActuals } from "./relink";
 import { dateOffset, jobDrives } from "./totals";
 
-const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** "14:05" on a New York day as an instant. */
@@ -16,11 +15,6 @@ function nyInstant(date: string, hhmm: string): string {
   return new Date(Date.parse(newYorkMidnight(date)) + (h * 60 + m) * 60_000).toISOString();
 }
 
-export const driveTitle = (drive: Pick<DriveRow, "origin" | "destination" | "started_at">) =>
-  [drive.started_at ? time.format(new Date(drive.started_at)) : null, [drive.origin, drive.destination].filter(Boolean).join(" → ") || null].filter(Boolean).join(" · ") || "Drive";
-
-export const driveFacts = (drive: Pick<DriveRow, "distance_mi" | "duration_minutes">) =>
-  [drive.distance_mi != null ? Math.round(drive.distance_mi * 10) / 10 + " mi" : null, drive.duration_minutes != null ? hoursLabel(drive.duration_minutes / 60) : null].filter(Boolean).join(" · ");
 
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
@@ -120,7 +114,7 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
         </Section>
       ) : drive ? (
         <Section>
-          <Row label={driveTitle(drive)} detail={driveFacts(drive)} />
+          <Row label={driveTitle(drive)} subtitle={driveFacts(drive) || undefined} />
         </Section>
       ) : null}
       <Section footer={edit.problem ?? undefined}>

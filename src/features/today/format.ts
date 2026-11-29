@@ -1,3 +1,4 @@
+import type { DriveRow } from "../ledger";
 import type { Missing } from "./totals";
 
 /** "5 hr 40 min", "45 min", "0 min". */
@@ -34,3 +35,13 @@ export function missingLabel(missing: readonly Missing[], unmatched: number, fue
   });
   return words.length ? words.join(" · ") : null;
 }
+
+const clockTime = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+
+/** "8:05 AM · Borough Park → JFK": when a drive started and where it went. */
+export const driveTitle = (drive: Pick<DriveRow, "origin" | "destination" | "started_at">) =>
+  [drive.started_at ? clockTime.format(new Date(drive.started_at)) : null, [drive.origin, drive.destination].filter(Boolean).join(" → ") || null].filter(Boolean).join(" · ") || "Drive";
+
+/** "18.4 mi · 45 min". */
+export const driveFacts = (drive: Pick<DriveRow, "distance_mi" | "duration_minutes">) =>
+  [drive.distance_mi != null ? Math.round(drive.distance_mi * 10) / 10 + " mi" : null, drive.duration_minutes != null ? hoursLabel(drive.duration_minutes / 60) : null].filter(Boolean).join(" · ");

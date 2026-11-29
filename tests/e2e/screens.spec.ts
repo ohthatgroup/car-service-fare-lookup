@@ -42,7 +42,11 @@ for (const theme of ["light", "dark"] as const) {
       await mockDatabase(page, new Map(), ledger());
       await signInAsOwner(page);
       await page.route("**/www.hebcal.com/**", route => route.abort());
+      // Aximote's day: the drives already saved from it, and one new one.
       await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+        { source_key: "api:v1:1", started_at: "2026-11-24T13:05:00Z", ended_at: "2026-11-24T13:50:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
+        { source_key: "api:2", started_at: "2026-11-24T14:00:00Z", ended_at: "2026-11-24T14:20:00Z", distance_mi: 5, duration_minutes: 20, fuel_gallons: 0.4, origin: "JFK", destination: "JFK" },
+        { source_key: "api:v1:7", started_at: "2026-11-24T20:00:00Z", ended_at: "2026-11-24T20:12:00Z", distance_mi: 4, duration_minutes: 12, fuel_gallons: 0.3, origin: null, destination: null },
         { source_key: "api:v1:x", started_at: "2026-11-24T19:00:00Z", ended_at: "2026-11-24T19:25:00Z", distance_mi: 6.2, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" },
       ] } }));
     };

@@ -29,13 +29,16 @@ const TOLERANCE = { count: 0, miles: 0.1, minutes: 1 } as const;
 export type Metric = keyof typeof TOLERANCE;
 export type Comparison = { key: Metric; recorded: number | null; expected: number | null; difference: number | null; matches: boolean };
 
-/** Trips must match exactly; miles to a tenth; minutes to one, as before. */
+/**
+ * Trips must match exactly; miles to a tenth; minutes to one, as before. A total Aximote's side leaves blank
+ * isn't compared, as the old review allowed; a saved total that's incomplete never matches one that's given.
+ */
 export function compareTotals(recorded: Totals, expected: Totals): Comparison[] {
   return (Object.keys(TOLERANCE) as Metric[]).map(key => {
     const a = recorded[key];
     const b = expected[key];
     const difference = a == null || b == null ? null : round3(b - a);
-    return { key, recorded: a, expected: b, difference, matches: difference != null && Math.abs(difference) <= TOLERANCE[key] };
+    return { key, recorded: a, expected: b, difference, matches: b == null || (difference != null && Math.abs(difference) <= TOLERANCE[key]) };
   });
 }
 

@@ -162,9 +162,17 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await drive.getByRole("button", { name: "Save" }).click();
   await expect(drive).toBeHidden();
   await expect(closeout).not.toContainText("To match");
+  // Aximote's totals come in from Aximote; the car app showing a third trip holds the day open.
+  await expect(closeout.getByLabel("Trips")).toHaveValue("2");
+  await expect(closeout.getByLabel("Miles")).toHaveValue("21.5");
+  await closeout.getByLabel("Trips").fill("3");
+  await expect(closeout.getByRole("button", { name: "Close day" })).toBeDisabled();
+  await closeout.getByLabel("Trips").fill("2");
   await closeout.getByRole("button", { name: "Close day" }).click();
   await expect(closeout).toBeHidden();
-  expect(ledger.writes.find(write => write.table === "fl2_reconciliations")?.row).toMatchObject({ business_date: "2026-11-26", state: "reviewed" });
+  const review = ledger.writes.find(write => write.table === "fl2_reconciliations")?.row as { notes: string } | undefined;
+  expect(review).toMatchObject({ business_date: "2026-11-26", state: "reviewed" });
+  expect(JSON.parse(review?.notes.split("\n")[1] ?? "{}").reference).toEqual({ count: 2, miles: 21.5, minutes: 60 });
   await expect(page.getByRole("button", { name: /^Close out/ })).toContainText("Closed");
 
   // 2. The day's transactions: two payments and the toll.
@@ -177,7 +185,7 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
 
   // 3. The month and all time: what was paid for its jobs, and cash that came in.
   await page.getByRole("radio", { name: "Month" }).click();
-  await expect(page.getByText("This month, November 2026")).toBeVisible();
+  await expect(page.getByText("This month, November", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Transactions/ })).toBeVisible();
   await expect(page.locator("section").filter({ hasText: "Cash received" })).toContainText("$145");
   await page.getByRole("radio", { name: "All" }).click();

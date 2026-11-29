@@ -2,7 +2,7 @@ import { useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, cleanNumber, MoneyField, MoreMenu, NumberField, Row, Section, Sheet, SwitchRow, type MenuItem } from "../../ui";
 import { edits, todayNY, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
-import { dayLabel, hoursLabel } from "./format";
+import { dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
 import { hasElapsedTime, isCarTrip, jobDrives } from "./totals";
 
 export const route = (job: { pickup: string | null; destination: string | null }) => [job.pickup, job.destination].filter(Boolean).join(" → ") || "Job";
@@ -100,7 +100,6 @@ export function JobEditSheet({ job, ledger, hasPayment, onClose }: { job: JobRow
   const choices = ledger.drives
     .filter(drive => isCarTrip(drive) && drive.category !== "personal" && (drive.business_date === job.business_date || linked.includes(drive.id)))
     .sort((a, b) => (a.started_at ?? "").localeCompare(b.started_at ?? ""));
-  const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
   const toggle = (id: string, on: boolean) => {
     const next = on ? [...driveIds, id] : driveIds.filter(other => other !== id);
     setDriveIds(next);
@@ -139,9 +138,7 @@ export function JobEditSheet({ job, ledger, hasPayment, onClose }: { job: JobRow
       {choices.length ? (
         <Section header="Drives">
           {choices.map(drive => (
-            <SwitchRow key={drive.id}
-              label={[drive.started_at ? time.format(new Date(drive.started_at)) : null, [drive.origin, drive.destination].filter(Boolean).join(" → ") || null].filter(Boolean).join(" · ") || "Drive"}
-              detail={[drive.distance_mi != null ? Math.round(drive.distance_mi * 10) / 10 + " mi" : null, drive.duration_minutes != null ? hoursLabel(drive.duration_minutes / 60) : null].filter(Boolean).join(" · ")}
+            <SwitchRow key={drive.id} label={driveTitle(drive)} subtitle={driveFacts(drive)}
               checked={driveIds.includes(drive.id)} onChange={on => toggle(drive.id, on)} />
           ))}
         </Section>

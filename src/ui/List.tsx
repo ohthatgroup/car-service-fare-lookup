@@ -46,7 +46,9 @@ export function Row({ label, detail, subtitle, onClick, danger, chevron = !!onCl
 }
 
 /** A row with an iOS switch. The whole row is the label, so the thumb doesn't have to hit the switch. */
-export function SwitchRow({ label, detail, checked, onChange, forceGlass }: { label: ReactNode; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; forceGlass?: boolean }) {
+export function SwitchRow({ label, detail, subtitle, checked, onChange, forceGlass }: {
+  label: ReactNode; detail?: ReactNode; subtitle?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; forceGlass?: boolean;
+}) {
   const [pressed, setPressed] = useState(false);
   return (
     <label
@@ -56,8 +58,11 @@ export function SwitchRow({ label, detail, checked, onChange, forceGlass }: { la
       onPointerCancel={() => setPressed(false)}
       onPointerLeave={() => setPressed(false)}
     >
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {detail != null ? <span className="text-label-2 tabular-nums">{detail}</span> : null}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{label}</span>
+        {subtitle ? <span className="block truncate text-subhead text-label-2">{subtitle}</span> : null}
+      </span>
+      {detail != null ? <span className="shrink-0 text-label-2 tabular-nums">{detail}</span> : null}
       <GlassSwitch checked={checked} onChange={onChange} pressed={pressed} forceGlass={forceGlass} />
     </label>
   );

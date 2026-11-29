@@ -1,51 +1,65 @@
 import { useQuery } from "@tanstack/react-query";
-import { Row, Section, Sheet } from "../../ui";
+import { useState } from "react";
+import { MoreMenu, NumberField, Row, Section, Sheet } from "../../ui";
 import { edits, useLedgerEdit, type Ledger } from "../ledger";
-import { aximoteTotals, closeoutRow, closeoutState, compareTotals, recordedTotals, toCheck, type Comparison } from "./closeout";
-import { driveTitle } from "./DriveEditSheet";
+import { aximoteTotals, closeoutRow, closeoutState, compareTotals, readNote, recordedTotals, toCheck, type Comparison, type Metric, type Totals } from "./closeout";
 import { fetchTrips } from "./DrivesSheet";
 import { isRecorded } from "./drives";
-import { dayLabel, hoursLabel } from "./format";
+import { dayLabel, driveTitle, hoursLabel } from "./format";
 import { route } from "./JobSheet";
 import type { Open } from "./layers";
 
-const LABEL: Record<Comparison["key"], string> = { count: "Trips", miles: "Miles", minutes: "Time" };
+const LABEL: Record<Metric, string> = { count: "Trips", miles: "Miles", minutes: "Time" };
+const UNIT: Record<Metric, string> = { count: "", miles: "mi", minutes: "min" };
+const METRICS: Metric[] = ["count", "miles", "minutes"];
 
-function show(key: Comparison["key"], value: number | null): string {
+function show(key: Metric, value: number | null): string {
   if (value == null) return "—";
   if (key === "miles") return Math.round(value * 10) / 10 + " mi";
   if (key === "minutes") return hoursLabel(value / 60);
   return String(value);
 }
 
-/** "18.4 mi", or "15.4 of 18.4 mi" when the day's drives fall short of Aximote's. */
-function compared(row: Comparison): string {
-  if (row.matches || row.expected == null) return show(row.key, row.recorded);
-  return show(row.key, row.recorded) + " of " + show(row.key, row.expected);
+/** Aximote's totals as the fields first show them: miles to a tenth and whole minutes, within the tolerances. */
+function asText(key: Metric, value: number | null | undefined): string {
+  if (value == null) return "";
+  return String(key === "miles" ? Math.round(value * 10) / 10 : Math.round(value));
 }
 
 /**
- * The day's review: what still needs a fare, a time or a job, and the day's drives against Aximote's own totals.
- * Close day is the one action, and it's ready once nothing is left and everything matches.
+ * The day's review, as the old app's: what still needs a fare, a time or a job, and the day's saved drives
+ * against Aximote's own totals for the day. Those come from Aximote when it answers, and the driver can
+ * correct them to what the car app shows (a trip the API missed, entered by hand). Close day is the one
+ * action, and it's ready once nothing is left and everything matches.
  */
 export function CloseoutSheet({ date, ledger, userId, onClose, onOpen }: { date: string; ledger: Ledger; userId: string; onClose: () => void; onOpen: Open }) {
   const edit = useLedgerEdit();
   const trips = useQuery({ queryKey: ["aximote", date], queryFn: () => fetchTrips(date), staleTime: 60_000, retry: false });
+  const [typed, setTyped] = useState<Partial<Record<Metric, string>>>({});
   const state = closeoutState(date, ledger);
+  const closed = state.state === "closed";
   const items = toCheck(date, ledger);
   const unsaved = trips.data?.filter(trip => !isRecorded(trip, ledger.drives)).length ?? 0;
-  const reference = trips.data ? aximoteTotals(trips.data) : null;
-  const rows = reference ? compareTotals(recordedTotals(date, ledger.drives), reference) : null;
-  const ready = !!rows && rows.every(row => row.matches) && !items.jobs.length && !items.drives.length && !unsaved;
+  const saved = recordedTotals(date, ledger.drives);
+  // The day's last review, then Aximote itself, then nothing: the driver types what the car app shows.
+  const previous = readNote(ledger.reconciliations.find(entry => entry.business_date === date)?.notes ?? null)?.reference ?? null;
+  const base: Totals | null = previous ?? (trips.data ? aximoteTotals(trips.data) : null);
+  const text = (key: Metric) => typed[key] ?? asText(key, base?.[key]);
+  const reference: Totals = Object.fromEntries(METRICS.map(key => [key, text(key) === "" ? null : Number(text(key))])) as Totals;
+  const rows = compareTotals(saved, reference);
+  const byKey = (key: Metric) => rows.find(row => row.key === key) as Comparison;
+  const ready = rows.every(row => row.matches) && !items.jobs.length && !items.drives.length && !unsaved;
   const close = async () => {
-    if (!reference) return;
     if (await edit.run(() => edits.closeDay(closeoutRow(userId, date, ledger, reference)))) onClose();
   };
-  const closed = state.state === "closed";
+  const savedDetail = (key: Metric) => <span className={byKey(key).matches ? undefined : "text-red"}>{show(key, saved[key])}</span>;
   return (
     <Sheet open onClose={onClose} title={closed ? dayLabel(date) : "Close out " + dayLabel(date, { month: "short", day: "numeric" })} closeLabel={closed ? "Close" : "Cancel"}
       trailing={closed ? undefined : (
-        <button type="button" disabled={!ready || edit.busy} onClick={() => void close()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Close day</button>
+        <>
+          <button type="button" disabled={!ready || edit.busy} onClick={() => void close()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Close day</button>
+          <MoreMenu below items={[{ label: "Add a drive", onSelect: () => onOpen({ kind: "drive", drive: null, date }) }]} />
+        </>
       )}>
       {closed ? (
         <Section>
@@ -63,10 +77,18 @@ export function CloseoutSheet({ date, ledger, userId, onClose, onOpen }: { date:
           {unsaved ? <Row label="New drives from Aximote" detail={unsaved} onClick={() => onOpen({ kind: "drives", date })} /> : null}
         </Section>
       ) : null}
-      <Section header="Aximote" footer={edit.problem ?? (trips.isError ? trips.error.message : undefined)}>
-        {rows ? rows.map(row => (
-          <Row key={row.key} label={LABEL[row.key]} detail={<span className={row.matches ? undefined : "text-red"}>{compared(row)}</span>} />
-        )) : <Row label={trips.isLoading ? "Loading…" : "Not available"} />}
+      <Section header="Aximote">
+        {closed
+          ? METRICS.map(key => <Row key={key} label={LABEL[key]} detail={show(key, state.reference?.[key] ?? null)} />)
+          : METRICS.map(key => (
+            <NumberField key={key} label={LABEL[key]} unit={UNIT[key]} placeholder="—" value={text(key)}
+              onChange={value => setTyped(current => ({ ...current, [key]: value }))} />
+          ))}
+      </Section>
+      <Section header="Saved" footer={edit.problem ?? undefined}>
+        <Row label={LABEL.count} detail={savedDetail("count")} onClick={() => onOpen({ kind: "drives", date })} />
+        <Row label={LABEL.miles} detail={savedDetail("miles")} />
+        <Row label={LABEL.minutes} detail={savedDetail("minutes")} />
       </Section>
     </Sheet>
   );
