@@ -131,6 +131,20 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "23-own-rate-unlisted");
     });
 
+    test("Today layout options", async ({ page }) => {
+      await owner(page);
+      for (const layout of ["story", "tiles"] as const) {
+        await page.goto("/today?layout=" + layout);
+        await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+        await snap(page, "60-" + layout + "-day");
+        await snap(page, "60-" + layout + "-day-full", true);
+        await page.goto("/today?v=rental&layout=" + layout);
+        await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+        await snap(page, "61-" + layout + "-rental");
+        await snap(page, "61-" + layout + "-rental-full", true);
+      }
+    });
+
     test("owner Today", async ({ page }) => {
       await owner(page);
       await page.goto("/today");

@@ -13,7 +13,12 @@ export const useLayout = () => useContext(LayoutContext);
 /** The layout the address asks for, in preview builds; production always shows the list. */
 export function layoutFromAddress(): TodayLayout {
   if (!__DESIGN_LAB__ || typeof location === "undefined") return "list";
-  const value = new URLSearchParams(location.search).get("layout");
+  // Kept for the visit, so moving between periods keeps the layout being looked at.
+  let value = new URLSearchParams(location.search).get("layout");
+  try {
+    if (value) sessionStorage.setItem("fl_today_layout", value);
+    else value = sessionStorage.getItem("fl_today_layout");
+  } catch { /* private browsing */ }
   return value === "story" || value === "tiles" ? value : "list";
 }
 
