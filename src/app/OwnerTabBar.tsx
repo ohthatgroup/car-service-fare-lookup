@@ -1,11 +1,12 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { CalendarIcon, TagIcon } from "../ui";
+import { CalendarIcon, GearIcon, TagIcon } from "../ui";
 import { useAccount } from "../features/account";
 
 const TABS = [
   { to: "/", label: "Quote", Icon: TagIcon },
   { to: "/today", label: "Today", Icon: CalendarIcon },
+  { to: "/settings", label: "Settings", Icon: GearIcon },
 ] as const;
 
 /**
@@ -15,14 +16,14 @@ const TABS = [
 export function OwnerTabBar() {
   const account = useAccount();
   const path = useLocation({ select: location => location.pathname });
-  const shown = account.status === "signedIn" && account.owner && (path === "/" || path === "/today");
+  const shown = account.status === "signedIn" && account.owner && (path === "/" || path === "/today" || path === "/settings");
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);
   if (!shown) return null;
   return (
     <nav aria-label="Sections" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-      <div className="glass pointer-events-auto mx-auto grid max-w-xs grid-cols-2 rounded-full p-1">
+      <div className="glass pointer-events-auto mx-auto grid max-w-sm grid-cols-3 rounded-full p-1">
         {TABS.map(({ to, label, Icon }) => {
           const active = path === to;
           return (

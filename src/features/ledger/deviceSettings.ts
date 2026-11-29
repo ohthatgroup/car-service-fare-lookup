@@ -113,3 +113,41 @@ export async function claimDeviceTrips(owner: string, storage: Storage, api: Tri
   }
   return added;
 }
+
+export type SaveResult = { status: "synced" | "pending"; config: Settings };
+
+let pendingSave: Promise<unknown> = Promise.resolve();
+
+/**
+ * Saves a settings change the way the old app did: kept on the phone as pending first, then merged into the
+ * account's copy (checking it hasn't changed meanwhile). With no signal it stays pending and is sent on the
+ * next load. Saves run one at a time.
+ */
+export function saveSettings(owner: string, patch: Patch, current: Settings, storage: Storage, api: SettingsApi, now = () => Date.now()): Promise<SaveResult> {
+  const run = pendingSave.then(async (): Promise<SaveResult> => {
+    const key = profileKey(owner);
+    const saved = readObject(storage, key) as { config?: Settings; pending?: Patch } | null;
+    const pending: Patch = { ...saved?.pending, ...patch };
+    if (saved?.pending?.aliasEdits || patch.aliasEdits) pending.aliasEdits = { ...saved?.pending?.aliasEdits, ...patch.aliasEdits };
+    const initial = saved?.config ?? current;
+    const write = (value: unknown) => {
+      try {
+        storage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const kept = write({ config: initial, pending });
+    try {
+      const config = await writeRemote(api, pending, initial, now);
+      write({ config });
+      return { status: "synced", config };
+    } catch {
+      if (!kept) throw new Error("Couldn’t save settings. Try again.");
+      return { status: "pending", config: patchSettings(initial, pending) };
+    }
+  });
+  pendingSave = run.catch(() => undefined);
+  return run;
+}

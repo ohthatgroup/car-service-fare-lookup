@@ -83,3 +83,24 @@ describe("claimDeviceTrips", () => {
     expect(await claimDeviceTrips("someone-else", storage, api)).toBe(0);
   });
 });
+
+describe("saveSettings", () => {
+  it("sends the change and keeps the account's copy on the phone", async () => {
+    const storage = new MemoryStorage();
+    const remote = account({ config: { mpg: 12.6 }, updated_at: "2026-11-28T10:00:00Z" });
+    const { saveSettings } = await import("../../src/features/ledger/deviceSettings");
+    const result = await saveSettings(OWNER, { gasPrice: 3.29 }, { mpg: 12.6 }, storage, remote.api, now);
+    expect(result).toEqual({ status: "synced", config: { mpg: 12.6, gasPrice: 3.29 } });
+    expect(JSON.parse(storage.getItem("fl_calc_profile:owner") ?? "")).toEqual({ config: { mpg: 12.6, gasPrice: 3.29 } });
+  });
+
+  it("keeps the change pending with no signal, and the next load sends it", async () => {
+    const storage = new MemoryStorage();
+    const offline: SettingsApi = { read: () => Promise.reject(new Error("offline")), write: () => Promise.reject(new Error("offline")) };
+    const { saveSettings } = await import("../../src/features/ledger/deviceSettings");
+    const result = await saveSettings(OWNER, { aliasEdits: { Boro: "Borough Park" } }, { mpg: 12.6 }, storage, offline, now);
+    expect(result).toEqual({ status: "pending", config: { mpg: 12.6, aliases: { Boro: "Borough Park" } } });
+    const remote = account({ config: { mpg: 12.6 }, updated_at: "2026-11-28T10:00:00Z" });
+    expect(await syncDeviceSettings(OWNER, storage, remote.api, now)).toEqual({ mpg: 12.6, aliases: { Boro: "Borough Park" } });
+  });
+});

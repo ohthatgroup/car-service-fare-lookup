@@ -199,3 +199,33 @@ test("drives from Aximote are matched to the job they ended before and fill in i
   // The job's own drive (45 min) and the two new ones (15 + 40) make its working time.
   expect(ledger.writes[1]?.row).toMatchObject({ p_job: "j1", p_fare: 85, p_driving: 100, p_waiting: 0, p_paid_on: null, p_expected_status: "completed" });
 });
+
+test("Settings: rates change your rate, and a rental period saves its last day as the day after", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  ledger.tables.calc_configs = [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 }, updated_at: "2026-11-20T10:00:00Z" }];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/settings");
+
+  await expect(page.getByRole("button", { name: /Rates.*\$55\.50 an hour with a passenger/ })).toBeVisible();
+  await page.screenshot(shot("15-settings"));
+  await page.getByRole("button", { name: /^Rates/ }).click();
+  const rates = page.getByRole("dialog", { name: "Rates" });
+  await rates.getByLabel("Earnings an hour").fill("45");
+  await rates.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: /Rates.*\$60\.50 an hour with a passenger/ })).toBeVisible();
+  expect(ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ earningsTarget: 45 }) });
+
+  await page.getByRole("button", { name: "Add rental period" }).click();
+  const rental = page.getByRole("dialog", { name: "New rental period" });
+  await rental.getByLabel("First day").fill("2026-11-23");
+  await rental.getByLabel("Last day").fill("2026-12-20");
+  await rental.getByLabel("Vehicle").fill("Suburban LT");
+  await rental.getByLabel("Total rental cost").fill("2500");
+  await rental.getByRole("switch", { name: "I pay this back" }).check();
+  await rental.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => ledger.writes.find(write => write.table === "fl2_rentals")?.row).toMatchObject({
+    starts_on: "2026-11-23", ends_before: "2026-12-21", vehicle_name: "Suburban LT", fixed_cost: 2500, planned_hours: 160, repayment_required: true,
+  });
+});

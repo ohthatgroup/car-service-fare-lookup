@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useLocati
 import { lazy } from "react";
 import { z } from "zod";
 import { useAccount } from "../features/account";
+import { SettingsScreen } from "../features/settings";
 import { TodayScreen } from "../features/today";
 import { OwnerTabBar } from "./OwnerTabBar";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
@@ -71,8 +72,19 @@ function labRoute() {
   return createRoute({ getParentRoute: () => rootRoute, path: "/lab", component: LabScreen });
 }
 
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: function SettingsRoute() {
+    const account = useAccount();
+    if (account.status === "loading") return null;
+    if (account.status !== "signedIn" || !account.owner) return <Navigate to="/" replace />;
+    return <SettingsScreen />;
+  },
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, labRoute()] : [quoteRoute, todayRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, settingsRoute, labRoute()] : [quoteRoute, todayRoute, settingsRoute]),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,

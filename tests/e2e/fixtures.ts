@@ -21,18 +21,27 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       await route.fulfill({ json: single ? (rows[0] ?? null) : rows });
       return;
     }
-    if (ledger && request.method() === "POST" && table.startsWith("fl2_")) {
+    const writable = table.startsWith("fl2_") || table === "calc_configs";
+    if (ledger && (request.method() === "POST" || request.method() === "PATCH") && writable) {
       if (ledger.offline) {
         await route.abort("internetdisconnected");
         return;
       }
       const body = request.postDataJSON() as unknown;
-      ledger.writes.push({ table, row: body });
-      // Rows written are read back like the database would: kept, with an id.
-      if (table in ledger.tables) {
-        for (const row of Array.isArray(body) ? body : [body]) ledger.tables[table]?.push({ id: "new-" + ledger.writes.length + "-" + Math.random().toString(36).slice(2, 6), ...(row as object) });
+      ledger.writes.push({ table, row: body, method: request.method() });
+      const rows = Array.isArray(body) ? body : [body];
+      let answer: unknown[] = [];
+      if (request.method() === "PATCH") {
+        // An update changes the stored rows and answers with them, as PostgREST does with return=representation.
+        const stored = ledger.tables[table] ?? [];
+        answer = stored.length ? stored.map(row => Object.assign(row as object, body as object)) : [];
+      } else if (table in ledger.tables) {
+        // Rows written are read back like the database would: kept, with an id.
+        answer = rows.map(row => ({ id: "new-" + ledger.writes.length + "-" + Math.random().toString(36).slice(2, 6), ...(row as object) }));
+        ledger.tables[table]?.push(...answer);
       }
-      await route.fulfill({ status: 201, body: "" });
+      const wantsRows = new URL(request.url()).searchParams.has("select");
+      await route.fulfill(wantsRows ? { status: 201, json: answer } : { status: 201, body: "" });
       return;
     }
     if (path.endsWith("/shares") && request.method() === "POST") {
@@ -55,7 +64,7 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
 /** The owner's ledger as the database would answer it, and every row the app writes. */
 export type Ledger = {
   tables: Record<string, unknown[]>;
-  writes: { table: string; row: unknown }[];
+  writes: { table: string; row: unknown; method?: string }[];
   /** Writes fail as with no signal. Playwright's offline mode still lets mocked routes answer, so this stands in for it. */
   offline?: boolean;
 };

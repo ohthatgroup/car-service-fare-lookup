@@ -5,7 +5,7 @@ import type { Json } from "../../lib/database.types";
 import { claimDeviceTrips, syncDeviceSettings, type SettingsApi, type TripsApi } from "./deviceSettings";
 import { Ledger } from "./types";
 
-function settingsApi(userId: string): SettingsApi {
+export function settingsApi(userId: string): SettingsApi {
   return {
     async read() {
       const { data, error } = await supabase.from("calc_configs").select("config,updated_at").eq("user_id", userId).maybeSingle();

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { printedMoney } from "../../lib/money";
 import { Row, SearchField, Section, Sheet } from "../../ui";
 import type { Catalog } from "../fares";
+import { useLedger } from "../ledger";
 import { dropoffGroups } from "./dropoffs";
 import { readRecentRoutes } from "./recent";
 import { searchPlaces } from "./search";
@@ -22,7 +23,8 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
   const close = () => { setQuery(""); setBrowseAll(false); onClose(); };
   const pick = (place: string) => { setQuery(""); setBrowseAll(false); onPick(place); };
   const typed = query.trim();
-  const hits = searchPlaces(catalog, typed, other);
+  const personal = useLedger().data?.settings.aliases;
+  const hits = searchPlaces(catalog, typed, other, personal);
   const priceTo = (place: string) => {
     if (!other) return undefined;
     const match = catalog.exactFare(other, place);

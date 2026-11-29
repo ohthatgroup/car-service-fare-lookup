@@ -5,7 +5,7 @@ import { shareFare, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AdjustSheet } from "./AdjustSheet";
 import { LogJobSheet, type Logged } from "./LogJobSheet";
-import { useOutbox } from "../ledger";
+import { useLedger, useOutbox } from "../ledger";
 
 type Props = {
   fare: PublicFare;
@@ -26,9 +26,12 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const outbox = useOutbox();
   const canLog = logFare !== undefined;
+  // The owner's fares carry their vehicle, as before.
+  const vehicle = useLedger().data?.settings.vehicle;
+  const photo = vehicle?.photo && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(vehicle.photo) && vehicle.photo.length <= 120_000 ? vehicle.photo : null;
   const share = () => {
     setStatus("idle");
-    shareFare(fare).then(
+    shareFare(vehicle?.name || photo ? { ...fare, vehicle: { name: vehicle?.name || null, photo } } : fare).then(
       result => {
         if (result === "copied") {
           setStatus("copied");

@@ -6,3 +6,5 @@ export { costEntry, gasEntry, jobEntry, paymentEntry, rentalPaymentEntry, type J
 export { enqueue, flush, readOutbox, type OutboxEntry, type OutboxWrite, type OutboxWriter } from "./outbox";
 export { useOutbox } from "./useOutbox";
 export { withPending } from "./pending";
+export { patchSettings, saveSettings, type SaveResult } from "./deviceSettings";
+export { useSaveSettings } from "./useSettings";
