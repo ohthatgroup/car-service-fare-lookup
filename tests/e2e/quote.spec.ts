@@ -66,25 +66,10 @@ test("prices saved on the phone still work with no signal", async ({ page }) => 
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
   // The fare sheet is saved on the phone right after it loads.
   await page.waitForFunction(() => localStorage.getItem("fl2-query-cache")?.includes("Williamsburg"), undefined, { timeout: 2000 });
-  const before = await page.evaluate(() => localStorage.getItem("fl2-query-cache")?.slice(0, 160));
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/rest/v1/**", route => route.abort("internetdisconnected"));
-  const logs: string[] = [];
-  page.on("console", message => logs.push(message.type() + ": " + message.text()));
-  page.on("pageerror", error => logs.push("pageerror: " + error.message));
   await page.reload();
-  try {
-    await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
-  } finally {
-    // Printed into the CI log when the check fails, since report files can't always be fetched.
-    const saved = await page.evaluate(() => {
-      const raw = localStorage.getItem("fl2-query-cache");
-      if (!raw) return null;
-      const client = JSON.parse(raw) as { buster: string; timestamp: number; clientState: { queries: { queryHash: string; state: { status: string; dataUpdatedAt: number } }[] } };
-      return { now: Date.now(), buster: client.buster, timestamp: client.timestamp, queries: client.clientState.queries.map(query => [query.queryHash, query.state.status, query.state.dataUpdatedAt]) };
-    });
-    console.log("offline reload:", JSON.stringify({ before, saved, text: await page.locator("body").innerText(), logs: logs.filter(line => !line.includes("Web Inspector")) }));
-  }
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
 });
 
 test("the screen reads well in dark mode", async ({ mocked: page }) => {

@@ -21,14 +21,15 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "@supabase/supabase-js": "2.119.2",
     "@tanstack/query-sync-storage-persister": "5.108.4",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-query-persist-client": "5.108.4",
     "@tanstack/react-router": "1.170.46",
-    "@vercel/og": "1.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "satori": "0.63.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
