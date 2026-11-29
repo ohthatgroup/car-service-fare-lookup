@@ -41,7 +41,7 @@ function Lab() {
         pair={
           <PricePair
             sheetAmount="$85"
-            own={{ status: "ready", result: sampleRate, sheetTakeHome: sampleSheetTakeHome, takeHomeAt: () => sampleRate.takeHome, endsAtHub: true, inputs: SAMPLE_TRIP, from: { kind: "job", date: "2026-11-26" } }}
+            own={{ status: "ready", result: sampleRate, sheetTakeHome: sampleSheetTakeHome, at: () => sampleRate, endsAtHub: true, inputs: SAMPLE_TRIP, from: { kind: "job", date: "2026-11-26" } }}
             pick={pick}
             onPick={setPick}
             onEdit={noop}

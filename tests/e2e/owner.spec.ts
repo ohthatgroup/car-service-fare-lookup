@@ -39,7 +39,7 @@ test("the owner sees the sheet price and their rate side by side, and shares the
   await expect.poll(() => [...saved.values()]).toEqual([expect.objectContaining({ amount: "$90" })]);
 });
 
-test("the owner sets their own price on their rate: the price changes and the breakdown shows the change", async ({ page }) => {
+test("the owner sets their own price on their rate: the price changes and shows what it leaves per hour", async ({ page }) => {
   await mockDatabase(page, new Map(), ownerLedger());
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
@@ -52,14 +52,19 @@ test("the owner sets their own price on their rate: the price changes and the br
   await expect(sheet).toContainText("Your rate $90");
   await sheet.getByLabel("One way").fill("120");
   await expect(sheet).toContainText("$120");
+  await expect(sheet).toContainText(/Per hour \$\d+\.\d\d/);
   await sheet.getByRole("button", { name: "Done" }).click();
 
   const price = page.getByRole("region", { name: "Price" });
   await expect(pair.getByRole("radio", { name: /Your rate\s*\$120/ })).toBeChecked();
   await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeVisible();
   await expect(price).toContainText("One way · your price");
-  await expect(price).toContainText("Your rate$90");
-  await expect(price).toContainText("Adjusted+$30");
+  const costs = price.getByLabel("Per hour", { exact: true });
+  await expect(costs).toContainText(/Gas−\$\d/);
+  await expect(costs).toContainText(/Car recovery−\$\d/);
+  await expect(costs).toContainText("Time1 hr 30 min");
+  await expect(costs).toContainText(/Per hour\$\d+\.\d\d/);
+  await expect(price).not.toContainText("Adjusted");
 
   await more(page, "Log job");
   await expect(page.getByRole("dialog", { name: "Log job" }).getByLabel("Fare")).toHaveValue("120");
@@ -87,8 +92,8 @@ test("on a route the sheet doesn't list, the owner's own price replaces their ra
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$407");
   await expect(price).toContainText("One way · your price");
-  await expect(price).toContainText("Adjusted");
-  await expect(price).toContainText("Toll$7");
+  await expect(price.getByLabel("Per hour", { exact: true })).toContainText("Time2 hr 30 min");
+  await expect(price.getByLabel("Per hour", { exact: true })).toContainText(/Per hour\$\d+\.\d\d/);
 });
 
 test("on a route with no past job, the owner adds miles and time", async ({ page }) => {

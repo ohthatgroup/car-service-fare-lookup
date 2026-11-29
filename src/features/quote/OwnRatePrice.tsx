@@ -3,12 +3,13 @@ import { money } from "../../lib/money";
 import { Row, Section } from "../../ui";
 import { AddPriceSheet } from "../community";
 import type { Catalog } from "../fares";
-import { driverLines, rateQuote } from "../pricing";
+import { extrasLines, rateQuote, waitHoursOf } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
 import { QuoteActions } from "./QuoteActions";
 import { RateSheet } from "./RateSheet";
+import { TripCosts } from "./TripCosts";
 
 /**
  * A route the sheet doesn't list. The owner gets their own rate for it instead, as the old calculator
@@ -21,7 +22,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState(0);
   const [adding, setAdding] = useState(false);
-  const own = useOwnRate({ catalog, from, to, round: false, sheetTotal: null, draft });
+  const own = useOwnRate({ catalog, from, to, round: false, sheetTotal: null, draft, waitHours: waitHoursOf(adjust.extras) });
   if (own.status === "hidden") return notListed;
 
   const edit = () => {
@@ -34,11 +35,14 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
   const fare = quote?.total ?? null;
   const custom = quote?.lines[0]?.label === "List price";
   const lines = quote ? quote.lines.filter(line => line.label !== "List price") : [];
+  // What the price leaves per hour, once the price or charges are changed.
+  const trip = ready && fare != null ? own.at(fare) : null;
+  const adjusted = custom || extrasLines(adjust.extras).length > 0;
   return (
     <>
       {ready && fare != null ? (
-        <PriceHero amount={money(fare)} lines={driverLines(quote?.lines ?? [], "Your rate")}
-          caption={(custom ? "One way · your price" : own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(own.takeHomeAt(fare))} />
+        <PriceHero amount={money(fare)} lines={lines} details={adjusted && trip ? <TripCosts trip={trip} /> : undefined}
+          caption={(custom ? "One way · your price" : own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(trip?.takeHome ?? own.result.takeHome)} />
       ) : null}
       {ready ? null : (
         <Section>
@@ -64,6 +68,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
           trip="rate-oneway"
           listPrice={own.status === "ready" ? own.result.fare : null}
           listLabel="Your rate"
+          perHour={trip?.effectivePerHour}
           hasBreakdown={lines.length > 1}
           adjust={adjust}
           onAdjust={onAdjust}

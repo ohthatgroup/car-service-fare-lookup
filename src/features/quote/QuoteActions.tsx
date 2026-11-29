@@ -12,6 +12,7 @@ type Props = {
   trip: PriceKey;
   listPrice: number | null;
   listLabel: string;
+  perHour?: number | null;
   hasBreakdown: boolean;
   adjust: Adjustments;
   onAdjust: (value: Adjustments) => void;
@@ -22,7 +23,7 @@ type Props = {
 };
 
 /** Share is the one action on the bar; Adjust, Log job and the rest are one tap away in More. */
-export function QuoteActions({ fare, trip, listPrice, listLabel, hasBreakdown, adjust, onAdjust, logFare, more = [] }: Props) {
+export function QuoteActions({ fare, trip, listPrice, listLabel, perHour, hasBreakdown, adjust, onAdjust, logFare, more = [] }: Props) {
   const [adjusting, setAdjusting] = useState(false);
   const [logging, setLogging] = useState(0);
   const [logged, setLogged] = useState<Logged | null>(null);
@@ -95,6 +96,7 @@ export function QuoteActions({ fare, trip, listPrice, listLabel, hasBreakdown, a
         listPrice={listPrice}
         listLabel={listLabel}
         total={fare.amount}
+        perHour={perHour}
         hasBreakdown={hasBreakdown}
         value={adjust}
         onChange={onAdjust}

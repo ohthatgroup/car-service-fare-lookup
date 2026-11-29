@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { driverLines, NO_EXTRAS, rateQuote, type Extras } from "../../src/features/pricing";
+import { NO_EXTRAS, rateQuote, waitHoursOf, type Extras } from "../../src/features/pricing";
 
 const toll: Extras = { ...NO_EXTRAS, addons: [{ name: "Toll", amount: "7" }] };
 
@@ -20,25 +20,13 @@ describe("your rate as a quote", () => {
   });
 });
 
-describe("the driver's breakdown", () => {
-  test("a changed price reads as the price it replaced and the change, adding up to the total", () => {
-    const quote = rateQuote(90, { trip: "rate-oneway", price: 120 }, "rate-oneway", toll);
-    const lines = driverLines(quote.lines, "Your rate");
-    expect(lines).toEqual([
-      { label: "Your rate", amount: 90 },
-      { label: "Adjusted", amount: 30, change: true },
-      { label: "Toll", amount: 7 },
-    ]);
-    expect(lines.reduce((total, line) => total + line.amount, 0)).toBe(quote.total);
+describe("waiting counted as time", () => {
+  test("waiting charged by the hour adds its hours", () => {
+    expect(waitHoursOf({ ...NO_EXTRAS, wait: { amount: "40", unit: "hour", hours: 1.5 } })).toBe(1.5);
   });
 
-  test("a lower price is a negative change", () => {
-    expect(driverLines([{ label: "List price", amount: 85 }, { label: "Base fare", amount: 79.5 }], "Fare sheet"))
-      .toEqual([{ label: "Fare sheet", amount: 85 }, { label: "Adjusted", amount: -5.5, change: true }]);
-  });
-
-  test("an unchanged price is the quote's own lines", () => {
-    const lines = [{ label: "Base fare", amount: 85 }, { label: "Mini van", amount: 10 }];
-    expect(driverLines(lines, "Fare sheet")).toEqual(lines);
+  test("a flat waiting charge, or none, adds no time", () => {
+    expect(waitHoursOf({ ...NO_EXTRAS, wait: { amount: "40", unit: "once", hours: 2 } })).toBe(0);
+    expect(waitHoursOf(NO_EXTRAS)).toBe(0);
   });
 });

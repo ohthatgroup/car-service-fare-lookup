@@ -13,6 +13,8 @@ type Props = {
   /** What the replaced price is called under the field: "Fare sheet price", "Your rate". */
   listLabel: string;
   total: string;
+  /** For the owner: what the total leaves per hour after gas, car recovery and time. */
+  perHour?: number | null;
   hasBreakdown: boolean;
   value: Adjustments;
   onChange: (value: Adjustments) => void;
@@ -21,7 +23,7 @@ type Props = {
 const PRICE_LABEL: Record<PriceKey, string> = { oneway: "One way", round: "Round trip", zone: "Zone fare", "rate-oneway": "One way", "rate-round": "Round trip" };
 
 /** Change the quote before sending it: the driver's own price, waiting time and extra charges. */
-export function AdjustSheet({ open, onClose, trip, listPrice, listLabel, total, hasBreakdown, value, onChange }: Props) {
+export function AdjustSheet({ open, onClose, trip, listPrice, listLabel, total, perHour, hasBreakdown, value, onChange }: Props) {
   const custom = value.customPrice?.trip === trip ? value.customPrice.price : null;
   const [resets, setResets] = useState(0);
   const wait = value.extras.wait;
@@ -40,6 +42,9 @@ export function AdjustSheet({ open, onClose, trip, listPrice, listLabel, total, 
       <p className="mb-5 text-center">
         <span className="block text-footnote text-label-2">Total</span>
         <span className="font-rounded text-[2.5rem] leading-tight font-bold tabular-nums" aria-live="polite">{total}</span>
+        {perHour != null ? (
+          <span className="block text-subhead text-label-2 tabular-nums">Per hour <span className="font-semibold text-label">{money(perHour)}</span></span>
+        ) : null}
       </p>
 
       <Section

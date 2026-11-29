@@ -21,8 +21,6 @@ export type SheetSelection = {
 };
 
 export type QuoteLine = { label: string; amount: number };
-/** A line of the breakdown the driver reads; `change` is a signed difference, shown with + or −. */
-export type DriverLine = QuoteLine & { change?: boolean };
 /** A priced quote, or a printed price that can't be added to (a range such as "$20-$24"). */
 export type SheetQuote =
   | { complex: false; total: number; lines: QuoteLine[] }
@@ -140,21 +138,10 @@ export function rateQuote(rate: number, customPrice: CustomPrice | null, key: Pr
   return withExtras(base, lines, extras);
 }
 
-/**
- * The breakdown the driver reads. A changed price shows as the price it replaced and the change, so the lines
- * add up to the total; everything else as quoted. Links show the quote's own lines without the replaced price.
- */
-export function driverLines(lines: QuoteLine[], replaced: string): DriverLine[] {
-  const out: DriverLine[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] as QuoteLine;
-    const next = lines[i + 1];
-    if (line.label === "List price" && next) {
-      out.push({ label: replaced, amount: line.amount }, { label: "Adjusted", amount: Math.round((next.amount - line.amount) * 100) / 100, change: true });
-      i++;
-    } else if (line.label !== "List price") out.push(line);
-  }
-  return out;
+/** Hours of waiting the quote charges for by the hour; a flat waiting charge carries no hours. */
+export function waitHoursOf(extras: Extras): number {
+  if (extras.wait.unit !== "hour" || !(parseFloat(extras.wait.amount) > 0)) return 0;
+  return Math.max(1, Number(extras.wait.hours) || 1);
 }
 
 export function quoteAmount(quote: SheetQuote): string {

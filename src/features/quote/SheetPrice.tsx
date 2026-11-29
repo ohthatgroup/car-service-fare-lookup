@@ -3,13 +3,14 @@ import { money, plainPrice } from "../../lib/money";
 import { Section, SwitchRow } from "../../ui";
 import { SuggestSheet, useProposals, VOTES_NEEDED } from "../community";
 import type { Catalog, FareMatch } from "../fares";
-import { airportFee, driverLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, type PriceKey, type QuoteLine, type TripType } from "../pricing";
+import { airportFee, extrasLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
 import { PricePair, type PricePick } from "./PricePair";
 import { RateSheet } from "./RateSheet";
 import { QuoteActions } from "./QuoteActions";
+import { TripCosts } from "./TripCosts";
 
 type Props = {
   catalog: Catalog;
@@ -42,7 +43,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const [edits, setEdits] = useState(0);
   const [suggesting, setSuggesting] = useState(false);
   const pendingVote = useProposals().data?.find(p => p.fare_id === match.fare.id);
-  const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft });
+  const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras) });
   const useRate = pick === "rate" && own.status === "ready";
 
   // Your rate as quoted: the price you set for it, if any, then waiting and charges, as the sheet price has them.
@@ -58,7 +59,10 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const shareLines = lines.filter(line => line.label !== "List price");
   const caption = (round ? "Round trip" : "One way")
     + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
-  const replaced = useRate ? "Your rate" : community ? "Community price" : "Fare sheet";
+  // For the owner: what the price in use leaves per hour after gas, car recovery and time, shown once it's adjusted.
+  const total = useRate && rate ? rate.total : quote.complex ? null : quote.total;
+  const costs = own.status === "ready" && total != null ? own.at(total) : null;
+  const adjusted = (useRate ? ratePrice : ownPrice) || extrasLines(adjust.extras).length > 0;
   const edit = () => {
     setEdits(count => count + 1);
     setEditing(true);
@@ -68,11 +72,12 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
       <PriceHero
         amount={amount}
         caption={caption}
-        lines={driverLines(lines, replaced)}
+        lines={lines}
+        details={adjusted && costs ? <TripCosts trip={costs} /> : undefined}
         footnote={match.fare.note}
         pair={own.status === "hidden" ? undefined : (
           <PricePair sheetAmount={sheetAmount} rateAmount={rate ? money(rate.total) : undefined}
-            rateTakeHome={rate && own.status === "ready" ? own.takeHomeAt(rate.total) : undefined}
+            rateTakeHome={rate && own.status === "ready" ? own.at(rate.total).takeHome : undefined}
             own={own} pick={useRate ? "rate" : "sheet"} onPick={setPick} onEdit={edit} />
         )}
       />
@@ -96,6 +101,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         trip={useRate ? rateKey : round ? "round" : "oneway"}
         listPrice={useRate && own.status === "ready" ? own.result.fare : listPrice}
         listLabel={useRate ? "Your rate" : community ? "Community price" : "Fare sheet price"}
+        perHour={costs?.effectivePerHour}
         hasBreakdown={shareLines.length > 1}
         adjust={adjust}
         onAdjust={onAdjust}
