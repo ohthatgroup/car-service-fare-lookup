@@ -11,7 +11,12 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
     const path = new URL(request.url()).pathname;
     const table = path.split("/").pop() ?? "";
     if (ledger && request.method() === "GET" && table in ledger.tables) {
-      const rows = ledger.tables[table] ?? [];
+      let rows = ledger.tables[table] ?? [];
+      const keys = new URL(request.url()).searchParams.get("source_key");
+      if (keys?.startsWith("in.(")) {
+        const wanted = keys.slice(4, -1).split(",").map(key => key.replace(/^"|"$/g, ""));
+        rows = rows.filter(row => wanted.includes(String((row as { source_key?: string }).source_key)));
+      }
       const single = (request.headers()["accept"] ?? "").includes("vnd.pgrst.object");
       await route.fulfill({ json: single ? (rows[0] ?? null) : rows });
       return;
@@ -21,7 +26,12 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
         await route.abort("internetdisconnected");
         return;
       }
-      ledger.writes.push({ table, row: request.postDataJSON() as unknown });
+      const body = request.postDataJSON() as unknown;
+      ledger.writes.push({ table, row: body });
+      // Rows written are read back like the database would: kept, with an id.
+      if (table in ledger.tables) {
+        for (const row of Array.isArray(body) ? body : [body]) ledger.tables[table]?.push({ id: "new-" + ledger.writes.length + "-" + Math.random().toString(36).slice(2, 6), ...(row as object) });
+      }
       await route.fulfill({ status: 201, body: "" });
       return;
     }

@@ -3,6 +3,7 @@ import { money } from "../../lib/money";
 import { ChevronLeft, ChevronRight, Plus, Row, Screen, Section, Segmented } from "../../ui";
 import { rentalOn, todayNY, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
 import { AddSheet, EntrySheet, type AddKind } from "./AddSheet";
+import { DrivesSheet } from "./DrivesSheet";
 import { rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
 import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalReadyToPay, unpaidJobs, workWeekDates } from "./totals";
@@ -18,6 +19,7 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   const today = todayNY();
   const [adding, setAdding] = useState(false);
   const [entry, setEntry] = useState<{ kind: AddKind; key: number } | null>(null);
+  const [drives, setDrives] = useState(false);
   const data = ledger.data ? withPending(ledger.data, outbox.entries) : null;
   const date = search.d ?? today;
   return (
@@ -29,21 +31,23 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
         ledger={data}
         status={ledger.isError ? "Couldn’t load your ledger. Check your signal." : "Loading your ledger…"}
         onAdd={data ? () => setAdding(true) : undefined}
+        onDrives={data ? () => setDrives(true) : undefined}
         waiting={outbox.waiting}
       />
       {data && ledger.userId ? (
         <>
           <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={kind => setEntry({ kind, key: Date.now() })} />
           <EntrySheet key={entry?.key} kind={entry?.kind ?? null} onClose={() => setEntry(null)} ledger={data} userId={ledger.userId} date={date} today={today} />
+          <DrivesSheet open={drives} onClose={() => setDrives(false)} date={date} ledger={data} userId={ledger.userId} />
         </>
       ) : null}
     </>
   );
 }
 
-export function TodayContent({ search, onSearch, today, ledger, status, onAdd, waiting = 0 }: {
+export function TodayContent({ search, onSearch, today, ledger, status, onAdd, onDrives, waiting = 0 }: {
   search: TodaySearch; onSearch: (next: TodaySearch) => void; today: string; ledger: Ledger | null; status?: string;
-  onAdd?: () => void; waiting?: number;
+  onAdd?: () => void; onDrives?: () => void; waiting?: number;
 }) {
   const view = search.v ?? "day";
   const date = search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today;
@@ -69,7 +73,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, w
         onChange={value => onSearch({ v: value === "day" ? undefined : value, d: search.d })}
       />
       {ledger ? (
-        view === "day" ? <DayView ledger={ledger} date={date} today={today} onDate={onDate} />
+        view === "day" ? <DayView ledger={ledger} date={date} today={today} onDate={onDate} onDrives={onDrives} />
           : view === "week" ? <WeekView ledger={ledger} date={date} today={today} onDate={onDate} />
             : <RentalView ledger={ledger} date={date} today={today} onDate={onDate} />
       ) : (
@@ -81,7 +85,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, w
 
 type ViewProps = { ledger: Ledger; date: string; today: string; onDate: (date: string) => void };
 
-function DayView({ ledger, date, today, onDate }: ViewProps) {
+function DayView({ ledger, date, today, onDate, onDrives }: ViewProps & { onDrives?: () => void }) {
   const day = dayTotals(date, ledger);
   const due = unpaidJobs(day.jobs, ledger);
   return (
@@ -100,6 +104,11 @@ function DayView({ ledger, date, today, onDate }: ViewProps) {
       />
       <Collect due={due} />
       <Jobs ledger={ledger} jobs={day.jobs} showDates={false} />
+      {onDrives ? (
+        <Section footer="Your Aximote drives for the day, matched to your jobs. They fill in working time and gas.">
+          <Row label="Drives" detail={day.unmatched.length ? day.unmatched.length + " to match" : day.drives.length ? day.drives.length + " saved" : undefined} onClick={onDrives} />
+        </Section>
+      ) : null}
       <Costs ledger={ledger} expenses={day.expenses} fuel={day.fuelCost} fuelConfirmed={day.fuelConfirmed} />
     </>
   );

@@ -168,3 +168,34 @@ test("the owner logs a toll from Today and it counts at once", async ({ page }) 
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_expenses"]);
   expect(ledger.writes[0]?.row).toMatchObject({ category: "toll", amount: 6.94, job_id: "j1", job_ids: ["j1"], business_date: "2026-11-26", source: "manual" });
 });
+
+test("drives from Aximote are matched to the job they ended before and fill in its working time", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  Object.assign(ledger.tables.fl2_jobs?.[0] as object, { created_at: "2026-11-26T14:01:00Z" });
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+    { source_key: "api:v1:a", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:15:00Z", distance_mi: 3, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
+    { source_key: "api:v1:b", started_at: "2026-11-26T13:20:00Z", ended_at: "2026-11-26T14:00:00Z", distance_mi: 18, duration_minutes: 40, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
+    { source_key: "api:v1:c", started_at: "2026-11-26T17:00:00Z", ended_at: "2026-11-26T17:30:00Z", distance_mi: 12, duration_minutes: 30, fuel_gallons: 1, origin: "Jamaica", destination: "Brooklyn" },
+  ] } }));
+  await page.goto("/today");
+
+  await page.getByRole("button", { name: /^Drives/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Drives" });
+  await expect(sheet.getByLabel("Kind of drive").nth(0)).toHaveValue("pickup");
+  await expect(sheet.getByLabel("Kind of drive").nth(1)).toHaveValue("passenger");
+  await expect(sheet.getByLabel("Kind of drive").nth(2)).toHaveValue("");
+  await page.screenshot(shot("14-drives"));
+  await sheet.getByRole("button", { name: "Save" }).click();
+
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_save_actuals"]);
+  const segments = ledger.writes[0]?.row as Record<string, unknown>[];
+  expect(segments.map(row => [row.source_key, row.job_id, row.category, row.reported_fuel_cost])).toEqual([
+    ["api:v1:a", "j1", "pickup", 0.7], ["api:v1:b", "j1", "passenger", 4.9],
+  ]);
+  // The job's own drive (45 min) and the two new ones (15 + 40) make its working time.
+  expect(ledger.writes[1]?.row).toMatchObject({ p_job: "j1", p_fare: 85, p_driving: 100, p_waiting: 0, p_paid_on: null, p_expected_status: "completed" });
+});

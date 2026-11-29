@@ -48,6 +48,8 @@ export const JobRow = z.object({
   rental_id: z.string().nullable().optional().transform(v => v ?? null),
   rental_hourly_snapshot: optionalNum,
   started_at: z.string().nullable().optional().transform(v => v ?? null),
+  /** When it was logged. Jobs are logged when done, so drives that ended before this belong to it. */
+  created_at: z.string().nullable().optional().transform(v => v ?? null),
   /** Null on older jobs, which link their drives through segments.job_id instead. */
   drive_ids: z.array(z.string()).nullable().optional().transform(v => v ?? null),
 });

@@ -6,7 +6,7 @@ const keyOf = (name: string | null) => placeKey(name);
 const job = (over: Partial<JobRow> = {}): JobRow => ({
   id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", customer: null, status: "completed",
   review_state: "confirmed", fare: 95, working_minutes: 90, waiting_minutes: null, driving_minutes: null, rental_id: null,
-  rental_hourly_snapshot: null, started_at: null, drive_ids: null, ...over,
+  rental_hourly_snapshot: null, started_at: null, created_at: null, drive_ids: null, ...over,
 });
 const drive = (over: Partial<DriveRow> = {}): DriveRow => ({
   id: "d1", job_id: "j1", business_date: "2026-11-26", started_at: null, category: "passenger", source: "aximote", source_key: "csv:1",
