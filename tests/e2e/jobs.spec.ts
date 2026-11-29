@@ -183,17 +183,16 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await page.screenshot(shot("55-transactions"));
   await list.getByRole("button", { name: "Close" }).click();
 
-  // 3. The month and all time: what was paid for its jobs, and cash that came in.
-  await period(page, "Month");
-  await expect(page.getByText("This month, November", { exact: true })).toBeVisible();
+  // 3. All time: what was paid for its jobs, and cash that came in.
+  await period(page, "All time");
+  await expect(page.getByRole("button", { name: /^Period/ })).toContainText("All time");
   await expect(page.getByRole("button", { name: /^Transactions/ })).toBeVisible();
-  await expect(page.locator("section").filter({ hasText: "Cash received" })).toContainText("$145");
-  await period(page, "All");
-  await expect(page.locator("section").filter({ hasText: "Cash received" })).toContainText("$145");
+  await expect(page.getByRole("region", { name: "Money in" })).toContainText("$145");
 
   // 4. The rental's payments, from the rental period.
-  await period(page, "Rental");
-  await page.getByRole("button", { name: /^Paid so far/ }).click();
+  await period(page, "Rental period");
+  await expect(page.getByRole("button", { name: /^Test car, recovered \$[\d,.]+ of \$[\d,.]+, paid \$500$/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Test car, recovered/ }).click();
   const payments = page.getByRole("dialog", { name: "Test car" });
   await expect(payments).toContainText("$500");
   await payments.getByRole("button", { name: /Nov 20/ }).click();

@@ -139,12 +139,16 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "30-today-day-full", true);
       await page.getByRole("button", { name: /^Period/ }).click();
       await expect(page.getByRole("menuitemradio", { name: "Day" })).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByRole("menuitemradio")).toHaveText(["Day", "Week", "Rental period", "All time"]);
       await snap(page, "30b-today-periods");
       await page.getByRole("menuitemradio", { name: "Week" }).click();
       await snap(page, "31-today-week");
-      await period(page, "Rental");
+      await period(page, "Rental period");
       await snap(page, "32-today-rental");
       await snap(page, "32-today-rental-full", true);
+      // The rental card in the middle of the screen, clear of the tab bar.
+      await page.getByRole("button", { name: /recovered/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
+      await snap(page, "32a-today-rental-card");
 
       await page.goto("/today");
       await page.getByRole("button", { name: "Add" }).click();
@@ -194,14 +198,11 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Add a drive" })).toBeVisible();
       await snap(page, "35b-add-drive");
 
-      await page.goto("/today?v=month");
-      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
-      await snap(page, "31b-today-month");
       await page.goto("/today?v=all");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       await snap(page, "31c-today-all");
       await page.goto("/today?v=rental");
-      await page.getByRole("button", { name: /^Paid so far/ }).click();
+      await page.getByRole("button", { name: /recovered/ }).click();
       await expect(page.getByRole("dialog", { name: "Suburban LT" }).or(page.getByRole("dialog", { name: "Rental payments" }))).toBeVisible();
       await snap(page, "32b-rental-payments");
       await page.getByRole("button", { name: "Add a payment" }).click();

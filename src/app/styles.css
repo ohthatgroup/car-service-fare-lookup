@@ -19,10 +19,12 @@
   --color-green: var(--sys-green);
   --color-red: var(--sys-red);
   --color-orange: var(--sys-orange);
+  --color-indigo: var(--sys-indigo);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
   --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --text-large-title: 2.125rem;
   --text-large-title--line-height: 1.2;
+  --text-title1: 1.75rem;
   --text-title2: 1.375rem;
   --text-headline: 1.0625rem;
   --text-body: 1.0625rem;
@@ -50,6 +52,7 @@
   --sys-green: #34c759;
   --sys-red: #ff3b30;
   --sys-orange: #ff9500;
+  --sys-indigo: #5856d6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -66,6 +69,7 @@
     --sys-green: #30d158;
     --sys-red: #ff453a;
     --sys-orange: #ff9f0a;
+    --sys-indigo: #5e5ce6;
   }
 }
 
