@@ -8,4 +8,4 @@ export { useOutbox } from "./useOutbox";
 export { withPending } from "./pending";
 export { patchSettings, saveSettings, type SaveResult } from "./deviceSettings";
 export { useSaveSettings } from "./useSettings";
-export { actualsArgs, DAY_COST, dayCostRow, edits, useLedgerEdit, type Actuals, type DayCost } from "./edits";
+export { actualsArgs, DAY_COST, dayCostRow, edits, useLedgerEdit, type Actuals, type DayCost, type DriveChange } from "./edits";

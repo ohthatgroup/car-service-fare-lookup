@@ -10,7 +10,7 @@ const job = (over: Partial<JobRow> = {}): JobRow => ({
 });
 const drive = (over: Partial<DriveRow> = {}): DriveRow => ({
   id: "d1", job_id: "j1", business_date: "2026-11-26", started_at: null, category: "passenger", source: "aximote", source_key: "csv:1",
-  origin: null, destination: null, distance_mi: 18.4, duration_minutes: 45, reported_fuel_cost: null, ...over,
+  origin: null, destination: null, distance_mi: 18.4, duration_minutes: 45, reported_fuel_cost: null, ended_at: null, fuel_gallons: null, ...over,
 });
 
 describe("prefillFromJobs", () => {

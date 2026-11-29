@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { Row, Section, Sheet } from "../../ui";
-import type { Ledger } from "../ledger";
+import { MoreMenu, Row, Section, Sheet } from "../../ui";
+import type { DriveRow, Ledger } from "../ledger";
+import { DriveEditSheet, driveFacts, driveTitle } from "./DriveEditSheet";
 import { DRIVE_KINDS, matchDrives, nyDayRange, tripFuelCost, type AximoteTrip, type DriveKind, type Proposal } from "./drives";
 import { hoursLabel } from "./format";
-import { jobDrives } from "./totals";
+import { driveNeedsMatch, isCarTrip, jobDrives } from "./totals";
 
 async function fetchTrips(date: string): Promise<AximoteTrip[]> {
   const { data } = await supabase.auth.getSession();
@@ -33,6 +34,11 @@ export function DrivesSheet({ open, onClose, date, ledger, userId }: { open: boo
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ drive: DriveRow | null; key: number } | null>(null);
+  // Drives already in the ledger for the day, from Aximote or entered by hand: tap one to change its job or kind.
+  const saved = ledger.drives.filter(drive => isCarTrip(drive) && drive.business_date === date)
+    .sort((a, b) => (a.started_at ?? "").localeCompare(b.started_at ?? ""));
+  const fresh = proposals.filter(p => !p.recorded);
   const choice = (p: Proposal): Choice => choices[p.trip.source_key] ?? { jobId: p.jobId, kind: p.kind };
   const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
   const toSave = proposals.filter(p => !p.recorded && (choice(p).kind === "personal" || (choice(p).jobId && choice(p).kind)));
@@ -86,19 +92,38 @@ export function DrivesSheet({ open, onClose, date, ledger, userId }: { open: boo
       open={open}
       onClose={onClose}
       title="Drives"
-      trailing={toSave.length ? <button type="button" disabled={saving} onClick={() => void save()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Save</button> : undefined}
+      trailing={(
+        <>
+          {toSave.length ? <button type="button" disabled={saving} onClick={() => void save()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Save</button> : null}
+          <MoreMenu below items={[{ label: "Add a drive", onSelect: () => setEditing({ drive: null, key: Date.now() }) }]} />
+        </>
+      )}
     >
       {trips.isLoading ? <p className="px-4 py-6 text-center text-label-2">Loading…</p> : null}
       {trips.isError ? <p role="alert" className="px-4 py-6 text-center text-label-2">{trips.error.message}</p> : null}
-      {trips.data && !proposals.length ? <p className="px-4 py-6 text-center text-label-2">No drives</p> : null}
-      {proposals.length ? (
-        <Section footer={problem ?? undefined}>
-          {proposals.map(p => (
+      {trips.data && !fresh.length && !saved.length ? <p className="px-4 py-6 text-center text-label-2">No drives</p> : null}
+      {fresh.length ? (
+        <Section header="New" footer={problem ?? undefined}>
+          {fresh.map(p => (
             <TripRow key={p.trip.source_key} proposal={p} choice={choice(p)} jobs={jobs} time={time.format(new Date(p.trip.started_at))}
               onChange={c => setChoices(current => ({ ...current, [p.trip.source_key]: c }))} />
           ))}
         </Section>
       ) : null}
+      {saved.length ? (
+        <Section header="Saved">
+          {saved.map(drive => {
+            const job = ledger.jobs.find(other => other.status !== "cancelled" && jobDrives(other, ledger.drives).some(d => d.id === drive.id));
+            const kind = DRIVE_KINDS[drive.category as DriveKind] as string | undefined;
+            return (
+              <Row key={drive.id} label={driveTitle(drive)}
+                subtitle={[driveFacts(drive) || null, job ? [job.pickup, job.destination].filter(Boolean).join(" → ") : driveNeedsMatch(drive, ledger.jobs) ? "To match" : kind].filter(Boolean).join(" · ")}
+                onClick={() => setEditing({ drive, key: Date.now() })} />
+            );
+          })}
+        </Section>
+      ) : null}
+      {editing ? <DriveEditSheet key={editing.key} drive={editing.drive} date={date} ledger={ledger} userId={userId} onClose={() => setEditing(null)} /> : null}
     </Sheet>
   );
 }

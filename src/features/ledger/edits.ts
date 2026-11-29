@@ -34,8 +34,18 @@ export function dayCostRow(userId: string, date: string, kind: DayCost, amount: 
   return { user_id: userId, business_date: date, category: "other", amount, review_state: "confirmed", source: DAY_COST[kind], source_key: date };
 }
 
-const fail = (error: { message: string } | null) => {
-  if (error) throw new Error(/fetch|network/i.test(error.message) ? "No signal. Try again." : error.message);
+export type DriveChange = {
+  category: string; job_id: string | null;
+  origin?: string | null; destination?: string | null; distance_mi?: number | null; duration_minutes?: number | null;
+  started_at?: string | null; ended_at?: string | null;
+};
+
+const fail = (error: { message: string; code?: string } | null) => {
+  if (!error) return;
+  if (/fetch|network/i.test(error.message)) throw new Error("No signal. Try again.");
+  // Gas receipts already split across drives can't be removed without the split.
+  if (error.code === "23503") throw new Error("Gas is already split across this. It can't be removed.");
+  throw new Error(error.message);
 };
 
 export const edits = {
@@ -71,6 +81,22 @@ export const edits = {
   },
   async setDayCost(userId: string, date: string, kind: DayCost, amount: number) {
     const { error } = await supabase.from("fl2_expenses").upsert(dayCostRow(userId, date, kind, amount), { onConflict: "user_id,source,source_key" });
+    fail(error);
+  },
+  async updateDrive(id: string, userId: string, change: DriveChange) {
+    const { error } = await supabase.from("fl2_segments").update(change).eq("id", id).eq("user_id", userId);
+    fail(error);
+  },
+  /** A drive entered by hand, as the old app's "Add Aximote trip": source manual_car_trip, keyed by an id made on the phone. */
+  async addDrive(userId: string, date: string, change: DriveChange): Promise<string> {
+    const key = crypto.randomUUID();
+    const { data, error } = await supabase.from("fl2_segments")
+      .insert({ ...change, user_id: userId, business_date: date, source: "manual_car_trip", source_key: key }).select("id").single();
+    fail(error);
+    return data?.id ?? "";
+  },
+  async removeDrive(id: string, userId: string) {
+    const { error } = await supabase.from("fl2_segments").delete().eq("id", id).eq("user_id", userId);
     fail(error);
   },
   async updatePurchase(id: string, userId: string, change: { amount: number; gallons: number | null; business_date: string }) {

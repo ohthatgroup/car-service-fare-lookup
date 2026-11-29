@@ -94,3 +94,41 @@ test("the owner fixes a logged job: fare, time, drives, a toll, a payment, and a
   expect(ledger.writes.find(write => write.table === "fl2_expenses" && write.method === "POST")?.row)
     .toMatchObject({ business_date: "2026-11-26", category: "other", amount: 12, source: "manual_day_other", source_key: "2026-11-26" });
 });
+
+test("the owner moves a saved drive to a job and adds a drive by hand", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T20:00:00Z"));
+  const ledger = dayLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [] } }));
+  await page.goto("/today");
+
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
+  const drives = page.getByRole("dialog", { name: "Drives" });
+  // The pickup drive was saved without a job: give it to Borough Park → JFK.
+  await drives.getByRole("button", { name: /Brooklyn → Brooklyn/ }).click();
+  const drive = page.getByRole("dialog", { name: "Drive" });
+  await drive.getByLabel("Job").selectOption({ label: "Borough Park → JFK" });
+  await page.screenshot(shot("53-drive"));
+  await drive.getByRole("button", { name: "Save" }).click();
+  await expect(drive).toBeHidden();
+  expect(ledger.writes.find(write => write.table === "fl2_segments" && write.method === "PATCH")?.row).toEqual({ category: "pickup", job_id: "j1" });
+  const actuals = ledger.writes.find(write => write.table === "fl2_save_actuals")?.row as { p_job: string; p_drives: string[]; p_driving: number };
+  expect(actuals.p_job).toBe("j1");
+  expect(actuals.p_drives.sort()).toEqual(["d1", "d2"]);
+  expect(actuals.p_driving).toBe(60);
+
+  // A drive Aximote missed, entered by hand.
+  await drives.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Add a drive" }).click();
+  const added = page.getByRole("dialog", { name: "Add a drive" });
+  await added.getByLabel("Miles").fill("5");
+  await added.getByLabel("Time").fill("12");
+  await added.getByLabel("Kind").selectOption({ label: "Other work driving" });
+  await added.getByRole("button", { name: "Save" }).click();
+  await expect(added).toBeHidden();
+  expect(ledger.writes.find(write => write.table === "fl2_segments" && write.method === "POST")?.row)
+    .toMatchObject({ business_date: "2026-11-26", source: "manual_car_trip", category: "business_other", distance_mi: 5, duration_minutes: 12, job_id: null });
+});

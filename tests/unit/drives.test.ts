@@ -33,7 +33,7 @@ describe("matchDrives", () => {
   it("leaves out drives the ledger already has, by key or by start time", () => {
     const old = (over: Partial<DriveRow>): DriveRow => ({
       id: "x", job_id: null, business_date: "2026-11-26", started_at: null, category: "passenger", source: "aximote", source_key: null,
-      origin: null, destination: null, distance_mi: 1, duration_minutes: 1, reported_fuel_cost: null, ...over,
+      origin: null, destination: null, distance_mi: 1, duration_minutes: 1, reported_fuel_cost: null, ended_at: null, fuel_gallons: null, ...over,
     });
     const result = matchDrives(trips, jobs, [old({ source_key: "api:v:a" }), old({ id: "y", started_at: "2026-11-26T15:00:30Z" })]);
     expect(result.filter(p => p.recorded).map(p => p.trip.source_key)).toEqual(["api:v:a", "api:v:c"]);

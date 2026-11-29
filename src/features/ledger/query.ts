@@ -46,7 +46,7 @@ export async function fetchLedger(userId: string): Promise<Ledger> {
       .eq("user_id", userId).order("starts_on"),
     supabase.from("fl2_jobs").select("id,business_date,pickup,destination,customer,status,review_state,fare,working_minutes,waiting_minutes,driving_minutes,rental_id,rental_hourly_snapshot,started_at,created_at,drive_ids")
       .eq("user_id", userId).order("business_date", { ascending: false }),
-    supabase.from("fl2_segments").select("id,job_id,business_date,started_at,category,source,source_key,origin,destination,distance_mi,duration_minutes,reported_fuel_cost")
+    supabase.from("fl2_segments").select("id,job_id,business_date,started_at,ended_at,category,source,source_key,origin,destination,distance_mi,duration_minutes,reported_fuel_cost,fuel_gallons")
       .eq("user_id", userId).order("business_date", { ascending: false }),
     supabase.from("fl2_expenses").select("id,job_id,job_ids,business_date,category,amount,review_state,source,notes").eq("user_id", userId),
     supabase.from("fl2_fuel_purchases").select("id,business_date,purchased_at,amount,gallons").eq("user_id", userId),

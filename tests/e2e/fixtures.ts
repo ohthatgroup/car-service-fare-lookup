@@ -54,7 +54,8 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
         ledger.tables[table]?.push(...answer);
       }
       const wantsRows = new URL(request.url()).searchParams.has("select");
-      await route.fulfill(wantsRows ? { status: 201, json: answer } : { status: 201, body: "" });
+      const one = (request.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+      await route.fulfill(wantsRows ? { status: 201, json: one ? (answer[0] ?? null) : answer } : { status: 201, body: "" });
       return;
     }
     if (path.endsWith("/shares") && request.method() === "POST") {

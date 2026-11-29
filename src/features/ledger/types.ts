@@ -62,6 +62,7 @@ export const DriveRow = z.object({
   job_id: z.string().nullable(),
   business_date: z.string().optional().default(""),
   started_at: z.string().nullable().optional().transform(v => v ?? null),
+  ended_at: z.string().nullable().optional().transform(v => v ?? null),
   category: z.string(),
   source: z.string(),
   source_key: z.string().nullable(),
@@ -70,6 +71,7 @@ export const DriveRow = z.object({
   distance_mi: optionalNum,
   duration_minutes: optionalNum,
   reported_fuel_cost: optionalNum,
+  fuel_gallons: optionalNum,
 });
 export type DriveRow = z.infer<typeof DriveRow>;
 
