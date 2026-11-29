@@ -7,8 +7,8 @@ const KNOB = 27;
 const PAD = 2;
 // While touched, the knob grows into a glass lozenge a little taller than the track, as on iOS 26,
 // so the track's edges sit under the lens's rim and bend.
-const GLASS_W = 41;
-const GLASS_H = 37;
+const GLASS_W = 45;
+const GLASS_H = 35;
 
 type Props = {
   checked: boolean;
@@ -17,6 +17,8 @@ type Props = {
   pressed: boolean;
   /** Draw the glass knob without a touch (for the design lab). */
   forceGlass?: boolean;
+  /** Bend the track at the knob's rim. Off draws the same glass without the bend (for comparison). */
+  bend?: boolean;
   label?: string;
 };
 
@@ -25,7 +27,7 @@ type Props = {
  * the knob holds its own copy of the track and bends it near the rim). A real checkbox sits on top,
  * transparent, so taps, keyboard and screen readers work as with any switch.
  */
-export function GlassSwitch({ checked, onChange, pressed, forceGlass, label }: Props) {
+export function GlassSwitch({ checked, onChange, pressed, forceGlass, bend = true, label }: Props) {
   const [moving, setMoving] = useState(false);
   useEffect(() => {
     if (!moving) return;
@@ -61,11 +63,24 @@ export function GlassSwitch({ checked, onChange, pressed, forceGlass, label }: P
         style={{ left, top, width, height }}
       >
         {glass ? (
-          <LiquidLens radius={999} bezel={9} strength={14} className="absolute inset-0 overflow-hidden rounded-full bg-surface">
-            <span className={"absolute rounded-full " + track} style={{ left: -left, top: -top, width: TRACK_W, height: TRACK_H }} />
-          </LiquidLens>
+          // The round clip sits outside the bent layer, so the bend never drags the clipped edge with it.
+          <span className="absolute inset-0 overflow-hidden rounded-full">
+            {bend ? (
+              <LiquidLens radius={height / 2} bezel={10} strength={16} className="absolute inset-0 bg-surface">
+                <TrackCopy className={track} left={-left} top={-top} />
+              </LiquidLens>
+            ) : (
+              <span className="absolute inset-0 bg-surface">
+                <TrackCopy className={track} left={-left} top={-top} />
+              </span>
+            )}
+          </span>
         ) : null}
       </span>
     </span>
   );
+}
+
+function TrackCopy({ className, left, top }: { className: string; left: number; top: number }) {
+  return <span className={"absolute rounded-full " + className} style={{ left, top, width: TRACK_W, height: TRACK_H }} />;
 }
