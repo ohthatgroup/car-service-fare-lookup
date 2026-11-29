@@ -1,0 +1,161 @@
+import type { Page } from "@playwright/test";
+import fixture from "../fixtures/ledger.json";
+import { expect, mockDatabase, signInAsOwner, test, type Ledger } from "./fixtures";
+
+/**
+ * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
+ * and uploaded by CI. All data here is made up.
+ */
+
+const settings = {
+  monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6, dailyHours: 8, weeklyHours: 45,
+  operatingZones: ["Williamsburg"], allFareSheetZones: true, aliases: { Boro: "Borough Park" }, vehicle: { name: "Suburban LT" },
+};
+
+function ledger(): Ledger {
+  return {
+    tables: {
+      calc_configs: [{ config: settings, updated_at: "2026-11-20T10:00:00Z" }],
+      calc_trips: [],
+      fl2_rentals: structuredClone(fixture.rentals),
+      fl2_jobs: structuredClone(fixture.jobs),
+      fl2_segments: structuredClone(fixture.segments),
+      fl2_expenses: structuredClone(fixture.expenses),
+      fl2_fuel_purchases: structuredClone(fixture.purchases),
+      fl2_fuel_allocations: structuredClone(fixture.allocations),
+      fl2_payments: structuredClone(fixture.payments),
+    },
+    writes: [],
+  };
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test.describe(theme, () => {
+    test.use({ colorScheme: theme });
+    const snap = async (page: Page, name: string, fullPage = false) => {
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `test-results/screens/review/${theme}-${name}.png`, fullPage });
+    };
+    const owner = async (page: Page) => {
+      await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
+      await mockDatabase(page, new Map(), ledger());
+      await signInAsOwner(page);
+      await page.route("**/www.hebcal.com/**", route => route.abort());
+      await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+        { source_key: "api:v1:x", started_at: "2026-11-24T19:00:00Z", ended_at: "2026-11-24T19:25:00Z", distance_mi: 6.2, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" },
+      ] } }));
+    };
+
+    test("public screens", async ({ mocked: page }) => {
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+      await snap(page, "01-quote-empty");
+      await page.getByRole("button", { name: /Pickup/ }).click();
+      await expect(page.getByRole("dialog", { name: "Pickup" })).toBeVisible();
+      await snap(page, "02-pickup");
+      await page.getByRole("dialog", { name: "Pickup" }).getByRole("button", { name: "Borough Park" }).click();
+      await expect(page.getByRole("dialog", { name: "Drop-off" })).toBeVisible();
+      await snap(page, "03-dropoff");
+      await page.getByRole("dialog", { name: "Drop-off" }).getByRole("button", { name: /JFK/ }).click();
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+      await snap(page, "04-price");
+      await snap(page, "04-price-full", true);
+      await page.getByRole("switch", { name: "Round trip" }).check();
+      await page.getByRole("switch", { name: /Mini van/ }).check();
+      await snap(page, "05-price-options");
+      await page.getByRole("button", { name: "Adjust" }).click();
+      await expect(page.getByRole("dialog", { name: "Adjust price" })).toBeVisible();
+      await snap(page, "06-adjust");
+
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await page.getByRole("button", { name: "Suggest a price" }).click();
+      await expect(page.getByRole("dialog", { name: "Suggest a price" })).toBeVisible();
+      await snap(page, "07-suggest");
+
+      await page.goto("/");
+      await page.getByRole("button", { name: "About these prices" }).click();
+      await expect(page.getByRole("dialog", { name: "About these prices" })).toBeVisible();
+      await snap(page, "08-about");
+
+      await page.goto("/?f=Borough%20Park&t=Nowhere");
+      await expect(page.getByText("No price")).toBeVisible();
+      await snap(page, "09-not-listed");
+      await page.getByRole("button", { name: "Add this price" }).click();
+      await expect(page.getByRole("dialog", { name: "Add this price" })).toBeVisible();
+      await snap(page, "10-add-price");
+
+      await page.goto("/?gf=Borough%20Park&gr=34%2C%2035%2C%20Flatbush%20av.&gc=S%2FT");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$35");
+      await snap(page, "11-zone");
+    });
+
+    test("shared fare", async ({ page }) => {
+      const saved = await mockDatabase(page);
+      const code = "0123456789abcdef0123456789abcdef";
+      saved.set(code, { from: "Borough Park", to: "JFK", round: true, amount: "$145", lines: [{ label: "Base fare", amount: 130 }, { label: "Mini van", amount: 15 }], vehicle: { name: "Suburban LT", photo: null } });
+      await page.goto("/?view=shared&code=" + code);
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
+      await snap(page, "12-shared");
+    });
+
+    test("owner quote", async ({ page }) => {
+      await owner(page);
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await expect(page.getByRole("radiogroup", { name: "Price to use" })).toBeVisible();
+      await snap(page, "20-owner-price");
+      await snap(page, "20-owner-price-full", true);
+      await page.getByRole("button", { name: "Edit miles and time" }).click();
+      await expect(page.getByRole("dialog", { name: "Your rate" })).toBeVisible();
+      await snap(page, "21-rate-sheet");
+
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await page.getByRole("button", { name: "Log job" }).click();
+      await expect(page.getByRole("dialog", { name: "Log job" })).toBeVisible();
+      await snap(page, "22-log-job");
+
+      await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
+      await expect(page.getByRole("button", { name: "Add this price" })).toBeVisible();
+      await snap(page, "23-own-rate-unlisted");
+    });
+
+    test("owner Today", async ({ page }) => {
+      await owner(page);
+      await page.goto("/today");
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await snap(page, "30-today-day");
+      await snap(page, "30-today-day-full", true);
+      await page.getByRole("radio", { name: "Week" }).click();
+      await snap(page, "31-today-week");
+      await page.getByRole("radio", { name: "Rental period" }).click();
+      await snap(page, "32-today-rental");
+      await snap(page, "32-today-rental-full", true);
+
+      await page.goto("/today");
+      await page.getByRole("button", { name: "Add" }).click();
+      await expect(page.getByRole("dialog", { name: "Add" })).toBeVisible();
+      await snap(page, "33-add");
+      await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: "Toll" }).click();
+      await expect(page.getByRole("dialog", { name: "Toll" })).toBeVisible();
+      await snap(page, "34-toll");
+
+      await page.goto("/today");
+      await page.getByRole("button", { name: /^Drives/ }).click();
+      await expect(page.getByRole("dialog", { name: "Drives" })).toBeVisible();
+      await snap(page, "35-drives");
+    });
+
+    test("owner Settings", async ({ page }) => {
+      await owner(page);
+      await page.goto("/settings");
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+      await snap(page, "40-settings");
+      await snap(page, "40-settings-full", true);
+      for (const [row, dialog, name] of [[/^Rates/, "Rates", "41-rates"], [/^Where you work/, "Where you work", "42-zones"], [/^Vehicle/, "Vehicle", "43-vehicle"], [/^Add rental period/, "New rental period", "44-rental"]] as const) {
+        await page.goto("/settings");
+        await page.getByRole("button", { name: row }).click();
+        await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();
+        await snap(page, name);
+      }
+    });
+  });
+}
