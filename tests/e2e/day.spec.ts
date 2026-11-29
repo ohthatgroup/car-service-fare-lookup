@@ -61,7 +61,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   // 3. Today counts both jobs: $85 + $90 in fares.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
   await expect(page.getByRole("heading", { name: "2 jobs" })).toBeVisible();
-  await expect(page.getByText("$175")).toBeVisible();
+  await expect(page.getByText("$175").first()).toBeVisible();
 
   // 4. Match the day's drives from Aximote to the new job and save them.
   await page.getByRole("button", { name: "Add" }).click();
