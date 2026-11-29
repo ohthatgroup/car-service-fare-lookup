@@ -109,7 +109,7 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   const drives = page.getByRole("dialog", { name: "Drives" });
   // The pickup drive was saved without a job: give it to Borough Park → JFK.
   await drives.getByRole("button", { name: /Brooklyn → Brooklyn/ }).click();
-  const drive = page.getByRole("dialog", { name: "Drive" });
+  const drive = page.getByRole("dialog", { name: "Drive", exact: true });
   await drive.getByLabel("Job").selectOption({ label: "Borough Park → JFK" });
   await page.screenshot(shot("53-drive"));
   await drive.getByRole("button", { name: "Save" }).click();
@@ -157,7 +157,7 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await expect(closeout.getByRole("button", { name: "Close day" })).toBeDisabled();
   await page.screenshot(shot("54-closeout"));
   await closeout.getByRole("button", { name: /Brooklyn → Brooklyn/ }).click();
-  const drive = page.getByRole("dialog", { name: "Drive" });
+  const drive = page.getByRole("dialog", { name: "Drive", exact: true });
   await drive.getByLabel("Job").selectOption({ label: "Borough Park → JFK" });
   await drive.getByRole("button", { name: "Save" }).click();
   await expect(drive).toBeHidden();
