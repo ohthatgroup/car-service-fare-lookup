@@ -68,8 +68,17 @@ test("prices saved on the phone still work with no signal", async ({ page }) => 
   await page.waitForFunction(() => localStorage.getItem("fl2-query-cache")?.includes("Williamsburg"), undefined, { timeout: 2000 });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/rest/v1/**", route => route.abort("internetdisconnected"));
+  const logs: string[] = [];
+  page.on("console", message => logs.push(message.type() + ": " + message.text()));
+  page.on("pageerror", error => logs.push("pageerror: " + error.message));
   await page.reload();
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
+  try {
+    await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
+  } finally {
+    // Printed into the CI log when the check fails, since report files can't always be fetched.
+    const saved = await page.evaluate(() => localStorage.getItem("fl2-query-cache")?.length ?? 0);
+    console.log("offline reload:", JSON.stringify({ text: await page.locator("body").innerText(), saved, logs }));
+  }
 });
 
 test("the screen reads well in dark mode", async ({ mocked: page }) => {
