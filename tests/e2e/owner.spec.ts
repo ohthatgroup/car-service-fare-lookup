@@ -117,3 +117,35 @@ test("a route the sheet doesn't list still gets the owner's rate", async ({ page
   await expect(price).toContainText("One way · your rate");
   await expect(page.getByRole("button", { name: "Log job" })).toBeVisible();
 });
+
+test("Today shows take-home for the day and the week, with what's estimated said plainly", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  ledger.tables.fl2_payments = [{ id: "p1", job_id: "j1", received_on: "2026-11-26", amount: 60 }];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.goto("/");
+
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
+  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  const card = page.getByRole("region", { name: "Take-home" });
+  // $85 in fares; no rental period yet, so no car cost; gas from Aximote's estimate (none recorded here).
+  await expect(card).toContainText("Estimated take-home");
+  await expect(card).toContainText("$85");
+  await expect(card).toContainText("no rental period");
+  await expect(page.getByText("Borough Park → JFK").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "To collect" })).toBeVisible();
+  await page.screenshot(shot("12-today-day"));
+
+  await page.getByRole("radio", { name: "Week" }).click();
+  await expect(page.getByText(/This week, Nov 21 – 27/)).toBeVisible();
+  await expect(page.getByText(/by date: Shabbos times couldn’t load/)).toBeVisible();
+  await page.screenshot(shot("13-today-week"));
+});
+
+test("signed out, Today isn't there", async ({ mocked: page }) => {
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+});

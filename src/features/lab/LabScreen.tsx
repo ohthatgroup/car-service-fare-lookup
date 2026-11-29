@@ -1,6 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { GlassSwitch, Screen, Section, SwitchRow } from "../../ui";
+import { Ledger } from "../ledger";
 import { calcFare } from "../pricing";
+import { TodayContent, type TodaySearch } from "../today";
+// The lab is left out of production builds; it reuses the synthetic test ledger rather than keeping a copy.
+// eslint-disable-next-line no-restricted-imports
+import sampleLedger from "../../../tests/fixtures/ledger.json";
 import { PriceHero } from "../quote/PriceHero";
 import { PricePair, type PricePick } from "../quote/PricePair";
 
@@ -13,7 +18,18 @@ const sampleSheetTakeHome = calcFare({ ...SAMPLE_TRIP, adjustedFare: 85 }, SAMPL
 const noop = () => undefined;
 
 /** Every switch state side by side, including the glass knob that normally shows only under a finger. */
+const SAMPLE_LEDGER = Ledger.parse({ settings: { dailyHours: 8, weeklyHours: 45 }, rentals: sampleLedger.rentals, jobs: sampleLedger.jobs,
+  drives: sampleLedger.segments, expenses: sampleLedger.expenses, purchases: sampleLedger.purchases, allocations: sampleLedger.allocations, payments: sampleLedger.payments });
+
 export default function LabScreen() {
+  const [today, setToday] = useState<TodaySearch>({ d: "2026-11-24" });
+  if (new URLSearchParams(location.search).has("today")) {
+    return <TodayContent search={today} onSearch={setToday} today="2026-11-28" ledger={SAMPLE_LEDGER} />;
+  }
+  return <Lab />;
+}
+
+function Lab() {
   const [live, setLive] = useState(false);
   const [pick, setPick] = useState<PricePick>("sheet");
   return (

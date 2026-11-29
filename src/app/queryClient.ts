@@ -15,4 +15,4 @@ export const persister = createSyncStoragePersister({
 });
 export const PERSIST_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 export const shouldPersist = (query: { queryKey: readonly unknown[]; state: { status: string } }) =>
-  (query.queryKey[0] === "catalog" || (query.queryKey[0] === "ledger" && query.queryKey[1] != null)) && query.state.status === "success";
+  (query.queryKey[0] === "catalog" || query.queryKey[0] === "zmanim" || (query.queryKey[0] === "ledger" && query.queryKey[1] != null)) && query.state.status === "success";

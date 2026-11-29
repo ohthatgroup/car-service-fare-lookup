@@ -22,3 +22,18 @@ export const ShareIcon = ({ className }: IconProps) => (
 export const Close = ({ className }: IconProps) => (
   <svg viewBox="0 0 24 24" strokeWidth={2} className={className} {...base}><path d="M7 7l10 10M17 7L7 17" /></svg>
 );
+export const ChevronLeft = ({ className }: IconProps) => (
+  <svg viewBox="0 0 8 14" strokeWidth={2} className={className} {...base}><path d="M7 1L1 7l6 6" /></svg>
+);
+export const Plus = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={2} className={className} {...base}><path d="M12 5v14M5 12h14" /></svg>
+);
+export const TagIcon = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>
+);
+export const CalendarIcon = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+);
+export const GearIcon = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+);

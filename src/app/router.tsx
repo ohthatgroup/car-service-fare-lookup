@@ -1,10 +1,40 @@
-import { createRootRoute, createRoute, createRouter, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { lazy } from "react";
+import { z } from "zod";
+import { useAccount } from "../features/account";
+import { TodayScreen } from "../features/today";
+import { OwnerTabBar } from "./OwnerTabBar";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
 import { fareFromHash, SharedFareScreen } from "../features/share";
 import { parseSearch, stringifySearch } from "./searchParams";
 
-const rootRoute = createRootRoute({ component: () => <Outlet /> });
+const rootRoute = createRootRoute({
+  component: () => (
+    <>
+      <Outlet />
+      <OwnerTabBar />
+    </>
+  ),
+});
+
+const TodaySearchSchema = z.object({
+  v: z.enum(["day", "week", "rental"]).optional().catch(undefined),
+  d: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
+});
+
+const todayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/today",
+  validateSearch: search => TodaySearchSchema.parse(search),
+  component: function TodayRoute() {
+    const account = useAccount();
+    const search = todayRoute.useSearch();
+    const navigate = useNavigate({ from: "/today" });
+    if (account.status === "loading") return null;
+    if (account.status !== "signedIn" || !account.owner) return <Navigate to="/" replace />;
+    return <TodayScreen search={search} onSearch={next => void navigate({ search: next, replace: true })} />;
+  },
+});
 
 const quoteRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -42,7 +72,7 @@ function labRoute() {
 }
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, labRoute()] : [quoteRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, labRoute()] : [quoteRoute, todayRoute]),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,

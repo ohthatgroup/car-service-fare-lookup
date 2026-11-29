@@ -41,7 +41,7 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
   return (
     <>
       {/* A floating glass bar at the bottom, in thumb reach, over the scrolling page. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem+var(--tab-bar,0px))]">
         <div className="pointer-events-auto mx-auto max-w-xl">
           {status === "failed" ? (
             <p role="alert" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red">The link didn’t save, so it won’t open. Share it again.</p>

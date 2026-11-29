@@ -28,7 +28,7 @@ export function prefillFromJobs(
       && keyOf(row.pickup) === from && keyOf(row.destination) === to)
     .sort((a, b) => b.business_date.localeCompare(a.business_date))[0];
   if (!job) return null;
-  const linked = new Set(job.drive_ids);
+  const linked = new Set(job.drive_ids ?? []);
   const legs = drives.filter(row => (row.job_id === job.id || linked.has(row.id)) && isCarTrip(row)
     && !["personal", "unclassified", "waiting"].includes(row.category));
   if (!legs.length || legs.some(row => row.distance_mi == null)) return null;

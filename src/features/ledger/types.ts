@@ -12,6 +12,8 @@ export const CalcSettings = z
     gasPrice: optionalNum,
     mpg: optionalNum,
     hourlyMiles: optionalNum,
+    dailyHours: optionalNum,
+    weeklyHours: optionalNum,
     operatingZones: z.array(z.string()).optional().catch(undefined),
     allFareSheetZones: z.boolean().optional().catch(undefined),
     aliases: z.record(z.string(), z.string()).optional().catch(undefined),
@@ -36,29 +38,73 @@ export const JobRow = z.object({
   business_date: z.string(),
   pickup: z.string().nullable(),
   destination: z.string().nullable(),
+  customer: z.string().nullable().optional().transform(v => v ?? null),
   status: z.string(),
   review_state: z.string(),
   fare: optionalNum,
   working_minutes: optionalNum,
-  drive_ids: z.array(z.string()).nullable().optional().transform(v => v ?? []),
+  waiting_minutes: optionalNum,
+  driving_minutes: optionalNum,
+  rental_id: z.string().nullable().optional().transform(v => v ?? null),
+  rental_hourly_snapshot: optionalNum,
+  started_at: z.string().nullable().optional().transform(v => v ?? null),
+  /** Null on older jobs, which link their drives through segments.job_id instead. */
+  drive_ids: z.array(z.string()).nullable().optional().transform(v => v ?? null),
 });
 export type JobRow = z.infer<typeof JobRow>;
 
 export const DriveRow = z.object({
   id: z.string(),
   job_id: z.string().nullable(),
+  business_date: z.string().optional().default(""),
+  started_at: z.string().nullable().optional().transform(v => v ?? null),
   category: z.string(),
   source: z.string(),
   source_key: z.string().nullable(),
+  origin: z.string().nullable().optional().transform(v => v ?? null),
+  destination: z.string().nullable().optional().transform(v => v ?? null),
   distance_mi: optionalNum,
   duration_minutes: optionalNum,
+  reported_fuel_cost: optionalNum,
 });
 export type DriveRow = z.infer<typeof DriveRow>;
+
+export const ExpenseRow = z.object({
+  id: z.string(),
+  job_id: z.string().nullable(),
+  job_ids: z.array(z.string()).nullable().optional().transform(v => v ?? []),
+  business_date: z.string(),
+  category: z.string(),
+  amount: num,
+  review_state: z.string(),
+  source: z.string(),
+  notes: z.string().nullable(),
+});
+export type ExpenseRow = z.infer<typeof ExpenseRow>;
+
+export const PurchaseRow = z.object({
+  id: z.string(),
+  business_date: z.string(),
+  purchased_at: z.string().nullable(),
+  amount: num,
+  gallons: optionalNum,
+});
+export type PurchaseRow = z.infer<typeof PurchaseRow>;
+
+export const AllocationRow = z.object({ segment_id: z.string(), allocated_cost: num, method: z.string() });
+export type AllocationRow = z.infer<typeof AllocationRow>;
+
+export const PaymentRow = z.object({ id: z.string(), job_id: z.string(), received_on: z.string().nullable(), amount: num });
+export type PaymentRow = z.infer<typeof PaymentRow>;
 
 export const Ledger = z.object({
   settings: CalcSettings,
   rentals: z.array(RentalRow),
   jobs: z.array(JobRow),
   drives: z.array(DriveRow),
+  expenses: z.array(ExpenseRow).default([]),
+  purchases: z.array(PurchaseRow).default([]),
+  allocations: z.array(AllocationRow).default([]),
+  payments: z.array(PaymentRow).default([]),
 });
 export type Ledger = z.infer<typeof Ledger>;

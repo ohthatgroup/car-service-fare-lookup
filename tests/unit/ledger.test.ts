@@ -4,11 +4,13 @@ import { Ledger, prefillFromJobs, rentalOn, todayNY, type DriveRow, type JobRow 
 
 const keyOf = (name: string | null) => placeKey(name);
 const job = (over: Partial<JobRow> = {}): JobRow => ({
-  id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", status: "completed",
-  review_state: "confirmed", fare: 95, working_minutes: 90, drive_ids: [], ...over,
+  id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", customer: null, status: "completed",
+  review_state: "confirmed", fare: 95, working_minutes: 90, waiting_minutes: null, driving_minutes: null, rental_id: null,
+  rental_hourly_snapshot: null, started_at: null, drive_ids: null, ...over,
 });
 const drive = (over: Partial<DriveRow> = {}): DriveRow => ({
-  id: "d1", job_id: "j1", category: "passenger", source: "aximote", source_key: "csv:1", distance_mi: 18.4, duration_minutes: 45, ...over,
+  id: "d1", job_id: "j1", business_date: "2026-11-26", started_at: null, category: "passenger", source: "aximote", source_key: "csv:1",
+  origin: null, destination: null, distance_mi: 18.4, duration_minutes: 45, reported_fuel_cost: null, ...over,
 });
 
 describe("prefillFromJobs", () => {
@@ -69,6 +71,6 @@ describe("Ledger rows", () => {
     expect((ledger.settings as Record<string, unknown>).somethingNew).toBe(true);
     expect(ledger.rentals[0]?.fixed_cost).toBe(2500);
     expect(ledger.jobs[0]?.fare).toBe(95);
-    expect(ledger.jobs[0]?.drive_ids).toEqual([]);
+    expect(ledger.jobs[0]?.drive_ids).toBeNull();
   });
 });
