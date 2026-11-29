@@ -54,7 +54,8 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
     amount = money(own.result.fare + extrasTotal);
   }
   const shareLines = lines.filter(line => line.label !== "List price");
-  const caption = (round ? "Round trip" : "One way") + (useRate ? " · your rate" : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
+  const caption = (round ? "Round trip" : "One way")
+    + (useRate ? (own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
   const edit = () => {
     setEdits(count => count + 1);
     setEditing(true);
@@ -74,6 +75,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
           open={editing}
           onClose={() => setEditing(false)}
           inputs={own.status === "ready" ? own.inputs : (draft ?? {})}
+          rates={own.status === "ready" ? own.result.rates : own.rates}
           endsAtHub={own.endsAtHub}
           round={round}
           onChange={next => {

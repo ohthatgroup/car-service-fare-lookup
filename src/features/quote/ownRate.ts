@@ -3,7 +3,7 @@ import { prefillFromJobs, rentalOn, todayNY, useLedger, type Ledger, type RateIn
 import { calcFare, calcRates, type CalcResult } from "../pricing";
 
 /** What the driver typed for this route; any field left out falls back to the last job on the route. */
-export type RateDraft = Partial<RateInputs> & { waitHours?: number; tolls?: number; parking?: number; returnTolls?: number };
+export type RateDraft = Partial<RateInputs> & { waitHours?: number; tolls?: number; parking?: number; returnTolls?: number; pricing?: "trip" | "hourly" };
 
 export type OwnRate =
   | { status: "hidden" }
@@ -51,10 +51,14 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft }: {
       : { miles: past.miles, hours: past.hours, returnMiles: past.returnMiles, returnHours: past.returnHours }
     : null;
   const inputs: RateDraft = { ...pastInputs, ...draft };
-  if (!((inputs.miles ?? 0) > 0) || !((inputs.hours ?? 0) > 0)) {
-    return { status: "needsInputs", endsAtHub: hub, rates: calcRates(settings, rental) };
+  const rates = calcRates(settings, rental);
+  // By the hour, as the old calculator's Hourly mode: job time at the hourly rate (gas for the usual miles an hour included).
+  const hourly = inputs.pricing === "hourly";
+  if (!((inputs.hours ?? 0) > 0) || (hourly ? rates.hourlyFee == null : !((inputs.miles ?? 0) > 0))) {
+    return { status: "needsInputs", endsAtHub: hub, rates };
   }
   const trip = {
+    pricing: hourly ? ("hourly" as const) : ("trip" as const),
     miles: inputs.miles, hours: inputs.hours, waitHours: inputs.waitHours, tolls: inputs.tolls, parking: inputs.parking,
     returnMiles: inputs.returnMiles, returnHours: inputs.returnHours, returnTolls: inputs.returnTolls,
   };

@@ -231,3 +231,25 @@ test("Settings: rates change your rate, and a rental period saves its last day a
     starts_on: "2026-11-23", ends_before: "2026-12-21", vehicle_name: "Suburban LT", fixed_cost: 2500, planned_hours: 160, repayment_required: true,
   });
 });
+
+test("the owner quotes by the hour: job time at the hourly rate, with gas for the usual miles an hour", async ({ page }) => {
+  const ledger = ownerLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("radiogroup", { name: "Price to use" })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await sheet.getByRole("radio", { name: "By the hour" }).click();
+  // $55.50 an hour plus 20 miles of gas at $0.278: $61.06 an hour.
+  await sheet.getByLabel("Miles an hour").fill("20");
+  await expect(sheet).toContainText("$61.06");
+  await sheet.getByLabel("Job time").fill("120");
+  await page.screenshot(shot("13-owner-hourly"));
+  await sheet.getByRole("button", { name: "Done" }).click();
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$122.12");
+  await expect(price).toContainText("by the hour");
+  await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ hourlyMiles: 20 }) });
+});

@@ -35,7 +35,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
   const lines: QuoteLine[] = ready && extras.length ? [{ label: "Your rate", amount: own.result.fare }, ...extras] : [];
   return (
     <>
-      {ready ? <PriceHero amount={money(fare)} caption={"One way · your rate · take-home ≈ " + money(own.result.takeHome)} lines={lines} /> : null}
+      {ready ? <PriceHero amount={money(fare)} caption={(own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(own.result.takeHome)} lines={lines} /> : null}
       {ready ? null : (
         <Section>
           <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />
@@ -48,6 +48,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
           open={editing}
           onClose={() => setEditing(false)}
           inputs={own.status === "ready" ? own.inputs : (draft ?? {})}
+          rates={own.status === "ready" ? own.result.rates : own.rates}
           endsAtHub={own.endsAtHub}
           round={false}
           onChange={setDraft}
