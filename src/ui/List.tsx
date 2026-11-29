@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { GlassSwitch } from "./GlassSwitch";
 import { ChevronRight } from "./icons";
 
 /** An inset grouped list, the standard iOS settings-style section. */
@@ -44,12 +45,19 @@ export function Row({ label, detail, subtitle, onClick, chevron = !!onClick, tin
 }
 
 /** A row with an iOS switch. The whole row is the label, so the thumb doesn't have to hit the switch. */
-export function SwitchRow({ label, detail, checked, onChange }: { label: ReactNode; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void }) {
+export function SwitchRow({ label, detail, checked, onChange, forceGlass }: { label: ReactNode; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; forceGlass?: boolean }) {
+  const [pressed, setPressed] = useState(false);
   return (
-    <label className="flex min-h-tap w-full cursor-pointer items-center gap-3 px-4 py-2">
+    <label
+      className="flex min-h-tap w-full cursor-pointer items-center gap-3 px-4 py-2"
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+    >
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {detail != null ? <span className="text-label-2 tabular-nums">{detail}</span> : null}
-      <input type="checkbox" role="switch" className="switch" checked={checked} onChange={event => onChange(event.target.checked)} />
+      <GlassSwitch checked={checked} onChange={onChange} pressed={pressed} forceGlass={forceGlass} />
     </label>
   );
 }

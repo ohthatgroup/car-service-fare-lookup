@@ -5,6 +5,8 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // The design lab (/lab) is built into local and preview builds only, never production.
+  define: { __DESIGN_LAB__: JSON.stringify(process.env.VERCEL_ENV !== "production") },
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] }),

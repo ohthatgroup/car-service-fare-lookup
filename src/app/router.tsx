@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
+import { lazy } from "react";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
 import { fareFromHash, SharedFareScreen } from "../features/share";
 import { parseSearch, stringifySearch } from "./searchParams";
@@ -34,8 +35,14 @@ const quoteRoute = createRoute({
   },
 });
 
+/** A page of components in every state, for design review. Left out of production builds. */
+function labRoute() {
+  const LabScreen = lazy(() => import("../features/lab/LabScreen"));
+  return createRoute({ getParentRoute: () => rootRoute, path: "/lab", component: LabScreen });
+}
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([quoteRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, labRoute()] : [quoteRoute]),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,

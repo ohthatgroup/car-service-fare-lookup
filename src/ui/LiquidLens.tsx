@@ -23,7 +23,7 @@ export function LiquidLens({ children, className, radius, bezel = 10, strength =
   const ref = useRef<HTMLDivElement>(null);
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const solid = useMediaQuery(SOLID_QUERY);
+  const solid = useSolidGlass();
 
   useEffect(() => {
     const element = ref.current;
@@ -68,6 +68,11 @@ function mapImage(width: number, height: number, radius: number, bezel: number):
   if (!context) return null;
   context.putImageData(new ImageData(lensMap(width * scale, height * scale, radius * scale, bezel * scale), width * scale, height * scale), 0, 0);
   return canvas.toDataURL("image/png");
+}
+
+/** True where the phone asks for less transparency or more contrast, so glass should be drawn solid. */
+export function useSolidGlass(): boolean {
+  return useMediaQuery(SOLID_QUERY);
 }
 
 function useMediaQuery(query: string): boolean {
