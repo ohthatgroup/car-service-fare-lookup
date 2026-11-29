@@ -70,9 +70,15 @@ export const edits = {
     const { error } = await supabase.from("fl2_payments").delete().eq("id", id).eq("user_id", userId);
     fail(error);
   },
-  async updateExpense(row: ExpenseRow, userId: string, change: { amount: number; jobIds?: string[] }) {
+  async updateExpense(row: ExpenseRow, userId: string, change: { amount: number; jobIds?: string[]; date?: string }) {
     const linked = change.jobIds ? { job_id: change.jobIds.length === 1 ? (change.jobIds[0] ?? null) : null, job_ids: change.jobIds } : {};
-    const { error } = await supabase.from("fl2_expenses").update({ amount: change.amount, ...linked }).eq("id", row.id).eq("user_id", userId);
+    const { error } = await supabase.from("fl2_expenses").update({ amount: change.amount, ...linked, ...(change.date ? { business_date: change.date } : {}) })
+      .eq("id", row.id).eq("user_id", userId);
+    fail(error);
+  },
+  /** Closes the day: one row a day, replaced on a second close. */
+  async closeDay(row: { user_id: string; business_date: string; state: string; reviewed_at: string; notes: string }) {
+    const { error } = await supabase.from("fl2_reconciliations").upsert(row, { onConflict: "user_id,business_date" });
     fail(error);
   },
   async removeExpense(id: string, userId: string) {

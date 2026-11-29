@@ -114,6 +114,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
       await expect(page.getByRole("dialog", { name: "Your rate" })).toBeVisible();
       await snap(page, "21-rate-sheet");
+      await page.getByRole("dialog", { name: "Your rate" }).getByRole("radio", { name: "By the hour" }).click();
+      await snap(page, "21b-rate-hourly");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
       await more(page, "Log job");
@@ -133,7 +135,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "30-today-day-full", true);
       await page.getByRole("radio", { name: "Week" }).click();
       await snap(page, "31-today-week");
-      await page.getByRole("radio", { name: "Rental period" }).click();
+      await page.getByRole("radio", { name: "Rental" }).click();
       await snap(page, "32-today-rental");
       await snap(page, "32-today-rental-full", true);
 
@@ -150,6 +152,51 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
       await expect(page.getByRole("dialog", { name: "Drives" })).toBeVisible();
       await snap(page, "35-drives");
+    });
+
+    test("owner jobs, drives and money", async ({ page }) => {
+      await owner(page);
+      await page.goto("/today");
+      await page.getByRole("button", { name: /^Borough Park → JFK/ }).first().click();
+      const job = page.getByRole("dialog", { name: "Borough Park → JFK" });
+      await expect(job).toBeVisible();
+      await snap(page, "36-job");
+      await job.getByRole("button", { name: "More" }).click();
+      await snap(page, "36b-job-more");
+      await page.keyboard.press("Escape");
+      await job.getByRole("button", { name: "Edit" }).click();
+      await expect(page.getByRole("dialog", { name: "Edit job" })).toBeVisible();
+      await snap(page, "37-job-edit");
+
+      await page.goto("/today");
+      await page.getByRole("button", { name: /^Transactions/ }).click();
+      await expect(page.getByRole("dialog", { name: /Nov 24/ })).toBeVisible();
+      await snap(page, "38-transactions");
+
+      await page.goto("/today");
+      await page.getByRole("button", { name: /^Close out/ }).click();
+      await expect(page.getByRole("dialog", { name: /^Close out/ })).toBeVisible();
+      await snap(page, "39-closeout");
+
+      await page.goto("/today");
+      await page.getByRole("button", { name: "Add" }).click();
+      await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
+      const drives = page.getByRole("dialog", { name: "Drives" });
+      await drives.getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitem", { name: "Add a drive" }).click();
+      await expect(page.getByRole("dialog", { name: "Add a drive" })).toBeVisible();
+      await snap(page, "35b-add-drive");
+
+      await page.goto("/today?v=month");
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await snap(page, "31b-today-month");
+      await page.goto("/today?v=all");
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await snap(page, "31c-today-all");
+      await page.goto("/today?v=rental");
+      await page.getByRole("button", { name: /^Paid so far/ }).click();
+      await expect(page.getByRole("dialog", { name: "Suburban LT" }).or(page.getByRole("dialog", { name: "Rental payments" }))).toBeVisible();
+      await snap(page, "32b-rental-payments");
     });
 
     test("owner Settings", async ({ page }) => {

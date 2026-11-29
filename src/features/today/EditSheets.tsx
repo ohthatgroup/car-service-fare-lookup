@@ -42,24 +42,27 @@ export function PaymentEditSheet({ payment, userId, today, onClose }: { payment:
 
 const COST_TITLE: Record<string, string> = { toll: "Toll", parking: "Parking", other: "Cost" };
 
-/** A toll, parking or other cost: its amount and, for tolls and parking, the jobs it was for. */
-export function CostEditSheet({ expense, ledger, userId, onClose }: { expense: ExpenseRow; ledger: Ledger; userId: string; onClose: () => void }) {
+/** A toll, parking, other cost or rental payment: its amount, and for tolls and parking the jobs it was for. */
+export function CostEditSheet({ expense, ledger, userId, today, onClose }: { expense: ExpenseRow; ledger: Ledger; userId: string; today: string; onClose: () => void }) {
   const edit = useLedgerEdit();
   const [amount, setAmount] = useState(String(expense.amount));
   const [linked, setLinked] = useState(expenseJobIds(expense));
+  const [date, setDate] = useState(expense.business_date);
+  const rental = expense.source === "rental_payment";
   const links = expense.category === "toll" || expense.category === "parking";
   const jobs = ledger.jobs.filter(job => job.status === "completed" && (job.business_date === expense.business_date || linked.includes(job.id)));
   const value = parseFloat(amount);
-  const title = COST_TITLE[expense.category] ?? "Cost";
+  const title = rental ? "Rental payment" : (COST_TITLE[expense.category] ?? "Cost");
   const save = async () => {
-    if (await edit.run(() => edits.updateExpense(expense, userId, { amount: value, ...(links ? { jobIds: linked } : {}) }))) onClose();
+    if (await edit.run(() => edits.updateExpense(expense, userId, { amount: value, ...(links ? { jobIds: linked } : {}), ...(rental ? { date } : {}) }))) onClose();
   };
   const remove = async () => { if (confirmed(title.toLowerCase()) && (await edit.run(() => edits.removeExpense(expense.id, userId)))) onClose(); };
   return (
     <Sheet open onClose={onClose} title={title}
-      trailing={<><SaveButton ready={value >= 0} busy={edit.busy} onSave={() => void save()} /><MoreMenu below items={[{ label: "Remove " + title.toLowerCase(), onSelect: () => void remove() }]} /></>}>
+      trailing={<><SaveButton ready={rental ? value > 0 && date <= today : value >= 0} busy={edit.busy} onSave={() => void save()} /><MoreMenu below items={[{ label: "Remove " + title.toLowerCase(), onSelect: () => void remove() }]} /></>}>
       <Section footer={edit.problem ?? undefined}>
         <MoneyField label="Amount" value={amount} onChange={v => setAmount(cleanMoney(v))} />
+        {rental ? <DateRow value={date} max={today} onChange={setDate} /> : null}
       </Section>
       {links && jobs.length ? (
         <Section header="For which jobs">

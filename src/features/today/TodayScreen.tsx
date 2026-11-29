@@ -1,41 +1,38 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { ChevronLeft, ChevronRight, Plus, Row, Screen, Section, Segmented } from "../../ui";
-import { rentalOn, todayNY, useLedger, useOutbox, withPending, type DayCost, type ExpenseRow, type JobRow, type Ledger, type RentalRow } from "../ledger";
-import { AddSheet, EntrySheet, type AddKind } from "./AddSheet";
+import { rentalOn, todayNY, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
+import { AddSheet, EntrySheet } from "./AddSheet";
+import { closeoutState } from "./closeout";
+import { CloseoutSheet } from "./CloseoutSheet";
+import { DriveEditSheet } from "./DriveEditSheet";
 import { DrivesSheet } from "./DrivesSheet";
-import { CostEditSheet, DayCostSheet, PaymentEditSheet } from "./EditSheets";
-import { JobSheet, route as jobRoute, type JobAction } from "./JobSheet";
+import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from "./EditSheets";
+import { JobSheet, route as jobRoute } from "./JobSheet";
+import { normalize, type Layer, type Open } from "./layers";
+import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./TransactionsSheet";
 import { rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
 import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalReadyToPay, unpaidJobs, workWeekDates } from "./totals";
 import { useWorkWeek } from "./zmanim";
 
-export type TodayView = "day" | "week" | "rental";
+export type TodayView = "day" | "week" | "month" | "rental" | "all";
 export type TodaySearch = { v?: TodayView; d?: string };
 /** What a tap on Today opens. */
-export type Target = { kind: "job"; job: JobRow } | { kind: "expense"; expense: ExpenseRow } | { kind: "gas"; date: string };
+export type Target = Layer;
 
-/** Take-home for the day, the work week or the rental period, always shown, with what's estimated said plainly. */
+/** Take-home for the day, the work week, the month, the rental period or all time, always shown, with what's estimated said plainly. */
 export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearch: (next: TodaySearch) => void }) {
   const ledger = useLedger();
   const outbox = useOutbox();
   const today = todayNY();
   const [adding, setAdding] = useState(false);
-  const [entry, setEntry] = useState<{ kind: AddKind; key: number } | null>(null);
-  const [drives, setDrives] = useState(false);
-  const [target, setTarget] = useState<Target | null>(null);
-  const [action, setAction] = useState<(JobAction & { key: number }) | null>(null);
-  const [dayCost, setDayCost] = useState<{ kind: DayCost; date: string } | null>(null);
+  const [layers, setLayers] = useState<(Layer & { key: number })[]>([]);
   const data = ledger.data ? withPending(ledger.data, outbox.entries) : null;
   const date = search.d ?? today;
-  const job = target?.kind === "job" && data ? (data.jobs.find(row => row.id === target.job.id && row.status !== "cancelled") ?? null) : null;
   const userId = ledger.userId;
-  const open = (next: Target) => {
-    if (next.kind === "gas") setDayCost({ kind: "fuel", date: next.date });
-    else if (next.kind === "expense" && next.expense.source === "manual_day_other") setDayCost({ kind: "other", date: next.expense.business_date });
-    else setTarget(next);
-  };
+  const open: Open = layer => setLayers(current => [...current, { ...normalize(layer), key: Date.now() + Math.random() }]);
+  const close = (key: number) => setLayers(current => current.filter(layer => layer.key !== key));
   return (
     <>
       <TodayContent
@@ -48,28 +45,59 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
         onOpen={data && userId ? open : undefined}
         waiting={outbox.waiting}
       />
-      {data && ledger.userId ? (
+      {data && userId ? (
         <>
-          <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={kind => setEntry({ kind, key: Date.now() })}
-            onDrives={() => setDrives(true)} onOtherCosts={() => setDayCost({ kind: "other", date })} />
-          <EntrySheet key={entry?.key} kind={entry?.kind ?? null} onClose={() => setEntry(null)} ledger={data} userId={ledger.userId} date={date} today={today} />
-          <DrivesSheet open={drives} onClose={() => setDrives(false)} date={date} ledger={data} userId={ledger.userId} />
-          {job ? (
-            <JobSheet key={job.id} job={job} ledger={data} userId={ledger.userId} pending={outbox.entries.some(entry => entry.id === job.id)}
-              onClose={() => setTarget(null)} onAction={next => setAction({ ...next, key: Date.now() })} />
-          ) : null}
-          {target?.kind === "expense" ? <CostEditSheet key={target.expense.id} expense={target.expense} ledger={data} userId={ledger.userId} onClose={() => setTarget(null)} /> : null}
-          {action && (action.kind === "payment" || action.kind === "toll" || action.kind === "parking") ? (
-            <EntrySheet key={action.key} kind={action.kind} jobId={action.jobId} onClose={() => setAction(null)} ledger={data} userId={ledger.userId}
-              date={data.jobs.find(row => row.id === action.jobId)?.business_date ?? date} today={today} />
-          ) : null}
-          {action?.kind === "editPayment" ? <PaymentEditSheet key={action.key} payment={action.payment} userId={ledger.userId} today={today} onClose={() => setAction(null)} /> : null}
-          {action?.kind === "editCost" ? <CostEditSheet key={action.key} expense={action.expense} ledger={data} userId={ledger.userId} onClose={() => setAction(null)} /> : null}
-          {dayCost ? <DayCostSheet key={dayCost.kind + dayCost.date} kind={dayCost.kind} date={dayCost.date} ledger={data} userId={ledger.userId} onClose={() => setDayCost(null)} /> : null}
+          <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={entry => open({ kind: "entry", entry, date })}
+            onDrives={() => open({ kind: "drives", date })} onOtherCosts={() => open({ kind: "dayCost", cost: "other", date })} />
+          {layers.map(layer => (
+            <LayerSheet key={layer.key} layer={layer} ledger={data} userId={userId} today={today} pendingIds={outbox.entries.map(entry => entry.id)}
+              onClose={() => close(layer.key)} onOpen={open} />
+          ))}
         </>
       ) : null}
     </>
   );
+}
+
+function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen }: {
+  layer: Layer; ledger: Ledger; userId: string; today: string; pendingIds: string[]; onClose: () => void; onOpen: Open;
+}) {
+  switch (layer.kind) {
+    case "job": {
+      const job = ledger.jobs.find(row => row.id === layer.id && row.status !== "cancelled");
+      if (!job) return null;
+      return (
+        <JobSheet job={job} ledger={ledger} userId={userId} pending={pendingIds.includes(job.id)} onClose={onClose}
+          onAction={action => onOpen(
+            action.kind === "editPayment" ? { kind: "payment", payment: action.payment }
+              : action.kind === "editCost" ? { kind: "cost", expense: action.expense }
+                : { kind: "entry", entry: action.kind, jobId: action.jobId, date: job.business_date },
+          )} />
+      );
+    }
+    case "entry":
+      return <EntrySheet kind={layer.entry} jobId={layer.jobId} onClose={onClose} ledger={ledger} userId={userId} date={layer.date} today={today} />;
+    case "payment":
+      return <PaymentEditSheet payment={layer.payment} userId={userId} today={today} onClose={onClose} />;
+    case "cost":
+      return <CostEditSheet expense={layer.expense} ledger={ledger} userId={userId} today={today} onClose={onClose} />;
+    case "dayCost":
+      return <DayCostSheet kind={layer.cost} date={layer.date} ledger={ledger} userId={userId} onClose={onClose} />;
+    case "purchase":
+      return <PurchaseEditSheet purchase={layer.purchase} userId={userId} today={today} onClose={onClose} />;
+    case "drive":
+      return <DriveEditSheet drive={layer.drive} date={layer.date} ledger={ledger} userId={userId} onClose={onClose} />;
+    case "drives":
+      return <DrivesSheet open onClose={onClose} date={layer.date} ledger={ledger} userId={userId} />;
+    case "closeout":
+      return <CloseoutSheet date={layer.date} ledger={ledger} userId={userId} onClose={onClose} onOpen={onOpen} />;
+    case "transactions":
+      return <TransactionsSheet title={layer.title} start={layer.start} end={layer.end} ledger={ledger} onClose={onClose} onOpen={onOpen} />;
+    case "rentalPayments": {
+      const rental = ledger.rentals.find(row => row.id === layer.rentalId);
+      return rental ? <RentalPaymentsSheet rental={rental} ledger={ledger} onClose={onClose} onOpen={onOpen} /> : null;
+    }
+  }
 }
 
 export function TodayContent({ search, onSearch, today, ledger, status, onAdd, onOpen, waiting = 0 }: {
@@ -96,13 +124,15 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
       <Segmented
         label="Period"
         value={view}
-        options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "rental", label: "Rental period" }]}
+        options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "rental", label: "Rental" }, { value: "all", label: "All" }]}
         onChange={value => onSearch({ v: value === "day" ? undefined : value, d: search.d })}
       />
       {ledger ? (
         view === "day" ? <DayView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
           : view === "week" ? <WeekView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
-            : <RentalView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
+            : view === "month" ? <MonthView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
+              : view === "rental" ? <RentalView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
+                : <AllView ledger={ledger} date={date} today={today} onDate={onDate} onOpen={onOpen} />
       ) : (
         <p className="px-4 py-8 text-center text-label-2">{status}</p>
       )}
@@ -132,6 +162,8 @@ function DayView({ ledger, date, today, onDate, onOpen }: ViewProps) {
       <Collect due={due} onOpen={onOpen} />
       <Jobs ledger={ledger} jobs={day.jobs} showDates={false} onOpen={onOpen} />
       <Costs ledger={ledger} date={date} expenses={day.expenses} fuel={day.fuelCost} fuelConfirmed={day.fuelConfirmed} onOpen={onOpen} />
+      <More ledger={ledger} title={dayLabel(date)} start={date} end={date} onOpen={onOpen}
+        closeout={day.recordedWork && date <= today ? closeoutState(date, ledger).state : null} date={date} />
     </>
   );
 }
@@ -157,7 +189,63 @@ function WeekView({ ledger, date, today, onDate, onOpen }: ViewProps) {
         planned={ledger.settings.weeklyHours ?? null}
       />
       <Collect due={due} onOpen={onOpen} />
+      <Money ledger={ledger} jobs={totals.jobs} start={start} end={end} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
+      <More ledger={ledger} title={rangeLabel(start, end)} start={start} end={end} onOpen={onOpen} />
+    </>
+  );
+}
+
+/** A calendar month, as the old Money screen's month periods. */
+function MonthView({ ledger, date, today, onDate, onOpen }: ViewProps) {
+  const start = date.slice(0, 8) + "01";
+  const end = dateOffset(dateOffset(start, 32).slice(0, 8) + "01", -1);
+  const totals = periodTotals(periodLedger({ start, end }, ledger));
+  const due = unpaidJobs(totals.jobs, ledger);
+  const name = dayLabel(start, { month: "long", year: "numeric" });
+  return (
+    <>
+      <Stepper label={(start <= today && today <= end ? "This month, " : "") + name}
+        onPrev={() => onDate(dateOffset(start, -1).slice(0, 8) + "01")} onNext={end < today ? () => onDate(dateOffset(end, 1)) : undefined} />
+      <TakeHome
+        takeHome={totals.takeHome}
+        note={missingLabel(totals.missing, totals.days.reduce((n, day) => n + day.unmatched.length, 0), totals.fuelEstimate > 0)}
+        gross={totals.gross}
+        costs={totals.operating}
+        car={totals.carCost}
+        carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
+        hours={totals.hours}
+        planned={null}
+      />
+      <Collect due={due} onOpen={onOpen} />
+      <Money ledger={ledger} jobs={totals.jobs} start={start} end={end} />
+      <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
+      <More ledger={ledger} title={name} start={start} end={end} onOpen={onOpen} />
+    </>
+  );
+}
+
+/** Everything in the ledger. The plan is every rental period's planned hours. */
+function AllView({ ledger, onOpen }: ViewProps) {
+  const totals = periodTotals(periodLedger({ start: null, end: null }, ledger));
+  const due = unpaidJobs(totals.jobs, ledger);
+  const planned = ledger.rentals.reduce((total, rental) => total + rental.planned_hours, 0);
+  return (
+    <>
+      <TakeHome
+        takeHome={totals.takeHome}
+        note={missingLabel(totals.missing, totals.days.reduce((n, day) => n + day.unmatched.length, 0), totals.fuelEstimate > 0)}
+        gross={totals.gross}
+        costs={totals.operating}
+        car={totals.carCost}
+        carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
+        hours={totals.hours}
+        planned={planned || null}
+      />
+      <Collect due={due} onOpen={onOpen} />
+      <Money ledger={ledger} jobs={totals.jobs} start={null} end={null} />
+      <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
+      <More ledger={ledger} title="All transactions" start={null} end={null} onOpen={onOpen} />
     </>
   );
 }
@@ -197,9 +285,11 @@ function RentalView({ ledger, date, today, onDate, onOpen }: ViewProps) {
             subtitle={"Estimate " + money(Math.round(totals.fuelEstimate * 100) / 100)} />
         }
       />
-      <RentalMoney rental={rental} ledger={ledger} today={today} />
+      <RentalMoney rental={rental} ledger={ledger} today={today} onOpen={onOpen} />
       <Collect due={due} onOpen={onOpen} />
+      <Money ledger={ledger} jobs={totals.jobs} start={rental.starts_on} end={last} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
+      <More ledger={ledger} title={rangeLabel(rental.starts_on, last)} start={rental.starts_on} end={last} onOpen={onOpen} />
     </>
   );
 }
@@ -264,14 +354,14 @@ function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned
   );
 }
 
-function RentalMoney({ rental, ledger, today }: { rental: RentalRow; ledger: Ledger; today: string }) {
+function RentalMoney({ rental, ledger, today, onOpen }: { rental: RentalRow; ledger: Ledger; today: string; onOpen?: Open }) {
   if (!rental.repayment_required) return null;
   const paid = rentalPayments(rental, ledger.expenses).reduce((total, row) => total + row.amount, 0);
   const ready = rentalReadyToPay(rental, today, ledger) ?? 0;
   return (
     <Section header={rental.vehicle_name ?? "Rental"}>
       <Row label="Ready to pay" detail={money(Math.round(ready * 100) / 100)} />
-      <Row label="Paid so far" detail={money(paid) + " of " + money(rental.fixed_cost)} />
+      <Row label="Paid so far" detail={money(paid) + " of " + money(rental.fixed_cost)} onClick={onOpen ? () => onOpen({ kind: "rentalPayments", rentalId: rental.id }) : undefined} />
       <Row label="Car per hour" detail={money(rentalRecoveryRate(rental))} />
     </Section>
   );
@@ -283,7 +373,7 @@ function Collect({ due, onOpen }: { due: ReturnType<typeof unpaidJobs>; onOpen?:
   return (
     <Section header="To collect">
       {due.map(({ job, due: amount }) => (
-        <Row key={job.id} label={jobRoute(job)} subtitle={dayLabel(job.business_date)} detail={money(amount)} onClick={onOpen ? () => onOpen({ kind: "job", job }) : undefined} />
+        <Row key={job.id} label={jobRoute(job)} subtitle={dayLabel(job.business_date)} detail={money(amount)} onClick={onOpen ? () => onOpen({ kind: "job", id: job.id }) : undefined} />
       ))}
       {due.length > 1 ? <Row label="Total" detail={money(Math.round(total * 100) / 100)} /> : null}
     </Section>
@@ -300,7 +390,7 @@ function Jobs({ ledger, jobs, showDates, onOpen }: { ledger: Ledger; jobs: Ledge
         const parts = [showDates ? dayLabel(job.business_date) : null, job.working_minutes != null ? hoursLabel(job.working_minutes / 60) : "No working time",
           job.fare != null && paid < job.fare ? "Due " + money(Math.round((job.fare - paid) * 100) / 100) : null].filter(Boolean);
         return <Row key={job.id} label={jobRoute(job)} subtitle={parts.join(" · ")} detail={job.fare != null ? money(job.fare) : "No fare"}
-          onClick={onOpen ? () => onOpen({ kind: "job", job }) : undefined} />;
+          onClick={onOpen ? () => onOpen({ kind: "job", id: job.id }) : undefined} />;
       })}
     </Section>
   );
@@ -317,16 +407,51 @@ function Costs({ ledger, date, expenses, fuel, fuelConfirmed, onOpen }: {
     <Section header="Costs">
       {fuel || manualFuel ? (
         <Row label="Gas" subtitle={fuelConfirmed ? undefined : "Estimate"} detail={money(Math.round(fuel * 100) / 100)}
-          onClick={onOpen ? () => onOpen({ kind: "gas", date }) : undefined} />
+          onClick={onOpen ? () => onOpen({ kind: "dayCost", cost: "fuel", date }) : undefined} />
       ) : null}
       {expenses.map(row => {
         const job = ledger.jobs.find(other => other.id === row.job_id);
         return (
           <Row key={row.id} label={CATEGORY[row.category] ?? row.category} subtitle={job ? jobRoute(job) : undefined} detail={money(row.amount)}
-            onClick={onOpen ? () => onOpen({ kind: "expense", expense: row }) : undefined} />
+            onClick={onOpen ? () => onOpen({ kind: "cost", expense: row }) : undefined} />
         );
       })}
     </Section>
   );
 }
 
+
+/**
+ * Paid: payments for the period's jobs, whenever they came in. Cash received: everything that came in during the
+ * period, for any job. The two differ when a fare is paid later, as on the old Money screen.
+ */
+function Money({ ledger, jobs, start, end }: { ledger: Ledger; jobs: Ledger["jobs"]; start: string | null; end: string | null }) {
+  const ids = new Set(jobs.map(job => job.id));
+  const paid = ledger.payments.filter(row => ids.has(row.job_id)).reduce((total, row) => total + row.amount, 0);
+  const cash = ledger.payments.filter(row => !!row.received_on && (!start || row.received_on >= start) && (!end || row.received_on <= end))
+    .reduce((total, row) => total + row.amount, 0);
+  if (!paid && !cash) return null;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return (
+    <Section>
+      <Row label="Paid" detail={money(round(paid))} />
+      <Row label="Cash received" detail={money(round(cash))} />
+    </Section>
+  );
+}
+
+/** The period's transactions, and for a day, closing it out against Aximote. */
+function More({ ledger, title, start, end, onOpen, closeout = null, date }: {
+  ledger: Ledger; title: string; start: string | null; end: string | null; onOpen?: Open; closeout?: "open" | "closed" | "changed" | null; date?: string;
+}) {
+  if (!onOpen) return null;
+  const count = transactions(ledger, start, end).length;
+  return (
+    <Section>
+      <Row label="Transactions" detail={count || undefined} onClick={() => onOpen({ kind: "transactions", title, start, end })} />
+      {closeout && date ? (
+        <Row label="Close out" detail={closeout === "closed" ? "Closed" : closeout === "changed" ? "Changed" : undefined} onClick={() => onOpen({ kind: "closeout", date })} />
+      ) : null}
+    </Section>
+  );
+}

@@ -8,7 +8,7 @@ import { DRIVE_KINDS, matchDrives, nyDayRange, tripFuelCost, type AximoteTrip, t
 import { hoursLabel } from "./format";
 import { driveNeedsMatch, isCarTrip, jobDrives } from "./totals";
 
-async function fetchTrips(date: string): Promise<AximoteTrip[]> {
+export async function fetchTrips(date: string): Promise<AximoteTrip[]> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error("Sign in again to get drives.");

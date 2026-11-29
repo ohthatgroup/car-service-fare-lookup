@@ -103,6 +103,9 @@ export type AllocationRow = z.infer<typeof AllocationRow>;
 export const PaymentRow = z.object({ id: z.string(), job_id: z.string(), received_on: z.string().nullable(), amount: num });
 export type PaymentRow = z.infer<typeof PaymentRow>;
 
+export const ReconciliationRow = z.object({ business_date: z.string(), state: z.string(), reviewed_at: z.string().nullable(), notes: z.string().nullable() });
+export type ReconciliationRow = z.infer<typeof ReconciliationRow>;
+
 export const Ledger = z.object({
   settings: CalcSettings,
   rentals: z.array(RentalRow),
@@ -112,5 +115,7 @@ export const Ledger = z.object({
   purchases: z.array(PurchaseRow).default([]),
   allocations: z.array(AllocationRow).default([]),
   payments: z.array(PaymentRow).default([]),
+  /** Days closed out against Aximote. */
+  reconciliations: z.array(ReconciliationRow).default([]),
 });
 export type Ledger = z.infer<typeof Ledger>;

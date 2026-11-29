@@ -38,26 +38,40 @@ function tripsApi(userId: string): TripsApi {
   };
 }
 
+type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+
+/** Every row, a page at a time: the server answers at most 1,000 rows a request, and All time needs them all. */
+async function everyRow<T>(page: (from: number, to: number) => Page<T>, size = 1000): Promise<{ data: T[] | null; error: { message: string } | null }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) return { data: null, error };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < size) return { data: rows, error: null };
+  }
+}
+
 export async function fetchLedger(userId: string): Promise<Ledger> {
   void claimDeviceTrips(userId, localStorage, tripsApi(userId)).catch(() => undefined);
-  const [settings, rentals, jobs, drives, expenses, purchases, allocations, payments] = await Promise.all([
+  const [settings, rentals, jobs, drives, expenses, purchases, allocations, payments, reconciliations] = await Promise.all([
     syncDeviceSettings(userId, localStorage, settingsApi(userId)),
     supabase.from("fl2_rentals").select("id,starts_on,ends_before,fixed_cost,planned_hours,hourly_goal,vehicle_name,repayment_required")
       .eq("user_id", userId).order("starts_on"),
-    supabase.from("fl2_jobs").select("id,business_date,pickup,destination,customer,status,review_state,fare,working_minutes,waiting_minutes,driving_minutes,rental_id,rental_hourly_snapshot,started_at,created_at,drive_ids")
-      .eq("user_id", userId).order("business_date", { ascending: false }),
-    supabase.from("fl2_segments").select("id,job_id,business_date,started_at,ended_at,category,source,source_key,origin,destination,distance_mi,duration_minutes,reported_fuel_cost,fuel_gallons")
-      .eq("user_id", userId).order("business_date", { ascending: false }),
-    supabase.from("fl2_expenses").select("id,job_id,job_ids,business_date,category,amount,review_state,source,notes").eq("user_id", userId),
-    supabase.from("fl2_fuel_purchases").select("id,business_date,purchased_at,amount,gallons").eq("user_id", userId),
-    supabase.from("fl2_fuel_allocations").select("segment_id,allocated_cost,method").eq("user_id", userId),
-    supabase.from("fl2_payments").select("id,job_id,received_on,amount").eq("user_id", userId),
+    everyRow((a, b) => supabase.from("fl2_jobs").select("id,business_date,pickup,destination,customer,status,review_state,fare,working_minutes,waiting_minutes,driving_minutes,rental_id,rental_hourly_snapshot,started_at,created_at,drive_ids")
+      .eq("user_id", userId).order("business_date", { ascending: false }).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_segments").select("id,job_id,business_date,started_at,ended_at,category,source,source_key,origin,destination,distance_mi,duration_minutes,reported_fuel_cost,fuel_gallons")
+      .eq("user_id", userId).order("business_date", { ascending: false }).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_expenses").select("id,job_id,job_ids,business_date,category,amount,review_state,source,notes").eq("user_id", userId).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_fuel_purchases").select("id,business_date,purchased_at,amount,gallons").eq("user_id", userId).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_fuel_allocations").select("segment_id,allocated_cost,method").eq("user_id", userId).order("segment_id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_payments").select("id,job_id,received_on,amount").eq("user_id", userId).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_reconciliations").select("business_date,state,reviewed_at,notes").eq("user_id", userId).order("business_date").range(a, b)),
   ]);
-  const error = rentals.error ?? jobs.error ?? drives.error ?? expenses.error ?? purchases.error ?? allocations.error ?? payments.error;
+  const error = rentals.error ?? jobs.error ?? drives.error ?? expenses.error ?? purchases.error ?? allocations.error ?? payments.error ?? reconciliations.error;
   if (error) throw new Error("Couldn’t load your ledger: " + error.message);
   return Ledger.parse({
     settings, rentals: rentals.data, jobs: jobs.data, drives: drives.data,
-    expenses: expenses.data, purchases: purchases.data, allocations: allocations.data, payments: payments.data,
+    expenses: expenses.data, purchases: purchases.data, allocations: allocations.data, payments: payments.data, reconciliations: reconciliations.data,
   });
 }
 

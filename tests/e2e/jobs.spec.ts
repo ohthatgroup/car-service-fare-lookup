@@ -132,3 +132,62 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   expect(ledger.writes.find(write => write.table === "fl2_segments" && write.method === "POST")?.row)
     .toMatchObject({ business_date: "2026-11-26", source: "manual_car_trip", category: "business_other", distance_mi: 5, duration_minutes: 12, job_id: null });
 });
+
+test("the owner closes out a day against Aximote, then checks transactions, the month, all time and rental payments", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T22:00:00Z"));
+  const ledger = dayLedger();
+  ledger.tables.fl2_reconciliations = [];
+  ledger.tables.fl2_rentals = [{ id: "r1", starts_on: "2026-11-01", ends_before: "2026-12-01", fixed_cost: 2500, planned_hours: 160, hourly_goal: 40, vehicle_name: "Test car", repayment_required: true }];
+  ledger.tables.fl2_expenses?.push({ id: "e2", job_id: null, job_ids: [], business_date: "2026-11-20", category: "other", amount: 500, review_state: "confirmed", source: "rental_payment", notes: "r1" });
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  // Aximote's own record of the day: the same two drives the ledger has.
+  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+    { source_key: "api:v1:a", started_at: "2026-11-26T13:30:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 3.1, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
+    { source_key: "api:v1:b", started_at: "2026-11-26T14:00:00Z", ended_at: "2026-11-26T14:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
+  ] } }));
+  await page.goto("/today");
+
+  // 1. Close out: the pickup drive still needs its job, so Close day waits.
+  await page.getByRole("button", { name: /^Close out/ }).click();
+  const closeout = page.getByRole("dialog", { name: /^Close out/ });
+  await expect(closeout).toContainText("To match");
+  await expect(closeout).toContainText("21.5 mi");
+  await expect(closeout.getByRole("button", { name: "Close day" })).toBeDisabled();
+  await page.screenshot(shot("54-closeout"));
+  await closeout.getByRole("button", { name: /Brooklyn → Brooklyn/ }).click();
+  const drive = page.getByRole("dialog", { name: "Drive" });
+  await drive.getByLabel("Job").selectOption({ label: "Borough Park → JFK" });
+  await drive.getByRole("button", { name: "Save" }).click();
+  await expect(drive).toBeHidden();
+  await expect(closeout).not.toContainText("To match");
+  await closeout.getByRole("button", { name: "Close day" }).click();
+  await expect(closeout).toBeHidden();
+  expect(ledger.writes.find(write => write.table === "fl2_reconciliations")?.row).toMatchObject({ business_date: "2026-11-26", state: "reviewed" });
+  await expect(page.getByRole("button", { name: /^Close out/ })).toContainText("Closed");
+
+  // 2. The day's transactions: two payments and the toll.
+  await page.getByRole("button", { name: /^Transactions/ }).click();
+  const list = page.getByRole("dialog", { name: /Nov 26/ });
+  await expect(list.getByRole("button", { name: /^Payment/ })).toHaveCount(2);
+  await expect(list.getByRole("button", { name: /^Toll/ })).toContainText("−$6.94");
+  await page.screenshot(shot("55-transactions"));
+  await list.getByRole("button", { name: "Close" }).click();
+
+  // 3. The month and all time: what was paid for its jobs, and cash that came in.
+  await page.getByRole("radio", { name: "Month" }).click();
+  await expect(page.getByText("This month, November 2026")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Transactions/ })).toBeVisible();
+  await expect(page.locator("section").filter({ hasText: "Cash received" })).toContainText("$145");
+  await page.getByRole("radio", { name: "All" }).click();
+  await expect(page.locator("section").filter({ hasText: "Cash received" })).toContainText("$145");
+
+  // 4. The rental's payments, from the rental period.
+  await page.getByRole("radio", { name: "Rental" }).click();
+  await page.getByRole("button", { name: /^Paid so far/ }).click();
+  const payments = page.getByRole("dialog", { name: "Test car" });
+  await expect(payments).toContainText("$500");
+  await payments.getByRole("button", { name: /Nov 20/ }).click();
+  await expect(page.getByRole("dialog", { name: "Rental payment" })).toBeVisible();
+});
