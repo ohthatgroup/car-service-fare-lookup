@@ -44,7 +44,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className="min-h-8 rounded-[7px] text-footnote font-medium aria-checked:bg-surface aria-checked:shadow-sm"
+          className="min-h-8 rounded-[7px] text-footnote font-medium aria-checked:bg-segment aria-checked:shadow-sm"
         >
           {option.label}
         </button>

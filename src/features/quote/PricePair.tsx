@@ -3,7 +3,10 @@ import type { OwnRate } from "./ownRate";
 
 export type PricePick = "sheet" | "rate";
 
-/** The sheet price and your rate side by side; the one picked is the one shared and logged. */
+/**
+ * Inside the price card: the sheet price and your rate side by side, each with its take-home. The one picked
+ * is the one shared and logged.
+ */
 export function PricePair({ sheetAmount, own, pick, onPick, onEdit }: {
   sheetAmount: string;
   own: Exclude<OwnRate, { status: "hidden" }>;
@@ -13,49 +16,49 @@ export function PricePair({ sheetAmount, own, pick, onPick, onEdit }: {
 }) {
   const ready = own.status === "ready";
   return (
-    <section className="-mt-3 mb-6">
-      <div role="radiogroup" aria-label="Price to use" className="grid grid-cols-2 gap-3">
-        <Tile
-          label="Fare sheet"
-          amount={sheetAmount}
-          detail={ready && own.sheetTakeHome != null ? "Take-home ≈ " + money(own.sheetTakeHome) : null}
-          checked={pick === "sheet"}
-          onClick={() => onPick("sheet")}
-        />
-        {ready ? (
-          <Tile
-            label="Your rate"
-            amount={money(own.result.fare)}
-            detail={"Take-home ≈ " + money(own.result.takeHome)}
-            checked={pick === "rate"}
-            onClick={() => onPick("rate")}
-          />
-        ) : (
-          <button type="button" onClick={onEdit} disabled={own.status === "loading"} className="flex min-h-24 flex-col items-start justify-center rounded-card bg-surface px-4 py-3 text-left">
-            <span className="text-footnote font-medium text-label-2">Your rate</span>
-            <span className="mt-1 font-semibold text-tint">{own.status === "loading" ? "Loading…" : "Add miles and time"}</span>
-          </button>
-        )}
-      </div>
+    <div role="radiogroup" aria-label="Price to use" className="mt-2 grid grid-cols-2 divide-x divide-separator/60">
+      <Option
+        label="Fare sheet"
+        amount={sheetAmount}
+        detail={ready && own.sheetTakeHome != null ? "Take-home ≈ " + money(own.sheetTakeHome) : null}
+        checked={pick === "sheet"}
+        onClick={() => onPick("sheet")}
+      />
       {ready ? (
-        <button type="button" onClick={onEdit} className="mt-1 min-h-tap px-4 text-subhead font-medium text-tint">Edit miles and time</button>
-      ) : null}
-    </section>
+        <Option
+          label="Your rate"
+          amount={money(own.result.fare)}
+          detail={"Take-home ≈ " + money(own.result.takeHome)}
+          checked={pick === "rate"}
+          onClick={() => onPick("rate")}
+        />
+      ) : (
+        <button type="button" onClick={onEdit} disabled={own.status === "loading"} className="flex min-h-24 flex-col items-start justify-center pl-4 text-left">
+          <span className="text-footnote font-medium text-label-2">Your rate</span>
+          <span className="mt-1 font-semibold text-tint">{own.status === "loading" ? "Loading…" : "Add miles and time"}</span>
+        </button>
+      )}
+    </div>
   );
 }
 
-function Tile({ label, amount, detail, checked, onClick }: { label: string; amount: string; detail: string | null; checked: boolean; onClick: () => void }) {
+function Option({ label, amount, detail, checked, onClick }: { label: string; amount: string; detail: string | null; checked: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={checked}
       onClick={onClick}
-      className="flex min-h-24 flex-col items-start justify-center rounded-card bg-surface px-4 py-3 text-left outline-2 -outline-offset-2 outline-transparent aria-checked:outline-tint"
+      className="group flex min-h-24 flex-col items-start justify-center text-left first:pr-4 last:pl-4"
     >
-      <span className="text-footnote font-medium text-label-2">{label}</span>
-      <span className="mt-0.5 font-rounded text-title2 font-bold tabular-nums">{amount}</span>
-      {detail ? <span className="text-footnote text-label-2 tabular-nums">{detail}</span> : null}
+      <span className="flex items-center gap-1.5 text-footnote font-medium text-label-2 group-aria-checked:text-tint">
+        <span aria-hidden="true" className="grid size-4 place-items-center rounded-full border border-label-3 group-aria-checked:border-tint group-aria-checked:bg-tint">
+          <span className="size-1.5 rounded-full bg-white opacity-0 group-aria-checked:opacity-100" />
+        </span>
+        {label}
+      </span>
+      <span className="mt-1 font-rounded text-[2.5rem] leading-none font-bold tracking-tight tabular-nums text-label-2 group-aria-checked:text-label" aria-live="polite">{amount}</span>
+      {detail ? <span className="mt-1 text-footnote text-label-2 tabular-nums">{detail}</span> : null}
     </button>
   );
 }

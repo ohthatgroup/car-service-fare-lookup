@@ -44,7 +44,7 @@ test("swapping the stops keeps the round trip", async ({ mocked: page }) => {
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$130");
   await page.getByRole("button", { name: "Swap pickup and drop-off" }).click();
-  await expect(price).toContainText("JFK → Borough Park");
+  await expect(page.getByRole("button", { name: /^Pickup\s*JFK/ })).toBeVisible();
   await expect(price).toContainText("$130");
   await expect(page.getByRole("switch", { name: "Round trip" })).toBeChecked();
 });

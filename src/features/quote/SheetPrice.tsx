@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { money, plainPrice } from "../../lib/money";
-import { Section, SwitchRow } from "../../ui";
+import { Row, Section, SwitchRow } from "../../ui";
 import { SuggestRow, SuggestSheet } from "../community";
 import type { Catalog, FareMatch } from "../fares";
 import { airportFee, extrasLines, miniVanAddition, quoteAmount, sheetOptions, sheetQuote, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
-import { useOwnRate, type RateDraft } from "./ownRate";
+import { milesAndTime, useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
 import { PricePair, type PricePick } from "./PricePair";
 import { RateSheet } from "./RateSheet";
@@ -60,10 +60,13 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   };
   return (
     <>
-      <PriceHero amount={amount} caption={caption} route={<>{from} → {to}</>} lines={lines} footnote={match.fare.note} />
-      {own.status === "hidden" ? null : (
-        <PricePair sheetAmount={sheetAmount} own={own} pick={useRate ? "rate" : "sheet"} onPick={setPick} onEdit={edit} />
-      )}
+      <PriceHero
+        amount={amount}
+        caption={caption}
+        lines={lines}
+        footnote={match.fare.note}
+        pair={own.status === "hidden" ? undefined : <PricePair sheetAmount={sheetAmount} own={own} pick={useRate ? "rate" : "sheet"} onPick={setPick} onEdit={edit} />}
+      />
       {own.status === "ready" || own.status === "needsInputs" ? (
         <RateSheet
           key={edits}
@@ -87,8 +90,9 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         onAdjust={onAdjust}
         logFare={own.status === "hidden" ? undefined : useRate ? own.result.fare + extrasTotal : quote.total}
       />
-      {options.any ? (
+      {options.any || own.status === "ready" ? (
         <Section header="Trip">
+          {own.status === "ready" ? <Row label="Miles and time" detail={milesAndTime(own.inputs)} onClick={edit} /> : null}
           {options.hasRT ? (
             <SwitchRow label="Round trip" checked={round} onChange={checked => onChange({ trip: checked ? "round" : "oneway" })} />
           ) : null}

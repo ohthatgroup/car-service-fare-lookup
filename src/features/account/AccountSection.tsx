@@ -11,7 +11,7 @@ export function AccountSection() {
   if (account.status === "loading") return null;
   if (account.status === "signedOut") {
     return (
-      <Section header="Driver" footer={failed ? "Sign-in didn’t start" : undefined}>
+      <Section header="Account" footer={failed ? "Sign-in didn’t start" : undefined}>
         <Row
           label="Sign in with Google"
           tint
@@ -24,11 +24,11 @@ export function AccountSection() {
     );
   }
   return (
-    <Section header="Driver">
+    <Section header="Account">
       <Row label={account.email || "Signed in"} />
       <Row
         label="Sign out"
-        tint
+        danger
         onClick={() => void signOut().finally(() => queryClient.removeQueries({ queryKey: ["ledger"] }))}
       />
     </Section>

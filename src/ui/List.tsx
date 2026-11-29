@@ -20,14 +20,15 @@ type RowProps = {
   onClick?: () => void;
   chevron?: boolean;
   tint?: boolean;
+  danger?: boolean;
 };
 
 /** One list row. With onClick it is a full-width button at least 44 pt tall. */
-export function Row({ label, detail, subtitle, onClick, chevron = !!onClick, tint }: RowProps) {
+export function Row({ label, detail, subtitle, onClick, danger, chevron = !!onClick && !danger, tint }: RowProps) {
   const body = (
     <>
       <span className="min-w-0 flex-1">
-        <span className={"block truncate " + (tint ? "text-tint" : "")}>{label}</span>
+        <span className={"block truncate " + (danger ? "text-red" : tint ? "text-tint" : "")}>{label}</span>
         {subtitle ? <span className="block truncate text-subhead text-label-2">{subtitle}</span> : null}
       </span>
       {detail != null ? <span className="shrink-0 text-label-2 tabular-nums">{detail}</span> : null}

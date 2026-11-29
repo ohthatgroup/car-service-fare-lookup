@@ -28,7 +28,7 @@ export function AddSheet({ open, onClose, ledger, date, onPick }: {
         <Row label="Toll" onClick={() => pick("toll")} />
         <Row label="Parking" onClick={() => pick("parking")} />
         <Row label="Gas receipt" onClick={() => pick("gas")} />
-        {owed ? <Row label="Payment received" detail={owed} onClick={() => pick("payment")} /> : null}
+        {owed ? <Row label="Payment received" detail={owed === 1 ? "1 job" : owed + " jobs"} onClick={() => pick("payment")} /> : null}
         {rental?.repayment_required ? <Row label="Rental payment" onClick={() => pick("rental")} /> : null}
       </Section>
     </Sheet>

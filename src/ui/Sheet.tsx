@@ -9,13 +9,17 @@ export function Sheet({ open, onClose, title, children, trailing }: SheetProps) 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      dialog.focus({ preventScroll: true });
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
     <dialog
       ref={ref}
       className="sheet"
+      tabIndex={-1}
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={event => { if (event.target === ref.current) onClose(); }}

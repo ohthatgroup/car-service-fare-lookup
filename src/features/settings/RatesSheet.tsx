@@ -40,9 +40,11 @@ export function RatesSheet({ open, onClose, settings, onSave }: {
       <Section header="Gas">
         <MoneyField label="Gas price" placeholder={String(CALC_DEFAULTS.gasPrice)} {...field("gasPrice", cleanMoney)} />
         <NumberField label="Miles a gallon" unit="mpg" placeholder={String(CALC_DEFAULTS.mpg)} {...field("mpg")} />
-        <NumberField label="Miles an hour, hourly jobs" unit="mi" placeholder="" {...field("hourlyMiles")} />
         <Row label="Gas per mile" detail={money(rates.fuelPerMile)} />
-        {rates.hourlyFee != null ? <Row label="Gas per hour, hourly jobs" detail={money(rates.hourlyFee)} /> : null}
+      </Section>
+      <Section header="Hourly jobs">
+        <NumberField label="Miles an hour" unit="mi" placeholder="" {...field("hourlyMiles")} />
+        {rates.hourlyFee != null ? <Row label="Gas per hour" detail={money(rates.hourlyFee)} /> : null}
       </Section>
       <Section header="Plan" footer={problem ?? undefined}>
         <NumberField label="Hours a day" unit="hr" placeholder="" {...field("dailyHours")} />

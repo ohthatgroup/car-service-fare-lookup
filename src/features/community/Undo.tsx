@@ -22,7 +22,9 @@ export function CommunityChanges() {
     },
   });
   const community = (catalog.data?.fares ?? []).filter(fare => fare.origin === "community");
-  const undo = async (kind: "fare" | "proposal", id: number) => {
+  const undo = async (kind: "fare" | "proposal", id: number, what: string) => {
+    // Undo changes the price list for every driver, so it asks first, in the phone's own alert.
+    if (!window.confirm(what)) return;
     setProblem(null);
     const { error } = await supabase.rpc("fl_undo_community" as never, { p_kind: kind, p_id: id } as never);
     if (error) {
@@ -35,12 +37,12 @@ export function CommunityChanges() {
   return (
     <Section header="Community changes" footer={problem ?? undefined}>
       {community.map(fare => (
-        <Row key={"f" + fare.id} label={fare.from_place + " → " + fare.to_place} subtitle={"Added " + printedMoney(fare.price)} detail="Undo" onClick={() => void undo("fare", fare.id)} />
+        <Row key={"f" + fare.id} label={fare.from_place + " → " + fare.to_place} subtitle={"Added " + printedMoney(fare.price)} detail="Undo" onClick={() => void undo("fare", fare.id, "Remove " + fare.from_place + " → " + fare.to_place + " from the price list?")} />
       ))}
       {(changes.data ?? []).map(change => (
         <Row key={"p" + change.id} label={change.fare ? change.fare.from_place + " → " + change.fare.to_place : "Price change"}
           subtitle={(change.status === "applied" ? "Changed to " : "Vote: ") + printedMoney(change.new_price)}
-          detail={change.status === "applied" ? "Undo" : "Close vote"} onClick={() => void undo("proposal", change.id)} />
+          detail={change.status === "applied" ? "Undo" : "Close vote"} onClick={() => void undo("proposal", change.id, change.status === "applied" ? "Put back the old price?" : "Close this vote?")} />
       ))}
     </Section>
   );

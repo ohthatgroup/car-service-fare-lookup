@@ -158,7 +158,7 @@ function RentalView({ ledger, date, today, onDate }: ViewProps) {
   const due = unpaidJobs(totals.jobs, ledger);
   return (
     <>
-      <Stepper label={(rental.vehicle_name ? rental.vehicle_name + ", " : "") + rangeLabel(rental.starts_on, last)}
+      <Stepper label={rangeLabel(rental.starts_on, last)}
         onPrev={index > 0 ? () => onDate(rentals[index - 1]?.starts_on ?? date) : undefined}
         onNext={index < rentals.length - 1 ? () => onDate(rentals[index + 1]?.starts_on ?? date) : undefined} />
       <TakeHome
@@ -211,11 +211,24 @@ function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned
       <section className="mb-3 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Take-home">
         <p className="text-subhead text-label-2">{note ? "Estimated take-home" : "Take-home"}</p>
         <p className="mt-1 font-rounded text-[3rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</p>
-        <p className="mt-1.5 text-subhead text-label-2">
-          {hoursLabel(hours) + " worked" + (planned ? " of " + hoursLabel(planned) + " planned" : "")}
-          {hours > 0 ? " · " + money(round(takeHome / hours)) + " an hour" : ""}
-        </p>
-        {note ? <p className="mt-3 text-footnote text-label-2">{note}</p> : null}
+        {note ? (
+          <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Estimated because">
+            {note.split(" · ").map(part => <li key={part} className="rounded-full bg-fill px-2.5 py-0.5 text-footnote text-label-2">{part}</li>)}
+          </ul>
+        ) : null}
+        <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-separator/60 pt-3">
+          <div>
+            <dt className="text-footnote text-label-2">Worked</dt>
+            <dd className="text-headline font-semibold tabular-nums">
+              {hoursLabel(hours)}
+              {planned ? <span className="font-normal text-label-2">{" of " + hoursLabel(planned)}</span> : null}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-footnote text-label-2">Per hour</dt>
+            <dd className="text-headline font-semibold tabular-nums">{hours > 0 ? money(round(takeHome / hours)) : "—"}</dd>
+          </div>
+        </dl>
       </section>
       <Section>
         <Row label="Fares" detail={money(round(gross))} />
@@ -232,7 +245,7 @@ function RentalMoney({ rental, ledger, today }: { rental: RentalRow; ledger: Led
   const paid = rentalPayments(rental, ledger.expenses).reduce((total, row) => total + row.amount, 0);
   const ready = rentalReadyToPay(rental, today, ledger) ?? 0;
   return (
-    <Section header="Rental">
+    <Section header={rental.vehicle_name ?? "Rental"}>
       <Row label="Ready to pay" detail={money(Math.round(ready * 100) / 100)} />
       <Row label="Paid so far" detail={money(paid) + " of " + money(rental.fixed_cost)} />
       <Row label="Car per hour" detail={money(rentalRecoveryRate(rental))} />

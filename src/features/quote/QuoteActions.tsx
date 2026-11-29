@@ -44,7 +44,7 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
   return (
     <>
       {/* A floating glass bar at the bottom, in thumb reach, over the scrolling page. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem+var(--tab-bar,0px))]">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem+var(--tab-bar,0px))]">
         <div className="pointer-events-auto mx-auto max-w-xl">
           {status === "failed" ? (
             <p role="alert" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red">Link didn’t save. Share again.</p>
@@ -56,16 +56,17 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
                 : logged === "sent" ? "Job logged" : "Job saved"}
             </p>
           ) : null}
-          <div className={"grid gap-3 " + (canLog ? "grid-cols-3" : "grid-cols-2")}>
-            <button type="button" onClick={() => setAdjusting(true)} className="glass min-h-13 rounded-full font-semibold text-tint active:scale-[0.97] transition-transform">
+          {/* One glass capsule holding the actions, as an iOS 26 toolbar group; Share is the tinted one. */}
+          <div className="glass flex items-center gap-1 rounded-full p-1">
+            <button type="button" onClick={() => setAdjusting(true)} className="min-h-12 flex-1 rounded-full font-semibold text-tint transition-colors active:bg-fill">
               Adjust
             </button>
             {canLog ? (
-              <button type="button" onClick={() => { setLogged(null); setLogging(count => count + 1); }} className="glass min-h-13 rounded-full font-semibold text-tint active:scale-[0.97] transition-transform">
+              <button type="button" onClick={() => { setLogged(null); setLogging(count => count + 1); }} className="min-h-12 flex-1 rounded-full font-semibold text-tint transition-colors active:bg-fill">
                 Log job
               </button>
             ) : null}
-            <button type="button" onClick={share} className="glass-tint flex min-h-13 items-center justify-center gap-2 rounded-full font-semibold active:scale-[0.97] transition-transform">
+            <button type="button" onClick={share} className="glass-tint flex min-h-12 flex-[1.4] items-center justify-center gap-2 rounded-full font-semibold transition-transform active:scale-[0.97]">
               <ShareIcon className="size-5" />
               {status === "copied" ? "Link copied" : "Share"}
             </button>

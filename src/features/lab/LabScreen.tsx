@@ -38,14 +38,15 @@ function Lab() {
       <PriceHero
         amount={pick === "rate" ? "$" + sampleRate.fare : "$85"}
         caption={"One way · " + (pick === "rate" ? "your rate" : "fare sheet")}
-        route={<>Borough Park → JFK</>}
-      />
-      <PricePair
-        sheetAmount="$85"
-        own={{ status: "ready", result: sampleRate, sheetTakeHome: sampleSheetTakeHome, endsAtHub: true, inputs: SAMPLE_TRIP, from: { kind: "job", date: "2026-11-26" } }}
-        pick={pick}
-        onPick={setPick}
-        onEdit={noop}
+        pair={
+          <PricePair
+            sheetAmount="$85"
+            own={{ status: "ready", result: sampleRate, sheetTakeHome: sampleSheetTakeHome, endsAtHub: true, inputs: SAMPLE_TRIP, from: { kind: "job", date: "2026-11-26" } }}
+            pick={pick}
+            onPick={setPick}
+            onEdit={noop}
+          />
+        }
       />
       <Section header="Switches at rest">
         <SwitchRow label="Off" checked={false} onChange={noop} />

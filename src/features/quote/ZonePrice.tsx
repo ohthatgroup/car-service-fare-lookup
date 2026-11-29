@@ -22,7 +22,7 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
   const owner = useLedger().userId != null;
   return (
     <>
-      <PriceHero amount={amount} caption={label} route={<>{grid.base} · {r} × {c}</>} lines={lines} />
+      <PriceHero amount={amount} caption={label} lines={lines} />
       {quote ? (
         <QuoteActions
           fare={{ from: grid.base, to: label + " · " + r + " × " + c, amount, lines: adjust.shareBreakdown ? lines : [] }}

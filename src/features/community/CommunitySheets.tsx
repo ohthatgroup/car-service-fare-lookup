@@ -110,7 +110,7 @@ export function AddPriceSheet({ open, onClose, catalog, from, to }: { open: bool
       <Section header={pickup + " → " + dropoff} footer={problem ?? undefined}>
         <div className="flex min-h-tap items-center gap-3 px-4">
           <label htmlFor={categoryId} className="flex-1">Category</label>
-          <select id={categoryId} value={category} onChange={event => setCategory(event.target.value)} className="bg-transparent text-right text-tint outline-none">
+          <select id={categoryId} value={category} onChange={event => setCategory(event.target.value)} className="select-ios min-h-tap text-right outline-none">
             {categories.map(option => <option key={option}>{option}</option>)}
           </select>
         </div>

@@ -119,13 +119,13 @@ function TripRow({ proposal, choice, jobs, time, onChange }: {
         <label htmlFor={jobId} className="sr-only">Job</label>
         <select id={jobId} value={choice.kind === "personal" ? "" : (choice.jobId ?? "")} disabled={choice.kind === "personal"}
           onChange={event => onChange({ jobId: event.target.value || null, kind: choice.kind ?? "passenger" })}
-          className="min-h-9 flex-1 rounded-lg bg-fill px-2 text-subhead text-tint disabled:text-label-3">
+          className="select-ios min-h-9 min-w-0 flex-1 rounded-lg bg-fill! pr-6 pl-2.5 text-subhead disabled:text-label-3">
           <option value="">No job</option>
           {jobs.map(job => <option key={job.id} value={job.id}>{[job.pickup, job.destination].filter(Boolean).join(" → ") || "Job"}</option>)}
         </select>
         <label htmlFor={kindId} className="sr-only">Kind of drive</label>
         <select id={kindId} value={choice.kind ?? ""} onChange={event => onChange({ jobId: choice.jobId, kind: (event.target.value || null) as DriveKind | null })}
-          className="min-h-9 flex-1 rounded-lg bg-fill px-2 text-subhead text-tint">
+          className="select-ios min-h-9 min-w-0 flex-1 rounded-lg bg-fill! pr-6 pl-2.5 text-subhead">
           <option value="">Not sure</option>
           {Object.entries(DRIVE_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>

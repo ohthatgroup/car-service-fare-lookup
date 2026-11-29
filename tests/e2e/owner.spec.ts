@@ -24,7 +24,7 @@ test("the owner sees the sheet price and their rate side by side, and shares the
   await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeChecked();
   // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
   await expect(pair.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit miles and time" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Miles and time\s*18\.4 mi · 1 hr 30 min/ })).toBeVisible();
   await page.screenshot(shot("10-owner-price-pair"));
 
   await pair.getByRole("radio", { name: /Your rate/ }).click();

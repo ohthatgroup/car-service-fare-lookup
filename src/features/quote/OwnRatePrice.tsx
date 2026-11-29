@@ -5,7 +5,7 @@ import { AddPriceSheet } from "../community";
 import type { Catalog } from "../fares";
 import { extrasLines, type QuoteLine } from "../pricing";
 import type { Adjustments } from "./adjust";
-import { useOwnRate, type RateDraft } from "./ownRate";
+import { milesAndTime, useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
 import { QuoteActions } from "./QuoteActions";
 import { RateSheet } from "./RateSheet";
@@ -35,15 +35,10 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
   const lines: QuoteLine[] = ready && extras.length ? [{ label: "Your rate", amount: own.result.fare }, ...extras] : [];
   return (
     <>
-      <PriceHero
-        amount={fare == null ? "—" : money(fare)}
-        caption={"One way · your rate" + (ready ? " · take-home ≈ " + money(own.result.takeHome) : "")}
-        route={<>{from} → {to}</>}
-        lines={lines}
-        footnote={ready ? <button type="button" onClick={edit} className="min-h-tap font-medium text-tint">Edit miles and time</button> : undefined}
-      />
+      {ready ? <PriceHero amount={money(fare)} caption={"One way · your rate · take-home ≈ " + money(own.result.takeHome)} lines={lines} /> : null}
       <Section>
-        {ready ? null : <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />}
+        {ready ? <Row label="Miles and time" detail={milesAndTime(own.inputs)} onClick={edit} />
+          : <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />}
         <Row label="Add this price" tint onClick={() => setAdding(true)} />
       </Section>
       <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} />

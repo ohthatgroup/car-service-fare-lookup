@@ -70,3 +70,11 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft }: {
     from: !typed && past ? { kind: "job", date: past.jobDate } : { kind: "typed" },
   };
 }
+
+/** "23.4 mi · 1 hr 30 min": the miles and time your rate uses, for its row. */
+export function milesAndTime(inputs: RateDraft): string | undefined {
+  if (!((inputs.miles ?? 0) > 0) || !((inputs.hours ?? 0) > 0)) return undefined;
+  const minutes = Math.round((inputs.hours ?? 0) * 60);
+  const time = minutes >= 60 ? Math.floor(minutes / 60) + " hr" + (minutes % 60 ? " " + (minutes % 60) + " min" : "") : minutes + " min";
+  return Math.round((inputs.miles ?? 0) * 10) / 10 + " mi · " + time;
+}

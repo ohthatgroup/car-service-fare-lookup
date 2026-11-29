@@ -2,16 +2,27 @@ import type { ReactNode } from "react";
 import { money } from "../../lib/money";
 import type { QuoteLine } from "../pricing";
 
-/** The number the driver reads out or sends: large, rounded, tabular figures. */
-export function PriceHero({ amount, caption, route, lines, footnote }: {
-  amount: string; caption: string; route: ReactNode; lines?: QuoteLine[]; footnote?: ReactNode;
+/**
+ * The number the driver reads out or sends: large, rounded, tabular figures. For the owner, `pair` (the
+ * sheet price and their rate side by side) takes the single amount's place.
+ */
+export function PriceHero({ amount, caption, lines, footnote, pair }: {
+  amount: string; caption: string; lines?: QuoteLine[]; footnote?: ReactNode; pair?: ReactNode;
 }) {
   const breakdown = (lines ?? []).filter(line => line.label !== "List price");
   return (
-    <section className="mb-6 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Price">
-      <p className="text-subhead text-label-2">{route}</p>
-      <p className="mt-1 font-rounded text-[3.5rem] leading-none font-bold tracking-tight tabular-nums" aria-live="polite">{amount}</p>
-      <p className="mt-1.5 text-subhead font-medium text-label-2">{caption}</p>
+    <section className="mb-6 rounded-card bg-surface px-5 pt-4 pb-4" aria-label="Price">
+      {pair ? (
+        <>
+          <p className="text-subhead font-medium text-label-2">{caption}</p>
+          {pair}
+        </>
+      ) : (
+        <>
+          <p className="font-rounded text-[3.5rem] leading-none font-bold tracking-tight tabular-nums" aria-live="polite">{amount}</p>
+          <p className="mt-1.5 text-subhead font-medium text-label-2">{caption}</p>
+        </>
+      )}
       {breakdown.length > 1 ? (
         <dl className="mt-4 border-t border-separator/60 pt-3 text-subhead">
           {breakdown.map(line => (

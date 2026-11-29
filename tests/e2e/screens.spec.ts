@@ -105,7 +105,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("radiogroup", { name: "Price to use" })).toBeVisible();
       await snap(page, "20-owner-price");
       await snap(page, "20-owner-price-full", true);
-      await page.getByRole("button", { name: "Edit miles and time" }).click();
+      await page.getByRole("button", { name: /^Miles and time/ }).click();
       await expect(page.getByRole("dialog", { name: "Your rate" })).toBeVisible();
       await snap(page, "21-rate-sheet");
 

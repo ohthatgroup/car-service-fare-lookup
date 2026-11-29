@@ -20,6 +20,12 @@ persistQueryClientSubscribe(persistOptions);
 
 startAccount();
 
+// Focus rings show for keyboard use only (see styles.css): remember whether the last input was a touch or a key.
+const html = document.documentElement;
+html.dataset.input = "pointer";
+addEventListener("pointerdown", () => { html.dataset.input = "pointer"; }, { capture: true, passive: true });
+addEventListener("keydown", event => { if (event.key === "Tab" || event.key.startsWith("Arrow")) html.dataset.input = "keyboard"; }, { capture: true });
+
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 createRoot(root).render(
