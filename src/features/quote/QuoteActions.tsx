@@ -32,18 +32,23 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
   };
   return (
     <>
-      <div className="-mt-3 mb-6 grid grid-cols-2 gap-3">
-        <button type="button" onClick={share} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-tint font-semibold text-white active:opacity-70">
-          <ShareIcon className="size-5" />
-          {status === "copied" ? "Link copied" : "Share"}
-        </button>
-        <button type="button" onClick={() => setAdjusting(true)} className="min-h-12 rounded-xl bg-tint/15 font-semibold text-tint active:opacity-70">
-          Adjust
-        </button>
+      {/* A floating glass bar at the bottom, in thumb reach, over the scrolling page. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        <div className="pointer-events-auto mx-auto max-w-xl">
+          {status === "failed" ? (
+            <p role="alert" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red">The link didn’t save, so it won’t open. Share it again.</p>
+          ) : null}
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => setAdjusting(true)} className="glass min-h-13 rounded-full font-semibold text-tint active:scale-[0.97] transition-transform">
+              Adjust
+            </button>
+            <button type="button" onClick={share} className="glass-tint flex min-h-13 items-center justify-center gap-2 rounded-full font-semibold active:scale-[0.97] transition-transform">
+              <ShareIcon className="size-5" />
+              {status === "copied" ? "Link copied" : "Share"}
+            </button>
+          </div>
+        </div>
       </div>
-      {status === "failed" ? (
-        <p role="alert" className="-mt-3 mb-6 px-4 text-footnote text-red">The link didn’t save, so it won’t open. Share it again.</p>
-      ) : null}
       <AdjustSheet
         open={adjusting}
         onClose={() => setAdjusting(false)}

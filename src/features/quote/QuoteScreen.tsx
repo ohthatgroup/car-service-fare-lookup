@@ -28,7 +28,7 @@ export function QuoteScreen({ search, onSearch }: Props) {
     <Screen
       title="Quote"
       trailing={
-        <button type="button" onClick={() => setAbout(true)} aria-label="About these prices" className="grid size-tap place-items-center text-tint">
+        <button type="button" onClick={() => setAbout(true)} aria-label="About these prices" className="glass grid size-tap place-items-center rounded-full text-tint">
           <Info className="size-6" />
         </button>
       }
