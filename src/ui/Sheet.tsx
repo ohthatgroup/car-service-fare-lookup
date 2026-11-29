@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Close } from "./icons";
 
 type SheetProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; trailing?: ReactNode; closeLabel?: string };
 
@@ -26,12 +27,14 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
     >
       {/* One scroll area, so the list slides under the frosted header as on iOS. */}
       <div className="max-h-[inherit] overflow-y-auto overscroll-contain">
-        <div className="material-bar sticky top-0 z-10 px-4 pb-1">
-          <div className="mx-auto pt-1.5 pb-0.5"><div className="mx-auto h-1.5 w-9 rounded-full bg-label-3" aria-hidden="true" /></div>
+        <div className="material-bar sticky top-0 z-10 px-4 pt-3 pb-1">
           <div className="flex min-h-tap items-center gap-2">
-            <button type="button" onClick={onClose} className="min-h-tap min-w-tap text-left text-tint">{closeLabel}</button>
+            {/* The sheet can't be dragged, so it has no grabber; a round X closes it, as on iOS. */}
+            <button type="button" onClick={onClose} aria-label={closeLabel} className="grid size-10 shrink-0 place-items-center rounded-full bg-fill text-label-2 active:opacity-70">
+              <Close className="size-5" />
+            </button>
             <h2 id={titleId} className="flex-1 truncate text-center text-headline font-semibold">{title}</h2>
-            <span className="flex min-w-tap items-center justify-end">{trailing}</span>
+            <span className="flex min-w-10 items-center justify-end">{trailing}</span>
           </div>
         </div>
         <div className="px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1rem)]">{children}</div>

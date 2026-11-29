@@ -39,11 +39,13 @@ export function AddSheet({ open, onClose, ledger, date, onPick, onDrives, onOthe
 }
 
 /** The form for one kind of entry. Saved to the phone first, then sent, so it works with no signal. */
-export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, today, jobId: forJob }: {
-  kind: AddKind | null; onClose: () => void; ledger: Ledger; userId: string; date: string; today: string; jobId?: string;
+export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, today, jobId: forJob, rentalId }: {
+  kind: AddKind | null; onClose: () => void; ledger: Ledger; userId: string; date: string; today: string; jobId?: string; rentalId?: string;
 }) {
   const outbox = useOutbox();
   const dueFor = forJob ? unpaidJobs(ledger.jobs, ledger).find(entry => entry.job.id === forJob) : undefined;
+  // From a rental's own payments, the payment is for that rental, whatever its date.
+  const forRental = rentalId ? ledger.rentals.find(row => row.id === rentalId) : undefined;
   const [amount, setAmount] = useState(kind === "payment" && dueFor && dueFor.due > 0 ? String(dueFor.due) : "");
   const [gallons, setGallons] = useState("");
   const [date, setDate] = useState(initialDate);
@@ -54,7 +56,7 @@ export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, t
   const dateId = useId();
   if (!kind) return null;
   const dayJobs = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
-  const rental = rentalOn(ledger.rentals, date);
+  const rental = forRental ?? rentalOn(ledger.rentals, date);
 
   const save = () => {
     const value = parseFloat(amount);

@@ -1,5 +1,5 @@
 // Take-home, hours and costs for a day or a period, ported from the old app (tdDay, homePeriodLedger,
-// homePeriodTotals, rentalReadyToPay, unpaidTrips). tests/unit/today.parity.test.ts checks these against
+// homePeriodTotals, unpaidTrips). tests/unit/today.parity.test.ts checks these against
 // the old app's own answers. One change, by the owner's decision: take-home is always given, with the
 // parts that are estimates or missing listed, instead of staying blank until every part is confirmed. So a job
 // or drive on the week's first or last day with no time to place it is counted by its date (no one works over
@@ -156,19 +156,6 @@ export function periodTotals({ ledger, uncertain }: ReturnType<typeof periodLedg
     missing,
     receipts: sum(ledger.purchases as PurchaseRow[], row => row.amount),
   };
-}
-
-/** Cash from the rental period that can go to the rental now: collected, less costs and payments made, up to what's owed. */
-export function rentalReadyToPay(rental: RentalRow, cutoff: string, ledger: Ledger, paid = sum(
-  ledger.expenses.filter(row => row.source === RENTAL_PAYMENT && row.notes === rental.id && row.business_date <= cutoff), row => row.amount,
-)): number | null {
-  if (!rental.repayment_required) return null;
-  const during = (date: string | null) => !!date && date >= rental.starts_on && date < rental.ends_before && date <= cutoff;
-  const jobs = ledger.jobs.filter(row => during(row.business_date) && row.status === "completed");
-  const dates = new Set([...jobs, ...ledger.expenses.filter(row => during(row.business_date)), ...ledger.drives.filter(row => during(row.business_date))].map(row => row.business_date));
-  const operating = [...dates].reduce((total, day) => total + dayTotals(day, ledger).operatingCost, 0);
-  const collected = sum(ledger.payments.filter(row => during(row.received_on)), row => row.amount);
-  return Math.max(0, Math.min(rental.fixed_cost - paid, collected - operating - paid));
 }
 
 /** Rental payments made toward one rental. */

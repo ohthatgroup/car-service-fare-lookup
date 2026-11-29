@@ -2,7 +2,7 @@
 // answers for tests/fixtures/ledger.json (see generate-legacy-ledger.cjs).
 import { describe, expect, test } from "vitest";
 import { Ledger } from "../../src/features/ledger";
-import { dayTotals, periodLedger, periodTotals, rentalReadyToPay, unpaidJobs, workWeekDates } from "../../src/features/today/totals";
+import { dayTotals, periodLedger, periodTotals, unpaidJobs, workWeekDates } from "../../src/features/today/totals";
 import fixture from "../fixtures/ledger.json";
 import legacy from "../fixtures/legacy-ledger.json";
 
@@ -44,14 +44,6 @@ describe("a period adds up as in the old app", () => {
       purchases: ids(selected.ledger.purchases), drives: ids(selected.ledger.drives), expenses: ids(selected.ledger.expenses),
     }).toEqual({ ...old, hours: close(old.hours), operating: close(old.operating), rentalCost: close(old.rentalCost) });
   });
-});
-
-test("cash ready for the rental matches the old app", () => {
-  const rental = ledger.rentals.find(row => row.id === "r1");
-  if (!rental) throw new Error("fixture rental missing");
-  for (const { cutoff, paid, result } of legacy.ready) {
-    expect(close(paid == null ? rentalReadyToPay(rental, cutoff, ledger) : rentalReadyToPay(rental, cutoff, ledger, paid)), cutoff + " " + paid).toBe(close(result));
-  }
 });
 
 test("money to collect matches the old app", () => {

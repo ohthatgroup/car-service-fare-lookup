@@ -13,15 +13,16 @@ import { normalize, type Layer, type Open } from "./layers";
 import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./TransactionsSheet";
 import { rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
-import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalReadyToPay, unpaidJobs, workWeekDates } from "./totals";
+import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, unpaidJobs, workWeekDates } from "./totals";
 import { useWorkWeek } from "./zmanim";
+import { CollectCard, MoneyPair, RentalCard, TakeHome } from "./cards";
 
-export type TodayView = "day" | "week" | "month" | "rental" | "all";
+export type TodayView = "day" | "week" | "rental" | "all";
 export type TodaySearch = { v?: TodayView; d?: string };
 /** What a tap on Today opens. */
 export type Target = Layer;
 
-/** Take-home for the day, the work week, the month, the rental period or all time, always shown, with what's estimated said plainly. */
+/** Take-home for the day, the work week, the rental period or all time, always shown, with what's estimated said plainly. */
 export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearch: (next: TodaySearch) => void }) {
   const ledger = useLedger();
   const outbox = useOutbox();
@@ -76,7 +77,7 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen 
       );
     }
     case "entry":
-      return <EntrySheet kind={layer.entry} jobId={layer.jobId} onClose={onClose} ledger={ledger} userId={userId} date={layer.date} today={today} />;
+      return <EntrySheet kind={layer.entry} jobId={layer.jobId} rentalId={layer.rentalId} onClose={onClose} ledger={ledger} userId={userId} date={layer.date} today={today} />;
     case "payment":
       return <PaymentEditSheet payment={layer.payment} userId={userId} today={today} onClose={onClose} />;
     case "cost":
@@ -95,7 +96,7 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen 
       return <TransactionsSheet title={layer.title} start={layer.start} end={layer.end} ledger={ledger} onClose={onClose} onOpen={onOpen} />;
     case "rentalPayments": {
       const rental = ledger.rentals.find(row => row.id === layer.rentalId);
-      return rental ? <RentalPaymentsSheet rental={rental} ledger={ledger} onClose={onClose} onOpen={onOpen} /> : null;
+      return rental ? <RentalPaymentsSheet rental={rental} ledger={ledger} today={today} onClose={onClose} onOpen={onOpen} /> : null;
     }
   }
 }
@@ -107,7 +108,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
   const view = search.v ?? "day";
   const date = search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today;
   const onDate = (d: string) => onSearch({ ...search, d: d === today ? undefined : d });
-  // The period is chosen from the title of the period shown, so the five choices stay out of sight until wanted.
+  // The period is chosen from the title of the period shown, so the four choices stay out of sight until wanted.
   const period = (title: string) => (
     <PullDown label="Period" title={title} value={view} options={PERIODS} onChange={value => onSearch({ v: value === "day" ? undefined : value, d: search.d })} />
   );
@@ -129,9 +130,8 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
       {props ? (
         view === "day" ? <DayView {...props} />
           : view === "week" ? <WeekView {...props} />
-            : view === "month" ? <MonthView {...props} />
-              : view === "rental" ? <RentalView {...props} />
-                : <AllView {...props} />
+            : view === "rental" ? <RentalView {...props} />
+              : <AllView {...props} />
       ) : (
         <p className="px-4 py-8 text-center text-label-2">{status}</p>
       )}
@@ -142,7 +142,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
 type ViewProps = { ledger: Ledger; date: string; today: string; onDate: (date: string) => void; onOpen?: (target: Target) => void; period: (title: string) => ReactNode };
 
 const PERIODS = [
-  { value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "rental", label: "Rental" }, { value: "all", label: "All" },
+  { value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "rental", label: "Rental period" }, { value: "all", label: "All time" },
 ] as const;
 
 function DayView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
@@ -158,7 +158,6 @@ function DayView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         gross={day.gross}
         costs={day.operatingCost}
         car={day.carCost}
-        carDetail={carDetail(day.carEntries)}
         hours={day.hours}
         planned={ledger.settings.dailyHours ?? null}
       />
@@ -187,7 +186,6 @@ function WeekView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         gross={totals.gross}
         costs={totals.operating}
         car={totals.carCost}
-        carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
         hours={totals.hours}
         planned={ledger.settings.weeklyHours ?? null}
       />
@@ -195,38 +193,6 @@ function WeekView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
       <Money ledger={ledger} jobs={totals.jobs} start={start} end={end} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
       <More ledger={ledger} title={rangeLabel(start, end)} start={start} end={end} onOpen={onOpen} />
-    </>
-  );
-}
-
-/** A calendar month, as the old Money screen's month periods. */
-function MonthView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
-  const start = date.slice(0, 8) + "01";
-  const end = dateOffset(dateOffset(start, 32).slice(0, 8) + "01", -1);
-  const totals = periodTotals(periodLedger({ start, end }, ledger));
-  const due = unpaidJobs(totals.jobs, ledger);
-  const name = dayLabel(start, { month: "long", year: "numeric" });
-  const current = start <= today && today <= end;
-  // The plan is the planned hours of the rental periods the month touches, as the old app's periods did.
-  const planned = ledger.rentals.filter(rental => rental.starts_on <= end && rental.ends_before > start).reduce((total, rental) => total + rental.planned_hours, 0);
-  return (
-    <>
-      <Stepper period={period} title={current ? "This month, " + dayLabel(start, { month: "long" }) : name}
-        onPrev={() => onDate(dateOffset(start, -1).slice(0, 8) + "01")} onNext={end < today ? () => onDate(dateOffset(end, 1)) : undefined} />
-      <TakeHome
-        takeHome={totals.takeHome}
-        note={missingLabel(totals.missing, totals.days.reduce((n, day) => n + day.unmatched.length, 0), totals.fuelEstimate > 0)}
-        gross={totals.gross}
-        costs={totals.operating}
-        car={totals.carCost}
-        carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
-        hours={totals.hours}
-        planned={planned || null}
-      />
-      <Collect due={due} onOpen={onOpen} />
-      <Money ledger={ledger} jobs={totals.jobs} start={start} end={end} />
-      <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
-      <More ledger={ledger} title={name} start={start} end={end} onOpen={onOpen} />
     </>
   );
 }
@@ -245,7 +211,6 @@ function AllView({ ledger, onOpen, period }: ViewProps) {
         gross={totals.gross}
         costs={totals.operating}
         car={totals.carCost}
-        carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
         hours={totals.hours}
         planned={planned || null}
       />
@@ -263,7 +228,7 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
   if (!rental) {
     return (
       <>
-        <Stepper period={period} title="Rental" />
+        <Stepper period={period} title="Rental period" />
         <p className="px-4 py-8 text-center text-label-2">No rental periods</p>
       </>
     );
@@ -289,7 +254,6 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
         gross={totals.gross}
         costs={costs}
         car={totals.carCost}
-        carDetail={carDetail(totals.days.flatMap(day => day.carEntries))}
         hours={totals.hours}
         planned={rental.planned_hours}
         extra={
@@ -297,18 +261,13 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
             subtitle={"Estimate " + money(Math.round(totals.fuelEstimate * 100) / 100)} />
         }
       />
-      <RentalMoney rental={rental} ledger={ledger} today={today} onOpen={onOpen} />
+      <RentalMoney rental={rental} ledger={ledger} recovered={totals.carCost} onOpen={onOpen} />
       <Collect due={due} onOpen={onOpen} />
       <Money ledger={ledger} jobs={totals.jobs} start={rental.starts_on} end={last} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
       <More ledger={ledger} title={rangeLabel(rental.starts_on, last)} start={rental.starts_on} end={last} onOpen={onOpen} />
     </>
   );
-}
-
-function carDetail(entries: { rate: number | null; minutes: number }[]): string | undefined {
-  const rates = [...new Set(entries.filter(entry => entry.rate != null && entry.minutes).map(entry => entry.rate))];
-  return rates.length === 1 && rates[0] != null ? money(rates[0]) + " an hour" : undefined;
 }
 
 function Stepper({ title, period, onPrev, onNext }: { title: string; period: ViewProps["period"]; onPrev?: () => void; onNext?: () => void }) {
@@ -326,57 +285,13 @@ function Stepper({ title, period, onPrev, onNext }: { title: string; period: Vie
   );
 }
 
-function TakeHome({ takeHome, note, gross, costs, car, carDetail, hours, planned, extra }: {
-  takeHome: number; note: string | null; gross: number; costs: number; car: number; carDetail?: string;
-  hours: number; planned: number | null; extra?: ReactNode;
-}) {
-  const round = (n: number) => Math.round(n * 100) / 100;
-  return (
-    <>
-      <section className="mb-3 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Take-home">
-        <p className="text-subhead text-label-2">{note ? "Estimated take-home" : "Take-home"}</p>
-        <p className="mt-1 font-rounded text-[3rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</p>
-        {note ? (
-          <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Estimated because">
-            {note.split(" · ").map(part => <li key={part} className="rounded-full bg-fill px-2.5 py-0.5 text-footnote text-label-2">{part}</li>)}
-          </ul>
-        ) : null}
-        <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-separator/60 pt-3">
-          <div>
-            <dt className="text-footnote text-label-2">Worked</dt>
-            <dd className="text-headline font-semibold tabular-nums">{hoursLabel(hours)}</dd>
-            {planned ? (
-              <dd className="mt-1.5 h-1 overflow-hidden rounded-full bg-fill" role="img" aria-label={"of " + hoursLabel(planned) + " planned"}>
-                <span className="block h-full rounded-full bg-tint" style={{ width: Math.min(100, (hours / planned) * 100) + "%" }} />
-              </dd>
-            ) : null}
-          </div>
-          <div>
-            <dt className="text-footnote text-label-2">Per hour</dt>
-            <dd className="text-headline font-semibold tabular-nums">{hours > 0 ? money(round(takeHome / hours)) : "—"}</dd>
-          </div>
-        </dl>
-      </section>
-      <Section>
-        <Row label="Fares" detail={money(round(gross))} />
-        <Row label="Gas, tolls and parking" detail={"−" + money(round(costs))} />
-        <Row label="Car" subtitle={carDetail} detail={"−" + money(round(car))} />
-        {extra}
-      </Section>
-    </>
-  );
-}
-
-function RentalMoney({ rental, ledger, today, onOpen }: { rental: RentalRow; ledger: Ledger; today: string; onOpen?: Open }) {
+/** The rental: what the car has recovered at its hourly cost, what's been paid, and the hourly cost itself. */
+function RentalMoney({ rental, ledger, recovered, onOpen }: { rental: RentalRow; ledger: Ledger; recovered: number; onOpen?: Open }) {
   if (!rental.repayment_required) return null;
   const paid = rentalPayments(rental, ledger.expenses).reduce((total, row) => total + row.amount, 0);
-  const ready = rentalReadyToPay(rental, today, ledger) ?? 0;
   return (
-    <Section header={rental.vehicle_name ?? "Rental"}>
-      <Row label="Ready to pay" detail={money(Math.round(ready * 100) / 100)} />
-      <Row label="Paid so far" detail={money(paid) + " of " + money(rental.fixed_cost)} onClick={onOpen ? () => onOpen({ kind: "rentalPayments", rentalId: rental.id }) : undefined} />
-      <Row label="Car per hour" detail={money(rentalRecoveryRate(rental))} />
-    </Section>
+    <RentalCard name={rental.vehicle_name ?? "Rental"} recovered={recovered} paid={paid} total={rental.fixed_cost} perHour={rentalRecoveryRate(rental)}
+      onOpen={onOpen ? () => onOpen({ kind: "rentalPayments", rentalId: rental.id }) : undefined} />
   );
 }
 
@@ -384,12 +299,11 @@ function Collect({ due, onOpen }: { due: ReturnType<typeof unpaidJobs>; onOpen?:
   if (!due.length) return null;
   const total = due.reduce((sum, entry) => sum + entry.due, 0);
   return (
-    <Section header="To collect">
+    <CollectCard total={total}>
       {due.map(({ job, due: amount }) => (
         <Row key={job.id} label={jobRoute(job)} subtitle={dayLabel(job.business_date)} detail={money(amount)} onClick={onOpen ? () => onOpen({ kind: "job", id: job.id }) : undefined} />
       ))}
-      {due.length > 1 ? <Row label="Total" detail={money(Math.round(total * 100) / 100)} /> : null}
-    </Section>
+    </CollectCard>
   );
 }
 
@@ -444,13 +358,7 @@ function Money({ ledger, jobs, start, end }: { ledger: Ledger; jobs: Ledger["job
   const cash = ledger.payments.filter(row => !!row.received_on && (!start || row.received_on >= start) && (!end || row.received_on <= end))
     .reduce((total, row) => total + row.amount, 0);
   if (!paid && !cash) return null;
-  const round = (n: number) => Math.round(n * 100) / 100;
-  return (
-    <Section>
-      <Row label="Paid" detail={money(round(paid))} />
-      <Row label="Cash received" detail={money(round(cash))} />
-    </Section>
-  );
+  return <MoneyPair paid={paid} cash={cash} />;
 }
 
 /** The period's transactions, and for a day, closing it out against Aximote. */

@@ -4,7 +4,7 @@ import type { AddKind } from "./AddSheet";
 /** Everything Today can open, as sheets stacked one on another: the newest is on top. */
 export type Layer =
   | { kind: "job"; id: string }
-  | { kind: "entry"; entry: AddKind; jobId?: string; date: string }
+  | { kind: "entry"; entry: AddKind; jobId?: string; rentalId?: string; date: string }
   | { kind: "payment"; payment: PaymentRow }
   | { kind: "cost"; expense: ExpenseRow }
   | { kind: "dayCost"; cost: DayCost; date: string }

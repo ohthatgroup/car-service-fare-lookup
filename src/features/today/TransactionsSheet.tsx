@@ -1,5 +1,5 @@
 import { money } from "../../lib/money";
-import { Row, Section, Sheet } from "../../ui";
+import { Plus, Row, Section, Sheet } from "../../ui";
 import type { Ledger, RentalRow } from "../ledger";
 import { dayLabel, rangeLabel } from "./format";
 import { expenseJobIds, route } from "./JobSheet";
@@ -58,12 +58,20 @@ export function TransactionsSheet({ title, start, end, ledger, onClose, onOpen }
   );
 }
 
-/** A rental's payments, newest first. Each opens to change or remove it. */
-export function RentalPaymentsSheet({ rental, ledger, onClose, onOpen }: { rental: RentalRow; ledger: Ledger; onClose: () => void; onOpen: Open }) {
+/** A rental's payments, newest first. Each opens to change or remove it; the one action adds a payment. */
+export function RentalPaymentsSheet({ rental, ledger, today, onClose, onOpen }: {
+  rental: RentalRow; ledger: Ledger; today: string; onClose: () => void; onOpen: Open;
+}) {
   const rows = [...rentalPayments(rental, ledger.expenses)].sort((a, b) => b.business_date.localeCompare(a.business_date));
   const paid = rows.reduce((total, row) => total + row.amount, 0);
   return (
-    <Sheet open onClose={onClose} closeLabel="Close" title={rental.vehicle_name ?? "Rental payments"}>
+    <Sheet open onClose={onClose} closeLabel="Close" title={rental.vehicle_name ?? "Rental payments"}
+      trailing={(
+        <button type="button" aria-label="Add a payment" onClick={() => onOpen({ kind: "entry", entry: "rental", rentalId: rental.id, date: today })}
+          className="grid size-10 place-items-center rounded-full bg-fill text-tint active:opacity-70">
+          <Plus className="size-5" />
+        </button>
+      )}>
       <Section header={rangeLabel(rental.starts_on, dateOffset(rental.ends_before, -1))}>
         <Row label="Paid" detail={money(paid) + " of " + money(rental.fixed_cost)} />
       </Section>

@@ -19,7 +19,7 @@ const rootRoute = createRootRoute({
 });
 
 const TodaySearchSchema = z.object({
-  v: z.enum(["day", "week", "month", "rental", "all"]).optional().catch(undefined),
+  v: z.enum(["day", "week", "rental", "all"]).optional().catch(undefined),
   d: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
 });
 

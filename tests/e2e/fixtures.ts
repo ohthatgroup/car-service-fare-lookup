@@ -116,7 +116,7 @@ export { expect } from "@playwright/test";
 
 /** Opens the quote's More menu and picks an item, as a driver would. */
 /** Today's period is picked from the menu under the date. */
-export async function period(page: Page, name: "Day" | "Week" | "Month" | "Rental" | "All") {
+export async function period(page: Page, name: "Day" | "Week" | "Rental period" | "All time") {
   await page.getByRole("button", { name: /^Period/ }).click();
   await page.getByRole("menuitemradio", { name }).click();
 }
