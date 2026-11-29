@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Outlet, useNavigate } from "@tanstack/react-router";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
+import { parseSearch, stringifySearch } from "./searchParams";
 
 const rootRoute = createRootRoute({ component: () => <Outlet /> });
 
@@ -19,7 +20,12 @@ const quoteRoute = createRoute({
   },
 });
 
-export const router = createRouter({ routeTree: rootRoute.addChildren([quoteRoute]), defaultPreload: "intent" });
+export const router = createRouter({
+  routeTree: rootRoute.addChildren([quoteRoute]),
+  defaultPreload: "intent",
+  parseSearch,
+  stringifySearch,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

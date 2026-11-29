@@ -34,8 +34,9 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
 });
 
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
-  await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round");
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("$130");
+  await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round&mv=1");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
+  await expect(page.getByRole("switch", { name: /Mini van/ })).toBeChecked();
 });
 
 test("swapping the stops keeps the round trip", async ({ mocked: page }) => {
