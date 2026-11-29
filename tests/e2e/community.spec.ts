@@ -40,7 +40,7 @@ test("a driver votes on an open change, and the same vote again takes it back", 
   await page.goto("/?f=Borough%20Park&t=JFK");
   await page.getByRole("button", { name: /Price vote/ }).click();
   const sheet = page.getByRole("dialog", { name: "Suggest a price" });
-  const agree = sheet.getByRole("button", { name: "Agree" });
+  const agree = sheet.getByRole("button", { name: "Agree", exact: true });
   await agree.click();
   await expect(agree).toHaveAttribute("aria-pressed", "true");
   await expect(sheet).toContainText("4 of 10");

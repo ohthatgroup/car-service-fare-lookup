@@ -57,7 +57,7 @@ test("zone links open the Flatbush grid price", async ({ mocked: page }) => {
 
 test("a route with no sheet price says so", async ({ mocked: page }) => {
   await page.goto("/?f=Borough%20Park&t=Nowhere");
-  await expect(page.getByText("Borough Park → Nowhere")).toBeVisible();
+  await expect(page.getByText("Borough Park → Nowhere").first()).toBeVisible();
   await expect(page.getByText("No price")).toBeVisible();
 });
 

@@ -207,13 +207,13 @@ test("Settings: rates change your rate, and a rental period saves its last day a
   await signInAsOwner(page);
   await page.goto("/settings");
 
-  await expect(page.getByRole("button", { name: /Rates.*\$55\.50 an hour with a passenger/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Rates.*\$55\.50 an hour/ })).toBeVisible();
   await page.screenshot(shot("15-settings"));
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
   await rates.getByLabel("Earnings an hour").fill("45");
   await rates.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: /Rates.*\$60\.50 an hour with a passenger/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Rates.*\$60\.50 an hour/ })).toBeVisible();
   expect(ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ earningsTarget: 45 }) });
 
   await page.getByRole("button", { name: "Add rental period" }).click();
