@@ -11,7 +11,7 @@ import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from
 import { JobSheet, route as jobRoute } from "./JobSheet";
 import { normalize, type Layer, type Open } from "./layers";
 import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./TransactionsSheet";
-import { rentalRecoveryRate } from "../pricing";
+import { rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
 import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, unpaidJobs, workWeekDates } from "./totals";
 import { useWorkWeek } from "./zmanim";
@@ -285,12 +285,14 @@ function Stepper({ title, period, onPrev, onNext }: { title: string; period: Vie
   );
 }
 
-/** The rental: what the car has recovered at its hourly cost, what's been paid, and the hourly cost itself. */
+/** The rental: what the car has recovered at its hourly cost (or cost so far, by the day), what's been paid, and the rate itself. */
 function RentalMoney({ rental, ledger, recovered, onOpen }: { rental: RentalRow; ledger: Ledger; recovered: number; onOpen?: Open }) {
   if (!rental.repayment_required) return null;
   const paid = rentalPayments(rental, ledger.expenses).reduce((total, row) => total + row.amount, 0);
+  const byDay = ledger.settings.carRecovery === "day";
   return (
-    <RentalCard name={rental.vehicle_name ?? "Rental"} recovered={recovered} paid={paid} total={rental.fixed_cost} perHour={rentalRecoveryRate(rental)}
+    <RentalCard name={rental.vehicle_name ?? "Rental"} recovered={recovered} paid={paid} total={rental.fixed_cost} byDay={byDay}
+      perHour={byDay ? rentalDailyRate(rental) : rentalRecoveryRate(rental)}
       onOpen={onOpen ? () => onOpen({ kind: "rentalPayments", rentalId: rental.id }) : undefined} />
   );
 }

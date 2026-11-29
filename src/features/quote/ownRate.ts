@@ -1,6 +1,6 @@
 import { placeKey, type Catalog } from "../fares";
 import { prefillFromJobs, rentalOn, todayNY, useLedger, type Ledger, type RateInputs } from "../ledger";
-import { calcFare, calcRates, type CalcResult } from "../pricing";
+import { calcFare, calcRates, round2, type CalcResult } from "../pricing";
 
 /** What the driver typed for this route; any field left out falls back to the last job on the route. */
 export type RateDraft = Partial<RateInputs> & { waitHours?: number; tolls?: number; parking?: number; returnTolls?: number; pricing?: "trip" | "hourly" };
@@ -68,7 +68,15 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
   };
   const result = calcFare(trip, settings, rental, hub);
   const waited = { ...trip, waitHours: (Number(trip.waitHours) || 0) + waitHours };
-  const at = (fare: number) => calcFare({ ...waited, adjustedFare: fare }, settings, rental, hub);
+  // Counted by the day, the car is paid whatever the trip, so a trip's take-home leaves it out.
+  const byDay = settings.carRecovery === "day";
+  const at = (fare: number) => {
+    const trip = calcFare({ ...waited, adjustedFare: fare }, settings, rental, hub);
+    if (!byDay) return trip;
+    const takeHome = round2(trip.takeHome + trip.recovery);
+    return { ...trip, recovery: 0, expenses: round2(trip.expenses - trip.recovery), takeHome,
+      effectivePerHour: trip.totalHours > 0 ? round2(takeHome / trip.totalHours) : null };
+  };
   const sheetTakeHome = sheetTotal == null ? null : at(sheetTotal).takeHome;
   const typed = draft && (draft.miles != null || draft.hours != null);
   return {

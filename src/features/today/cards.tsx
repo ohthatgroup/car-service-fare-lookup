@@ -99,8 +99,10 @@ export function TakeHome({ takeHome, note, gross, costs, car, hours, planned, ex
 }
 
 /** The rental as car recovery toward its cost: the car's hourly cost times hours worked, then what's been paid. */
-export function RentalCard({ name, recovered, paid, total, perHour, onOpen }: {
-  name: string; recovered: number; paid: number; total: number; perHour: number; onOpen?: () => void;
+export function RentalCard({ name, recovered, paid, total, perHour, onOpen, byDay = false }: {
+  name: string; recovered: number; paid: number; total: number;
+  /** The car's cost an hour, or a day when it counts by the day. */
+  perHour: number; onOpen?: () => void; byDay?: boolean;
 }) {
   const share = total > 0 ? Math.min(1, recovered / total) : 0;
   const body = (
@@ -111,14 +113,14 @@ export function RentalCard({ name, recovered, paid, total, perHour, onOpen }: {
       </span>
       <span className="mt-2 flex items-end justify-between gap-3">
         <span>
-          <span className="block text-footnote text-label-2">Recovered</span>
+          <span className="block text-footnote text-label-2">{byDay ? "Car so far" : "Recovered"}</span>
           <span className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="font-rounded text-title1 font-bold tabular-nums">{money(round(recovered))}</span>
             <span className="text-subhead text-label-2 tabular-nums">of {money(round(total))}</span>
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <span className="block text-footnote text-label-2">Car per hour</span>
+          <span className="block text-footnote text-label-2">{byDay ? "Car per day" : "Car per hour"}</span>
           <span className="block text-headline font-semibold tabular-nums">{money(perHour)}</span>
         </span>
       </span>
@@ -129,7 +131,7 @@ export function RentalCard({ name, recovered, paid, total, perHour, onOpen }: {
     </>
   );
   const className = "mb-7 block w-full rounded-card bg-surface px-5 py-4 text-left";
-  const label = name + ", recovered " + money(round(recovered)) + " of " + money(round(total)) + ", paid " + money(round(paid));
+  const label = name + (byDay ? ", car so far " : ", recovered ") + money(round(recovered)) + " of " + money(round(total)) + ", paid " + money(round(paid));
   return onOpen
     ? <button type="button" aria-label={label} onClick={onOpen} className={className + " active:opacity-70"}>{body}</button>
     : <section aria-label={label} className={className}>{body}</section>;
