@@ -1,11 +1,47 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 import { useAccount } from "../account";
+import type { Json } from "../../lib/database.types";
+import { claimDeviceTrips, syncDeviceSettings, type SettingsApi, type TripsApi } from "./deviceSettings";
 import { Ledger } from "./types";
 
+function settingsApi(userId: string): SettingsApi {
+  return {
+    async read() {
+      const { data, error } = await supabase.from("calc_configs").select("config,updated_at").eq("user_id", userId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? { config: (data.config ?? {}) as Record<string, unknown>, updated_at: data.updated_at } : null;
+    },
+    async write(config, updatedAt, previous) {
+      const row = { config: config as Json, updated_at: updatedAt };
+      const request = previous
+        ? supabase.from("calc_configs").update(row).eq("user_id", userId).eq("updated_at", previous.updated_at ?? "")
+        : supabase.from("calc_configs").upsert({ user_id: userId, ...row }, { onConflict: "user_id", ignoreDuplicates: true });
+      const { data, error } = await request.select("config");
+      if (error) throw new Error(error.message);
+      return (data?.[0]?.config as Record<string, unknown> | undefined) ?? null;
+    },
+  };
+}
+
+function tripsApi(userId: string): TripsApi {
+  return {
+    async savedIds() {
+      const { data, error } = await supabase.from("calc_trips").select("trip_id").eq("user_id", userId);
+      if (error) throw new Error(error.message);
+      return (data ?? []).map(row => row.trip_id);
+    },
+    async add(tripId, trip) {
+      const { error } = await supabase.from("calc_trips").upsert({ user_id: userId, trip_id: tripId, trip: trip as Json }, { onConflict: "user_id,trip_id", ignoreDuplicates: true });
+      if (error) throw new Error(error.message);
+    },
+  };
+}
+
 export async function fetchLedger(userId: string): Promise<Ledger> {
-  const [config, rentals, jobs, drives] = await Promise.all([
-    supabase.from("calc_configs").select("config").eq("user_id", userId).maybeSingle(),
+  void claimDeviceTrips(userId, localStorage, tripsApi(userId)).catch(() => undefined);
+  const [settings, rentals, jobs, drives] = await Promise.all([
+    syncDeviceSettings(userId, localStorage, settingsApi(userId)),
     supabase.from("fl2_rentals").select("id,starts_on,ends_before,fixed_cost,planned_hours,hourly_goal,vehicle_name,repayment_required")
       .eq("user_id", userId).order("starts_on"),
     supabase.from("fl2_jobs").select("id,business_date,pickup,destination,status,review_state,fare,working_minutes,drive_ids")
@@ -13,9 +49,9 @@ export async function fetchLedger(userId: string): Promise<Ledger> {
     supabase.from("fl2_segments").select("id,job_id,category,source,source_key,distance_mi,duration_minutes")
       .eq("user_id", userId).order("business_date", { ascending: false }).limit(1000),
   ]);
-  const error = config.error ?? rentals.error ?? jobs.error ?? drives.error;
+  const error = rentals.error ?? jobs.error ?? drives.error;
   if (error) throw new Error("Couldn’t load your ledger: " + error.message);
-  return Ledger.parse({ settings: config.data?.config ?? {}, rentals: rentals.data, jobs: jobs.data, drives: drives.data });
+  return Ledger.parse({ settings, rentals: rentals.data, jobs: jobs.data, drives: drives.data });
 }
 
 /**

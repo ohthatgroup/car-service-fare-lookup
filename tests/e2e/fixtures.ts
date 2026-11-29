@@ -17,6 +17,10 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       return;
     }
     if (ledger && request.method() === "POST" && table.startsWith("fl2_")) {
+      if (ledger.offline) {
+        await route.abort("internetdisconnected");
+        return;
+      }
       ledger.writes.push({ table, row: request.postDataJSON() as unknown });
       await route.fulfill({ status: 201, body: "" });
       return;
@@ -39,7 +43,12 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
 }
 
 /** The owner's ledger as the database would answer it, and every row the app writes. */
-export type Ledger = { tables: Record<string, unknown[]>; writes: { table: string; row: unknown }[] };
+export type Ledger = {
+  tables: Record<string, unknown[]>;
+  writes: { table: string; row: unknown }[];
+  /** Writes fail as with no signal. Playwright's offline mode still lets mocked routes answer, so this stands in for it. */
+  offline?: boolean;
+};
 
 export const OWNER_ID = "5ef9a6f2-14c6-4325-a934-e98e20110fa7";
 

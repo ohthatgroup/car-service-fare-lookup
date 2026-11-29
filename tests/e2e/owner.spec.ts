@@ -87,12 +87,14 @@ test("with no signal the job waits on the phone and sends when signal returns", 
   await page.goto("/?f=Borough%20Park&t=JFK");
   await expect(page.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
 
+  ledger.offline = true;
   await context.setOffline(true);
   await page.getByRole("button", { name: "Log job" }).click();
   await page.getByRole("dialog", { name: "Log job" }).getByRole("button", { name: "Log", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /1 job is saved on your phone/ })).toBeVisible();
   expect(ledger.writes).toEqual([]);
 
+  ledger.offline = false;
   await context.setOffline(false);
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
   await expect(page.getByRole("status").filter({ hasText: /saved on your phone/ })).toHaveCount(0);
