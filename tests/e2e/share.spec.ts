@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, test } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, test } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -9,7 +9,7 @@ test("a driver adjusts the price, adds waiting and a toll, and shares it in one 
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$85");
 
-  await page.getByRole("button", { name: "Adjust" }).click();
+  await more(page, "Adjust price");
   const sheet = page.getByRole("dialog", { name: "Adjust price" });
   await sheet.getByLabel("One way").fill("90");
   await sheet.getByLabel("Rate per hour").fill("40");

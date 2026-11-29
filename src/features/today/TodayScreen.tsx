@@ -31,12 +31,11 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
         ledger={data}
         status={ledger.isError ? "Couldn’t load your ledger" : "Loading your ledger…"}
         onAdd={data ? () => setAdding(true) : undefined}
-        onDrives={data ? () => setDrives(true) : undefined}
         waiting={outbox.waiting}
       />
       {data && ledger.userId ? (
         <>
-          <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={kind => setEntry({ kind, key: Date.now() })} />
+          <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={kind => setEntry({ kind, key: Date.now() })} onDrives={() => setDrives(true)} />
           <EntrySheet key={entry?.key} kind={entry?.kind ?? null} onClose={() => setEntry(null)} ledger={data} userId={ledger.userId} date={date} today={today} />
           <DrivesSheet open={drives} onClose={() => setDrives(false)} date={date} ledger={data} userId={ledger.userId} />
         </>
@@ -45,9 +44,9 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   );
 }
 
-export function TodayContent({ search, onSearch, today, ledger, status, onAdd, onDrives, waiting = 0 }: {
+export function TodayContent({ search, onSearch, today, ledger, status, onAdd, waiting = 0 }: {
   search: TodaySearch; onSearch: (next: TodaySearch) => void; today: string; ledger: Ledger | null; status?: string;
-  onAdd?: () => void; onDrives?: () => void; waiting?: number;
+  onAdd?: () => void; waiting?: number;
 }) {
   const view = search.v ?? "day";
   const date = search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today;
@@ -73,7 +72,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
         onChange={value => onSearch({ v: value === "day" ? undefined : value, d: search.d })}
       />
       {ledger ? (
-        view === "day" ? <DayView ledger={ledger} date={date} today={today} onDate={onDate} onDrives={onDrives} />
+        view === "day" ? <DayView ledger={ledger} date={date} today={today} onDate={onDate} />
           : view === "week" ? <WeekView ledger={ledger} date={date} today={today} onDate={onDate} />
             : <RentalView ledger={ledger} date={date} today={today} onDate={onDate} />
       ) : (
@@ -85,7 +84,7 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
 
 type ViewProps = { ledger: Ledger; date: string; today: string; onDate: (date: string) => void };
 
-function DayView({ ledger, date, today, onDate, onDrives }: ViewProps & { onDrives?: () => void }) {
+function DayView({ ledger, date, today, onDate }: ViewProps) {
   const day = dayTotals(date, ledger);
   const due = unpaidJobs(day.jobs, ledger);
   return (
@@ -104,11 +103,6 @@ function DayView({ ledger, date, today, onDate, onDrives }: ViewProps & { onDriv
       />
       <Collect due={due} />
       <Jobs ledger={ledger} jobs={day.jobs} showDates={false} />
-      {onDrives ? (
-        <Section>
-          <Row label="Drives" detail={day.unmatched.length ? day.unmatched.length + " to match" : day.drives.length ? day.drives.length + " saved" : undefined} onClick={onDrives} />
-        </Section>
-      ) : null}
       <Costs ledger={ledger} expenses={day.expenses} fuel={day.fuelCost} fuelConfirmed={day.fuelConfirmed} />
     </>
   );

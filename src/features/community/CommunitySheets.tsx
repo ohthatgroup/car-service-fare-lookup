@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { money, printedMoney } from "../../lib/money";
-import { cleanMoney, MoneyField, Row, Section, Sheet } from "../../ui";
+import { cleanMoney, MoneyField, Section, Sheet } from "../../ui";
 import type { Catalog, FareRow } from "../fares";
 import { myVotes, suggestion, useAddPrice, useProposals, useSuggest, useVote, VOTES_NEEDED, type Proposal } from "./votes";
 
@@ -118,15 +118,5 @@ export function AddPriceSheet({ open, onClose, catalog, from, to }: { open: bool
         <MoneyField label="Round-trip price" value={round} onChange={value => setRound(cleanMoney(value))} />
       </Section>
     </Sheet>
-  );
-}
-
-export function SuggestRow({ fare, onOpen }: { fare: FareRow; onOpen: () => void }) {
-  const proposals = useProposals();
-  const pending = proposals.data?.find(p => p.fare_id === fare.id);
-  return (
-    <Section>
-      <Row label={pending ? "Price vote" : "Suggest a price"} detail={pending ? pending.votes + " of " + VOTES_NEEDED : undefined} tint={!pending} onClick={onOpen} />
-    </Section>
   );
 }

@@ -211,3 +211,18 @@
   background-size: 0.55rem 0.9rem;
 }
 
+
+/* The More menu: a small glass list just above the bottom bar, growing from its button. */
+.more-menu {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom) + 4.75rem + var(--tab-bar, 0px)) 1rem;
+  margin: 0;
+  min-width: 15rem;
+  max-width: calc(100vw - 2rem);
+  border: 0;
+  color: inherit;
+  transform-origin: bottom left;
+}
+.more-menu:popover-open { animation: more-menu-in 0.18s ease-out; }
+@keyframes more-menu-in { from { opacity: 0; transform: scale(0.9) translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .more-menu:popover-open { animation: none; } }

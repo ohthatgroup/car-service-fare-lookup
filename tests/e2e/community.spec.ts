@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, more, test } from "./fixtures";
 
 /** Open community votes and everything the app sends about them. All rows here are made up. */
 async function mockCommunity(page: Page, open: { id: number; fare_id: number; new_price: string; votes: number }[] = []) {
@@ -28,7 +28,7 @@ async function mockCommunity(page: Page, open: { id: number; fare_id: number; ne
 test("a driver suggests a new price for a sheet route", async ({ mocked: page }) => {
   const sent = await mockCommunity(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await page.getByRole("button", { name: "Suggest a price" }).click();
+  await more(page, "Suggest a price");
   const sheet = page.getByRole("dialog", { name: "Suggest a price" });
   await sheet.getByLabel("New one-way price").fill("90");
   await sheet.getByRole("button", { name: "Post" }).click();
@@ -38,7 +38,7 @@ test("a driver suggests a new price for a sheet route", async ({ mocked: page })
 test("a driver votes on an open change, and the same vote again takes it back", async ({ mocked: page }) => {
   const sent = await mockCommunity(page, [{ id: 7, fare_id: 1, new_price: "$90.00", votes: 3 }]);
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await page.getByRole("button", { name: /Price vote/ }).click();
+  await more(page, /Price vote/);
   const sheet = page.getByRole("dialog", { name: "Suggest a price" });
   const agree = sheet.getByRole("button", { name: "Agree", exact: true });
   await agree.click();

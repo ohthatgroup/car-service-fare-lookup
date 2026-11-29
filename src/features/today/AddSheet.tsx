@@ -3,18 +3,19 @@ import { useId, useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Sheet, SwitchRow } from "../../ui";
 import { costEntry, gasEntry, paymentEntry, rentalOn, rentalPaymentEntry, useOutbox, type Ledger } from "../ledger";
-import { unpaidJobs } from "./totals";
+import { dayTotals, unpaidJobs } from "./totals";
 
 export type AddKind = "toll" | "parking" | "gas" | "payment" | "rental";
 const TITLES: Record<AddKind, string> = { toll: "Toll", parking: "Parking", gas: "Gas receipt", payment: "Payment received", rental: "Rental payment" };
 
 /** What can be logged from Today. A job is logged from its quote, so that row goes there. */
-export function AddSheet({ open, onClose, ledger, date, onPick }: {
-  open: boolean; onClose: () => void; ledger: Ledger; date: string; onPick: (kind: AddKind) => void;
+export function AddSheet({ open, onClose, ledger, date, onPick, onDrives }: {
+  open: boolean; onClose: () => void; ledger: Ledger; date: string; onPick: (kind: AddKind) => void; onDrives: () => void;
 }) {
   const navigate = useNavigate();
   const owed = unpaidJobs(ledger.jobs, ledger).length;
   const rental = rentalOn(ledger.rentals, date);
+  const toMatch = dayTotals(date, ledger).unmatched.length;
   const pick = (kind: AddKind) => {
     onClose();
     onPick(kind);
@@ -23,6 +24,7 @@ export function AddSheet({ open, onClose, ledger, date, onPick }: {
     <Sheet open={open} onClose={onClose} title="Add">
       <Section>
         <Row label="Job" onClick={() => { onClose(); void navigate({ to: "/" }); }} />
+        <Row label="Drives from Aximote" detail={toMatch ? toMatch + " to match" : undefined} onClick={() => { onClose(); onDrives(); }} />
       </Section>
       <Section>
         <Row label="Toll" onClick={() => pick("toll")} />

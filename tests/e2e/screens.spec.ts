@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { expect, mockDatabase, signInAsOwner, test, type Ledger } from "./fixtures";
+import { expect, mockDatabase, more, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -64,12 +64,15 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("switch", { name: "Round trip" }).check();
       await page.getByRole("switch", { name: /Mini van/ }).check();
       await snap(page, "05-price-options");
-      await page.getByRole("button", { name: "Adjust" }).click();
+      await page.getByRole("button", { name: "More" }).click();
+      await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
+      await snap(page, "05b-more-menu");
+      await page.getByRole("menuitem", { name: "Adjust price" }).click();
       await expect(page.getByRole("dialog", { name: "Adjust price" })).toBeVisible();
       await snap(page, "06-adjust");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await page.getByRole("button", { name: "Suggest a price" }).click();
+      await more(page, "Suggest a price");
       await expect(page.getByRole("dialog", { name: "Suggest a price" })).toBeVisible();
       await snap(page, "07-suggest");
 
@@ -105,17 +108,20 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("radiogroup", { name: "Price to use" })).toBeVisible();
       await snap(page, "20-owner-price");
       await snap(page, "20-owner-price-full", true);
-      await page.getByRole("button", { name: /^Miles and time/ }).click();
+      await page.getByRole("button", { name: "More" }).click();
+      await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
+      await snap(page, "20b-owner-more-menu");
+      await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
       await expect(page.getByRole("dialog", { name: "Your rate" })).toBeVisible();
       await snap(page, "21-rate-sheet");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await page.getByRole("button", { name: "Log job" }).click();
+      await more(page, "Log job");
       await expect(page.getByRole("dialog", { name: "Log job" })).toBeVisible();
       await snap(page, "22-log-job");
 
       await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
-      await expect(page.getByRole("button", { name: "Add this price" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add miles and time" })).toBeVisible();
       await snap(page, "23-own-rate-unlisted");
     });
 
@@ -140,7 +146,8 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "34-toll");
 
       await page.goto("/today");
-      await page.getByRole("button", { name: /^Drives/ }).click();
+      await page.getByRole("button", { name: "Add" }).click();
+      await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
       await expect(page.getByRole("dialog", { name: "Drives" })).toBeVisible();
       await snap(page, "35-drives");
     });

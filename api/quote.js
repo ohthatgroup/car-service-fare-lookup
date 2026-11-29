@@ -15,6 +15,19 @@ async function db(path){
   if(!r.ok) return null;
   return r.json();
 }
+/* One legacy share row by its code. Once the share-lookup migration is applied, rows can only be read this way,
+   not listed; until then the function is missing (404) and the old direct read still works. */
+async function shareRow(code){
+  const r = await fetch(SB + "/rest/v1/rpc/fl_get_share", {
+    method: "POST",
+    headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_code: code })
+  });
+  if(r.ok){ const rows = await r.json(); return (Array.isArray(rows) ? rows[0] : rows) || null; }
+  if(r.status !== 404) return null;
+  const rows = await db("shares?code=eq." + encodeURIComponent(code) + "&select=*");
+  return (rows && rows[0]) || null;
+}
 function plainPrice(p){
   if(p == null) return null;
   const s = String(p).replace(/[$,]/g, "").trim();
@@ -62,8 +75,7 @@ function extrasOf(row){
   return { add, parts };
 }
 async function resolveShare(code){
-  const rows = await db("shares?code=eq." + encodeURIComponent(code) + "&select=*");
-  const row = rows && rows[0];
+  const row = await shareRow(code);
   if(!row) return null;
   const ex = extrasOf(row);
   const custom = row.custom_price != null ? Number(row.custom_price) : null;
@@ -118,8 +130,7 @@ async function resolveCode(code){
   }
   const calc = code.match(/^c([a-z0-9]{4,})$/i);
   if(calc){
-    const rows = await db("shares?code=eq." + encodeURIComponent(calc[1]) + "&select=calc_fare,calc_route,calc_roundtrip");
-    const row = rows?.[0];
+    const row = await shareRow(calc[1]);
     if(!row || row.calc_fare == null) return null;
     return {route:row.calc_route || "",amount:money(Number(row.calc_fare)),
       appParams:{trip:row.calc_roundtrip ? "round" : "oneway"}};
@@ -129,8 +140,7 @@ async function resolveCode(code){
   const month = code.match(/^m([a-z0-9]{4,})$/i);
   if(month){
     try {
-      const rows = await db("shares?code=eq." + encodeURIComponent(month[1]) + "&select=snap_month,snap_revenue,snap_expenses,snap_takehome,snap_hours,snap_recovered");
-      const row = rows && rows[0];
+      const row = await shareRow(month[1]);
       if(row && row.snap_month != null){
         return { route: fmtMonth(row.snap_month),
           amount: money(Number(row.snap_takehome)),

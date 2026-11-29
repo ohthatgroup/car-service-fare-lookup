@@ -99,3 +99,9 @@ export const test = base.extend<{ mocked: Page }>({
   },
 });
 export { expect } from "@playwright/test";
+
+/** Opens the quote's More menu and picks an item, as a driver would. */
+export async function more(page: Page, item: string | RegExp) {
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}

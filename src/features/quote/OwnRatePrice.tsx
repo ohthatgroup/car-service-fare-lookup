@@ -5,7 +5,7 @@ import { AddPriceSheet } from "../community";
 import type { Catalog } from "../fares";
 import { extrasLines, type QuoteLine } from "../pricing";
 import type { Adjustments } from "./adjust";
-import { milesAndTime, useOwnRate, type RateDraft } from "./ownRate";
+import { useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
 import { QuoteActions } from "./QuoteActions";
 import { RateSheet } from "./RateSheet";
@@ -36,11 +36,11 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
   return (
     <>
       {ready ? <PriceHero amount={money(fare)} caption={"One way · your rate · take-home ≈ " + money(own.result.takeHome)} lines={lines} /> : null}
-      <Section>
-        {ready ? <Row label="Miles and time" subtitle={milesAndTime(own.inputs)} onClick={edit} />
-          : <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />}
-        <Row label="Add this price" tint onClick={() => setAdding(true)} />
-      </Section>
+      {ready ? null : (
+        <Section>
+          <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />
+        </Section>
+      )}
       <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} />
       {own.status === "ready" || own.status === "needsInputs" ? (
         <RateSheet
@@ -62,6 +62,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
           adjust={adjust}
           onAdjust={onAdjust}
           logFare={fare}
+          more={[{ label: "Edit miles and time", onSelect: edit }, { label: "Add this price", onSelect: () => setAdding(true) }]}
         />
       ) : null}
     </>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ShareIcon } from "../../ui";
+import { MoreMenu, ShareIcon, type MenuItem } from "../../ui";
 import type { TripType } from "../pricing";
 import { shareFare, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
@@ -16,10 +16,12 @@ type Props = {
   onAdjust: (value: Adjustments) => void;
   /** For the owner: the price to log as a job, or null if it isn't one dollar amount. Absent for everyone else. */
   logFare?: number | null;
+  /** More things to do with this quote, after Adjust and Log job, in the More menu. */
+  more?: MenuItem[];
 };
 
-/** Share the price in one tap, or adjust it first. */
-export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAdjust, logFare }: Props) {
+/** Share is the one action on the bar; Adjust, Log job and the rest are one tap away in More. */
+export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAdjust, logFare, more = [] }: Props) {
   const [adjusting, setAdjusting] = useState(false);
   const [logging, setLogging] = useState(0);
   const [logged, setLogged] = useState<Logged | null>(null);
@@ -56,17 +58,15 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
                 : logged === "sent" ? "Job logged" : "Job saved"}
             </p>
           ) : null}
-          {/* One glass capsule holding the actions, as an iOS 26 toolbar group; Share is the tinted one. */}
           <div className="glass flex items-center gap-1 rounded-full p-1">
-            <button type="button" onClick={() => setAdjusting(true)} className="min-h-12 flex-1 rounded-full font-semibold text-tint transition-colors active:bg-fill">
-              Adjust
-            </button>
-            {canLog ? (
-              <button type="button" onClick={() => { setLogged(null); setLogging(count => count + 1); }} className="min-h-12 flex-1 rounded-full font-semibold text-tint transition-colors active:bg-fill">
-                Log job
-              </button>
-            ) : null}
-            <button type="button" onClick={share} className="glass-tint flex min-h-12 flex-[1.4] items-center justify-center gap-2 rounded-full font-semibold transition-transform active:scale-[0.97]">
+            <MoreMenu
+              items={[
+                { label: "Adjust price", onSelect: () => setAdjusting(true) },
+                ...(canLog ? [{ label: "Log job", onSelect: () => { setLogged(null); setLogging(count => count + 1); } }] : []),
+                ...more,
+              ]}
+            />
+            <button type="button" onClick={share} className="glass-tint flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full font-semibold transition-transform active:scale-[0.97]">
               <ShareIcon className="size-5" />
               {status === "copied" ? "Link copied" : "Share"}
             </button>

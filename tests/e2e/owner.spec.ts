@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -24,7 +24,9 @@ test("the owner sees the sheet price and their rate side by side, and shares the
   await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeChecked();
   // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
   await expect(pair.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Miles and time\s*18\.4 mi · 1 hr 30 min/ })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit miles and time" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.screenshot(shot("10-owner-price-pair"));
 
   await pair.getByRole("radio", { name: /Your rate/ }).click();
@@ -66,7 +68,7 @@ test("the owner logs the job when it's done, paid today, and it reaches the ledg
   await page.goto("/?f=Borough%20Park&t=JFK");
 
   await page.getByRole("radio", { name: /Your rate/ }).click();
-  await page.getByRole("button", { name: "Log job" }).click();
+  await more(page, "Log job");
   const sheet = page.getByRole("dialog", { name: "Log job" });
   await expect(sheet.getByLabel("Fare")).toHaveValue("90");
   await expect(sheet.getByRole("switch", { name: "Paid today" })).toBeChecked();
@@ -89,7 +91,7 @@ test("with no signal the job waits on the phone and sends when signal returns", 
 
   ledger.offline = true;
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Log job" }).click();
+  await more(page, "Log job");
   await page.getByRole("dialog", { name: "Log job" }).getByRole("button", { name: "Log", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /1 job waiting to send/ })).toBeVisible();
   expect(ledger.writes).toEqual([]);
@@ -105,7 +107,6 @@ test("a route the sheet doesn't list still gets the owner's rate", async ({ page
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
 
-  await expect(page.getByRole("button", { name: "Add this price" })).toBeVisible();
   await page.getByRole("button", { name: "Add miles and time" }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").first().fill("120");
@@ -115,7 +116,8 @@ test("a route the sheet doesn't list still gets the owner's rate", async ({ page
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText(/\$\d/);
   await expect(price).toContainText("One way · your rate");
-  await expect(page.getByRole("button", { name: "Log job" })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Log job" })).toBeVisible();
 });
 
 test("Today shows take-home for the day and the week, with what's estimated marked", async ({ page }) => {
@@ -182,7 +184,8 @@ test("drives from Aximote are matched to the job they ended before and fill in i
   ] } }));
   await page.goto("/today");
 
-  await page.getByRole("button", { name: /^Drives/ }).click();
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
   const sheet = page.getByRole("dialog", { name: "Drives" });
   await expect(sheet.getByLabel("Kind of drive").nth(0)).toHaveValue("pickup");
   await expect(sheet.getByLabel("Kind of drive").nth(1)).toHaveValue("passenger");
