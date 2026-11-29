@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Sheet, SwitchRow } from "../../ui";
 import { costEntry, gasEntry, paymentEntry, rentalOn, rentalPaymentEntry, useOutbox, type Ledger } from "../ledger";
-import { dayTotals, unpaidJobs } from "./totals";
+import { dayTotals, rentalReadyToPay, unpaidJobs } from "./totals";
 
 export type AddKind = "toll" | "parking" | "gas" | "payment" | "rental";
 const TITLES: Record<AddKind, string> = { toll: "Toll", parking: "Parking", gas: "Gas receipt", payment: "Payment received", rental: "Rental payment" };
@@ -39,12 +39,18 @@ export function AddSheet({ open, onClose, ledger, date, onPick, onDrives, onOthe
 }
 
 /** The form for one kind of entry. Saved to the phone first, then sent, so it works with no signal. */
-export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, today, jobId: forJob }: {
-  kind: AddKind | null; onClose: () => void; ledger: Ledger; userId: string; date: string; today: string; jobId?: string;
+export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, today, jobId: forJob, rentalId }: {
+  kind: AddKind | null; onClose: () => void; ledger: Ledger; userId: string; date: string; today: string; jobId?: string; rentalId?: string;
 }) {
   const outbox = useOutbox();
   const dueFor = forJob ? unpaidJobs(ledger.jobs, ledger).find(entry => entry.job.id === forJob) : undefined;
-  const [amount, setAmount] = useState(kind === "payment" && dueFor && dueFor.due > 0 ? String(dueFor.due) : "");
+  // From a rental's own payments, the payment is for that rental, and starts at what's ready to pay.
+  const forRental = rentalId ? ledger.rentals.find(row => row.id === rentalId) : undefined;
+  const readyForRental = forRental ? rentalReadyToPay(forRental, today, ledger) : null;
+  const [amount, setAmount] = useState(
+    kind === "payment" && dueFor && dueFor.due > 0 ? String(dueFor.due)
+      : kind === "rental" && readyForRental ? String(Math.round(readyForRental * 100) / 100) : "",
+  );
   const [gallons, setGallons] = useState("");
   const [date, setDate] = useState(initialDate);
   const [linked, setLinked] = useState<string[]>(forJob ? [forJob] : []);
@@ -54,7 +60,7 @@ export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, t
   const dateId = useId();
   if (!kind) return null;
   const dayJobs = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
-  const rental = rentalOn(ledger.rentals, date);
+  const rental = forRental ?? rentalOn(ledger.rentals, date);
 
   const save = () => {
     const value = parseFloat(amount);

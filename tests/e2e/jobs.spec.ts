@@ -197,5 +197,17 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   const payments = page.getByRole("dialog", { name: "Test car" });
   await expect(payments).toContainText("$500");
   await payments.getByRole("button", { name: /Nov 20/ }).click();
-  await expect(page.getByRole("dialog", { name: "Rental payment" })).toBeVisible();
+  const existing = page.getByRole("dialog", { name: "Rental payment" });
+  await expect(existing).toBeVisible();
+  await existing.getByRole("button", { name: "Cancel" }).click();
+  await expect(existing).toBeHidden();
+
+  // 5. A new payment straight from the rental's payments, for that rental.
+  await payments.getByRole("button", { name: "Add a payment" }).click();
+  const adding = page.getByRole("dialog", { name: "Rental payment" });
+  await adding.getByLabel("Amount").fill("200");
+  await adding.getByRole("button", { name: "Save" }).click();
+  await expect(adding).toBeHidden();
+  await expect.poll(() => ledger.writes.find(write => write.table === "fl2_expenses" && (write.row as { amount?: number }).amount === 200)?.row)
+    .toMatchObject({ source: "rental_payment", notes: "r1", amount: 200 });
 });

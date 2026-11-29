@@ -76,7 +76,7 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen 
       );
     }
     case "entry":
-      return <EntrySheet kind={layer.entry} jobId={layer.jobId} onClose={onClose} ledger={ledger} userId={userId} date={layer.date} today={today} />;
+      return <EntrySheet kind={layer.entry} jobId={layer.jobId} rentalId={layer.rentalId} onClose={onClose} ledger={ledger} userId={userId} date={layer.date} today={today} />;
     case "payment":
       return <PaymentEditSheet payment={layer.payment} userId={userId} today={today} onClose={onClose} />;
     case "cost":
@@ -95,7 +95,7 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen 
       return <TransactionsSheet title={layer.title} start={layer.start} end={layer.end} ledger={ledger} onClose={onClose} onOpen={onOpen} />;
     case "rentalPayments": {
       const rental = ledger.rentals.find(row => row.id === layer.rentalId);
-      return rental ? <RentalPaymentsSheet rental={rental} ledger={ledger} onClose={onClose} onOpen={onOpen} /> : null;
+      return rental ? <RentalPaymentsSheet rental={rental} ledger={ledger} today={today} onClose={onClose} onOpen={onOpen} /> : null;
     }
   }
 }

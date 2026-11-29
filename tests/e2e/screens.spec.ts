@@ -204,6 +204,9 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: /^Paid so far/ }).click();
       await expect(page.getByRole("dialog", { name: "Suburban LT" }).or(page.getByRole("dialog", { name: "Rental payments" }))).toBeVisible();
       await snap(page, "32b-rental-payments");
+      await page.getByRole("button", { name: "Add a payment" }).click();
+      await expect(page.getByRole("dialog", { name: "Rental payment" })).toBeVisible();
+      await snap(page, "32c-rental-add-payment");
     });
 
     test("owner Settings", async ({ page }) => {
