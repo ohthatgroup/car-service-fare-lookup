@@ -69,3 +69,34 @@ export function Stepper({ label, value, display, min, step, onChange }: {
     </div>
   );
 }
+
+/** A labelled number in a list row, with its unit after it ("mi", "min"). */
+export function NumberField({ label, unit, value, onChange, placeholder = "0" }: {
+  label: ReactNode; unit: string; value: string; onChange: (value: string) => void; placeholder?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="flex min-h-tap items-center gap-3 px-4">
+      <label htmlFor={id} className="flex-1">{label}</label>
+      <input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        enterKeyHint="done"
+        placeholder={placeholder}
+        value={value}
+        onChange={event => onChange(cleanNumber(event.target.value))}
+        className="w-20 bg-transparent text-right tabular-nums outline-none placeholder:text-label-3"
+      />
+      <span className="w-8 text-label-2" aria-hidden="true">{unit}</span>
+    </div>
+  );
+}
+
+/** Digits and one decimal point, up to three places (miles are kept to the thousandth). */
+export function cleanNumber(text: string): string {
+  const digits = text.replace(/[^\d.]/g, "");
+  const [whole = "", ...rest] = digits.split(".");
+  return rest.length ? whole + "." + rest.join("").slice(0, 3) : whole;
+}

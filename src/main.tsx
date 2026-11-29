@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { PERSIST_MAX_AGE, persister, queryClient, shouldPersist } from "./app/queryClient";
 import { router } from "./app/router";
+import { startAccount } from "./features/account";
 import "./app/styles.css";
 
 // Installed home-screen apps on iOS get durable storage when asked, so saved prices aren't evicted.
@@ -16,6 +17,8 @@ const persistOptions = { queryClient, persister, maxAge: PERSIST_MAX_AGE, buster
 // Reading it is synchronous local storage, a few milliseconds; a damaged copy is dropped and fetched again.
 await persistQueryClientRestore(persistOptions).catch(() => undefined);
 persistQueryClientSubscribe(persistOptions);
+
+startAccount();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");

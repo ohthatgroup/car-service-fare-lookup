@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { money, plainPrice } from "../../lib/money";
 import { Section, SwitchRow } from "../../ui";
 import type { Catalog, FareMatch } from "../fares";
-import { airportFee, miniVanAddition, quoteAmount, sheetOptions, sheetQuote, type TripType } from "../pricing";
+import { airportFee, extrasLines, miniVanAddition, quoteAmount, sheetOptions, sheetQuote, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
+import { useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
+import { PricePair, type PricePick } from "./PricePair";
+import { RateSheet } from "./RateSheet";
 import { QuoteActions } from "./QuoteActions";
 
 type Props = {
@@ -24,26 +28,59 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const options = sheetOptions(match, rule, trip);
   const round = trip === "round" && options.hasRT;
   const quote = sheetQuote({ match, trip, minivan, airport, customPrice: adjust.customPrice, extras: adjust.extras }, rule);
-  const amount = quoteAmount(quote);
-  const lines = quote.lines.filter(line => line.label !== "List price");
+  const sheetAmount = quoteAmount(quote);
   const listPrice = plainPrice(round ? match.fare.round_trip : match.fare.price);
   const ownPrice = adjust.customPrice?.trip === (round ? "round" : "oneway") && adjust.customPrice.price > 0;
   const minivanAdd = miniVanAddition(plainPrice(match.fare.price), rule, trip);
   const community = match.fare.origin !== "sheet";
+
+  // The owner's own rate, beside the sheet price. Stays with this route until the stops change.
+  const [pick, setPick] = useState<PricePick>("sheet");
+  const [draft, setDraft] = useState<RateDraft | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [edits, setEdits] = useState(0);
+  const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft });
+  const useRate = pick === "rate" && own.status === "ready";
+
+  let amount = sheetAmount;
+  let lines: QuoteLine[] = quote.lines;
+  if (useRate) {
+    const extras = extrasLines(adjust.extras);
+    lines = extras.length ? [{ label: "Your rate", amount: own.result.fare }, ...extras] : [];
+    amount = money(own.result.fare + extras.reduce((total, line) => total + line.amount, 0));
+  }
+  const shareLines = lines.filter(line => line.label !== "List price");
+  const caption = (round ? "Round trip" : "One way") + (useRate ? " · your rate" : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
+  const edit = () => {
+    setEdits(count => count + 1);
+    setEditing(true);
+  };
   return (
     <>
-      <PriceHero
-        amount={amount}
-        caption={(round ? "Round trip" : "One way") + (ownPrice ? " · your price" : community ? " · community price" : " · fare sheet")}
-        route={<>{from} → {to}</>}
-        lines={quote.lines}
-        footnote={match.fare.note}
-      />
+      <PriceHero amount={amount} caption={caption} route={<>{from} → {to}</>} lines={lines} footnote={match.fare.note} />
+      {own.status === "hidden" ? null : (
+        <PricePair sheetAmount={sheetAmount} own={own} pick={useRate ? "rate" : "sheet"} onPick={setPick} onEdit={edit} />
+      )}
+      {own.status === "ready" || own.status === "needsInputs" ? (
+        <RateSheet
+          key={edits}
+          open={editing}
+          onClose={() => setEditing(false)}
+          inputs={own.status === "ready" ? own.inputs : (draft ?? {})}
+          endsAtHub={own.endsAtHub}
+          round={round}
+          rates={own.status === "ready" ? own.result.rates : own.rates}
+          onChange={next => {
+            setDraft(next);
+            setPick("rate");
+          }}
+        />
+      ) : null}
       <QuoteActions
-        fare={{ from, to, round, amount, lines: adjust.shareBreakdown ? lines : [] }}
+        fare={{ from, to, round, amount, lines: adjust.shareBreakdown ? shareLines : [] }}
         trip={round ? "round" : "oneway"}
         listPrice={listPrice}
-        hasBreakdown={lines.length > 1}
+        hasBreakdown={shareLines.length > 1}
         adjust={adjust}
         onAdjust={onAdjust}
       />

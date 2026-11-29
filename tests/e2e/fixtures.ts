@@ -5,10 +5,22 @@ import catalog from "../fixtures/catalog.json";
  * Answers the app's database calls from the fixture catalog. Fares shared during the test are kept in
  * `saved`, keyed by code, and the shared-fare lookup reads them back.
  */
-export async function mockDatabase(page: Page, saved = new Map<string, unknown>()) {
+export async function mockDatabase(page: Page, saved = new Map<string, unknown>(), ledger: Ledger | null = null) {
   await page.route("**/rest/v1/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    const table = path.split("/").pop() ?? "";
+    if (ledger && request.method() === "GET" && table in ledger.tables) {
+      const rows = ledger.tables[table] ?? [];
+      const single = (request.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+      await route.fulfill({ json: single ? (rows[0] ?? null) : rows });
+      return;
+    }
+    if (ledger && request.method() === "POST" && table.startsWith("fl2_")) {
+      ledger.writes.push({ table, row: request.postDataJSON() as unknown });
+      await route.fulfill({ status: 201, body: "" });
+      return;
+    }
     if (path.endsWith("/shares") && request.method() === "POST") {
       const row = request.postDataJSON() as { code: string; public_fare: unknown };
       saved.set(row.code, row.public_fare);
@@ -24,6 +36,22 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
     await route.fulfill({ json: body });
   });
   return saved;
+}
+
+/** The owner's ledger as the database would answer it, and every row the app writes. */
+export type Ledger = { tables: Record<string, unknown[]>; writes: { table: string; row: unknown }[] };
+
+export const OWNER_ID = "5ef9a6f2-14c6-4325-a934-e98e20110fa7";
+
+/** Starts the app signed in as the owner: a saved Supabase session, as after Google sign-in. */
+export async function signInAsOwner(page: Page) {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
+  const user = { id: OWNER_ID, aud: "authenticated", role: "authenticated", email: "driver@example.com", app_metadata: { provider: "google" }, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" };
+  const token = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({ sub: OWNER_ID, email: user.email, role: "authenticated", aud: "authenticated", exp }) + ".signature";
+  const session = { access_token: token, refresh_token: "refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user };
+  await page.addInitScript(value => localStorage.setItem("sb-axmamofelrnewhbtkwlu-auth-token", value), JSON.stringify(session));
+  await page.route("**/auth/v1/**", route => route.fulfill({ json: route.request().url().includes("/user") ? user : session }));
 }
 
 /** Records what the share sheet was given instead of opening it. */

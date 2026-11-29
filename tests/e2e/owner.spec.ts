@@ -1,0 +1,60 @@
+import { captureShareSheet, expect, mockDatabase, signInAsOwner, test, type Ledger } from "./fixtures";
+
+const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
+
+function ownerLedger(): Ledger {
+  return {
+    tables: {
+      calc_configs: [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 } }],
+      fl2_rentals: [],
+      fl2_jobs: [{ id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", status: "completed", review_state: "confirmed", fare: 85, working_minutes: 90, drive_ids: ["d1"] }],
+      fl2_segments: [{ id: "d1", job_id: "j1", category: "passenger", source: "aximote", source_key: "csv:1", distance_mi: 18.4, duration_minutes: 45 }],
+    },
+    writes: [],
+  };
+}
+
+test("the owner sees the sheet price and their rate side by side, and shares the one picked", async ({ page }) => {
+  const saved = await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  const shared = await captureShareSheet(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+
+  const pair = page.getByRole("radiogroup", { name: "Price to use" });
+  await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeChecked();
+  // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
+  await expect(pair.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
+  await expect(page.getByText(/Miles and time from your Nov 26 job/)).toBeVisible();
+  await page.screenshot(shot("10-owner-price-pair"));
+
+  await pair.getByRole("radio", { name: /Your rate/ }).click();
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$90");
+  await expect(price).toContainText("One way · your rate");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.poll(async () => (await shared()).length).toBe(1);
+  await expect.poll(() => [...saved.values()]).toEqual([expect.objectContaining({ amount: "$90" })]);
+});
+
+test("on a route with no past job, the owner adds miles and time", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=Islip");
+
+  await page.getByRole("button", { name: /Add miles and time/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await sheet.getByLabel("Miles").fill("20");
+  await sheet.getByLabel("Drive time").fill("60");
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  // An hour at $55.50 and 20 miles of fuel, rounded to $5: $60. Picked once entered.
+  await expect(page.getByRole("radio", { name: /Your rate\s*\$60/ })).toBeChecked();
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("One way · your rate");
+});
+
+test("signed out, there is no rate beside the sheet price", async ({ mocked: page }) => {
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+  await expect(page.getByRole("radiogroup", { name: "Price to use" })).toHaveCount(0);
+});
