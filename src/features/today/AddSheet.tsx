@@ -9,8 +9,8 @@ export type AddKind = "toll" | "parking" | "gas" | "payment" | "rental";
 const TITLES: Record<AddKind, string> = { toll: "Toll", parking: "Parking", gas: "Gas receipt", payment: "Payment received", rental: "Rental payment" };
 
 /** What can be logged from Today. A job is logged from its quote, so that row goes there. */
-export function AddSheet({ open, onClose, ledger, date, onPick, onDrives }: {
-  open: boolean; onClose: () => void; ledger: Ledger; date: string; onPick: (kind: AddKind) => void; onDrives: () => void;
+export function AddSheet({ open, onClose, ledger, date, onPick, onDrives, onOtherCosts }: {
+  open: boolean; onClose: () => void; ledger: Ledger; date: string; onPick: (kind: AddKind) => void; onDrives: () => void; onOtherCosts: () => void;
 }) {
   const navigate = useNavigate();
   const owed = unpaidJobs(ledger.jobs, ledger).length;
@@ -30,6 +30,7 @@ export function AddSheet({ open, onClose, ledger, date, onPick, onDrives }: {
         <Row label="Toll" onClick={() => pick("toll")} />
         <Row label="Parking" onClick={() => pick("parking")} />
         <Row label="Gas receipt" onClick={() => pick("gas")} />
+        <Row label="Other costs" onClick={() => { onClose(); onOtherCosts(); }} />
         {owed ? <Row label="Payment received" detail={owed === 1 ? "1 job" : owed + " jobs"} onClick={() => pick("payment")} /> : null}
         {rental?.repayment_required ? <Row label="Rental payment" onClick={() => pick("rental")} /> : null}
       </Section>
@@ -38,16 +39,17 @@ export function AddSheet({ open, onClose, ledger, date, onPick, onDrives }: {
 }
 
 /** The form for one kind of entry. Saved to the phone first, then sent, so it works with no signal. */
-export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, today }: {
-  kind: AddKind | null; onClose: () => void; ledger: Ledger; userId: string; date: string; today: string;
+export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, today, jobId: forJob }: {
+  kind: AddKind | null; onClose: () => void; ledger: Ledger; userId: string; date: string; today: string; jobId?: string;
 }) {
   const outbox = useOutbox();
-  const [amount, setAmount] = useState("");
+  const dueFor = forJob ? unpaidJobs(ledger.jobs, ledger).find(entry => entry.job.id === forJob) : undefined;
+  const [amount, setAmount] = useState(kind === "payment" && dueFor && dueFor.due > 0 ? String(dueFor.due) : "");
   const [gallons, setGallons] = useState("");
   const [date, setDate] = useState(initialDate);
-  const [linked, setLinked] = useState<string[]>([]);
+  const [linked, setLinked] = useState<string[]>(forJob ? [forJob] : []);
   const due = unpaidJobs(ledger.jobs, ledger);
-  const [jobId, setJobId] = useState<string | null>(due[0]?.job.id ?? null);
+  const [jobId, setJobId] = useState<string | null>(forJob ?? due[0]?.job.id ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const dateId = useId();
   if (!kind) return null;

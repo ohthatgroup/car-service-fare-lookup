@@ -223,6 +223,9 @@
   color: inherit;
   transform-origin: bottom left;
 }
+.more-menu-below { inset: auto; transform-origin: top right; }
 .more-menu:popover-open { animation: more-menu-in 0.18s ease-out; }
+.more-menu-below:popover-open { animation-name: more-menu-down; }
+@keyframes more-menu-down { from { opacity: 0; transform: scale(0.9) translateY(-8px); } }
 @keyframes more-menu-in { from { opacity: 0; transform: scale(0.9) translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .more-menu:popover-open { animation: none; } }

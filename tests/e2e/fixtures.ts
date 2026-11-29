@@ -22,6 +22,19 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       return;
     }
     const writable = table.startsWith("fl2_") || table === "calc_configs";
+    // PostgREST filters like id=eq.x pick the rows an update or delete touches. Columns a fixture row leaves out don't filter.
+    const matches = (row: unknown) => [...new URL(request.url()).searchParams].every(([key, value]) =>
+      !value.startsWith("eq.") || !(key in (row as object)) || String((row as Record<string, unknown>)[key]) === value.slice(3));
+    if (ledger && request.method() === "DELETE" && writable) {
+      if (ledger.offline) {
+        await route.abort("internetdisconnected");
+        return;
+      }
+      ledger.writes.push({ table, row: Object.fromEntries(new URL(request.url()).searchParams), method: "DELETE" });
+      ledger.tables[table] = (ledger.tables[table] ?? []).filter(row => !matches(row));
+      await route.fulfill({ status: 204, body: "" });
+      return;
+    }
     if (ledger && (request.method() === "POST" || request.method() === "PATCH") && writable) {
       if (ledger.offline) {
         await route.abort("internetdisconnected");
@@ -33,8 +46,8 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       let answer: unknown[] = [];
       if (request.method() === "PATCH") {
         // An update changes the stored rows and answers with them, as PostgREST does with return=representation.
-        const stored = ledger.tables[table] ?? [];
-        answer = stored.length ? stored.map(row => Object.assign(row as object, body as object)) : [];
+        const stored = (ledger.tables[table] ?? []).filter(matches);
+        answer = stored.map(row => Object.assign(row as object, body as object));
       } else if (table in ledger.tables) {
         // Rows written are read back like the database would: kept, with an id.
         answer = rows.map(row => ({ id: "new-" + ledger.writes.length + "-" + Math.random().toString(36).slice(2, 6), ...(row as object) }));

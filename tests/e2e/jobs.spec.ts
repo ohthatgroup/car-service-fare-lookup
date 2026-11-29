@@ -1,0 +1,96 @@
+import { expect, mockDatabase, signInAsOwner, test, type Ledger } from "./fixtures";
+
+const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
+
+/** Two jobs on Nov 26, one drive not yet linked, a payment each and a toll. All made up. */
+function dayLedger(): Ledger {
+  return {
+    tables: {
+      calc_configs: [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 }, updated_at: "2026-11-20T10:00:00Z" }],
+      fl2_rentals: [],
+      fl2_jobs: [
+        { id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", status: "completed", review_state: "confirmed", fare: 85, working_minutes: 45, driving_minutes: 45, waiting_minutes: 0, drive_ids: ["d1"] },
+        { id: "j2", business_date: "2026-11-26", pickup: "JFK", destination: "Williamsburg", status: "completed", review_state: "confirmed", fare: 60, working_minutes: 50, drive_ids: [] },
+      ],
+      fl2_segments: [
+        { id: "d1", job_id: "j1", business_date: "2026-11-26", started_at: "2026-11-26T14:00:00Z", category: "passenger", source: "aximote", source_key: "csv:1", origin: "Brooklyn", destination: "Jamaica", distance_mi: 18.4, duration_minutes: 45 },
+        { id: "d2", job_id: null, business_date: "2026-11-26", started_at: "2026-11-26T13:30:00Z", category: "pickup", source: "aximote", source_key: "csv:2", origin: "Brooklyn", destination: "Brooklyn", distance_mi: 3.1, duration_minutes: 15 },
+      ],
+      fl2_payments: [
+        { id: "p1", job_id: "j1", received_on: "2026-11-26", amount: 85 },
+        { id: "p2", job_id: "j2", received_on: "2026-11-26", amount: 60 },
+      ],
+      fl2_expenses: [{ id: "e1", job_id: "j1", job_ids: ["j1"], business_date: "2026-11-26", category: "toll", amount: 6.94, review_state: "confirmed", source: "manual", notes: null }],
+    },
+    writes: [],
+  };
+}
+
+test("the owner fixes a logged job: fare, time, drives, a toll, a payment, and a job logged by mistake", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T20:00:00Z"));
+  const ledger = dayLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  page.on("dialog", dialog => void dialog.accept());
+  await page.goto("/today");
+
+  // 1. Open the job; Edit is its one action.
+  await page.getByRole("button", { name: /^Borough Park → JFK/ }).click();
+  const job = page.getByRole("dialog", { name: "Borough Park → JFK" });
+  await expect(job.getByRole("region", { name: "Fare" })).toContainText("$85");
+  await expect(job.getByRole("region", { name: "Fare" })).toContainText("Paid");
+  await page.screenshot(shot("50-job"));
+
+  // 2. Fix the fare, add the pickup drive and some waiting; driving time follows the drives.
+  await job.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit job" });
+  await edit.getByLabel("Fare").fill("95");
+  await edit.getByText(/Brooklyn → Brooklyn/).click();
+  await expect(edit.getByLabel("Driving")).toHaveValue("60");
+  await edit.getByLabel("Waiting").fill("10");
+  await expect(edit).toContainText("1 hr 10 min");
+  await page.screenshot(shot("51-job-edit"));
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  const actuals = ledger.writes.find(write => write.table === "fl2_save_actuals")?.row;
+  expect(actuals).toMatchObject({ p_job: "j1", p_fare: 95, p_driving: 60, p_waiting: 10, p_expected_status: "completed", p_paid_on: null });
+  expect((actuals as { p_drives: string[] }).p_drives.sort()).toEqual(["d1", "d2"]);
+
+  // 3. The toll was $7.50, and it was for both jobs.
+  await job.getByRole("button", { name: /^Toll/ }).click();
+  const toll = page.getByRole("dialog", { name: "Toll" });
+  await toll.getByLabel("Amount").fill("7.50");
+  await toll.getByText("JFK → Williamsburg").click();
+  await toll.getByRole("button", { name: "Save" }).click();
+  await expect(toll).toBeHidden();
+  expect(ledger.writes.find(write => write.table === "fl2_expenses" && write.method === "PATCH")?.row).toEqual({ amount: 7.5, job_id: null, job_ids: ["j1", "j2"] });
+
+  // 4. Remove the payment from its own sheet.
+  await job.getByRole("button", { name: /^Payment/ }).click();
+  const payment = page.getByRole("dialog", { name: "Payment" });
+  await payment.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Remove payment" }).click();
+  await expect(payment).toBeHidden();
+  expect(ledger.writes.some(write => write.table === "fl2_payments" && write.method === "DELETE")).toBe(true);
+  await job.getByRole("button", { name: "Close" }).click();
+
+  // 5. The second job was logged by mistake: remove it from More; its payment goes with it.
+  await page.getByRole("button", { name: /^JFK → Williamsburg/ }).click();
+  const second = page.getByRole("dialog", { name: "JFK → Williamsburg" });
+  await second.getByRole("button", { name: "More" }).click();
+  await page.screenshot(shot("52-job-more"));
+  await page.getByRole("menuitem", { name: "Remove job" }).click();
+  await expect(second).toBeHidden();
+  expect(ledger.writes.find(write => write.table === "fl2_jobs" && write.method === "PATCH")?.row).toEqual({ status: "cancelled" });
+
+  // 6. The day's gas: enter what was actually used instead of the estimate, and an other cost.
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: "Other costs" }).click();
+  const other = page.getByRole("dialog", { name: "Other costs" });
+  await other.getByLabel("Amount").fill("12");
+  await other.getByRole("button", { name: "Save" }).click();
+  await expect(other).toBeHidden();
+  expect(ledger.writes.find(write => write.table === "fl2_expenses" && write.method === "POST")?.row)
+    .toMatchObject({ business_date: "2026-11-26", category: "other", amount: 12, source: "manual_day_other", source_key: "2026-11-26" });
+});
