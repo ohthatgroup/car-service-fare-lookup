@@ -5,7 +5,7 @@ import { AccountSection } from "../account";
 import { CommunityChanges } from "../community";
 import { useCatalog } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
-import { calcRates, rentalRecoveryRate } from "../pricing";
+import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
 import { dateOffset } from "../today/totals";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";
@@ -50,7 +50,7 @@ export function SettingsScreen() {
         {rentals.map(rental => (
           <Row key={rental.id} label={(rental.vehicle_name ?? "Rental") + (rental.starts_on <= today && today < rental.ends_before ? " · now" : "")}
             subtitle={dayLabel(rental.starts_on, { month: "short", day: "numeric" }) + " – " + dayLabel(dateOffset(rental.ends_before, -1), { month: "short", day: "numeric" }) +
-              " · " + money(rentalRecoveryRate(rental)) + " an hour"}
+              " · " + (settings.carRecovery === "day" ? money(rentalDailyRate(rental)) + " a day" : money(rentalRecoveryRate(rental)) + " an hour")}
             onClick={() => show("rental", rental)} />
         ))}
         <Row label="Add rental period" tint onClick={() => show("rental", null)} />

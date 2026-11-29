@@ -289,6 +289,46 @@ test("Settings: rates change your rate, and a rental period saves its last day a
   });
 });
 
+test("Settings: car recovery by the day takes the day's share off Today, and the quote leaves the car out", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
+  const ledger = ownerLedger();
+  ledger.tables.calc_configs = [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 }, updated_at: "2026-11-20T10:00:00Z" }];
+  ledger.tables.fl2_rentals = [{ id: "r1", starts_on: "2026-11-23", ends_before: "2026-12-21", fixed_cost: 2500, planned_hours: 160, hourly_goal: 40, vehicle_name: "Test car", repayment_required: true }];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.goto("/settings");
+
+  await page.getByRole("button", { name: /^Rates/ }).click();
+  const rates = page.getByRole("dialog", { name: "Rates" });
+  await expect(rates.getByRole("radio", { name: "By working hour" })).toHaveAttribute("aria-checked", "true");
+  await expect(rates).toContainText("$15.63 an hour");
+  await rates.getByRole("radio", { name: "By the day" }).click();
+  await expect(rates).toContainText("$89.29 a day");
+  await rates.getByRole("button", { name: "Done" }).click();
+  await expect(rates).toBeHidden();
+  expect(ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ carRecovery: "day" }) });
+  await expect(page.getByRole("button", { name: /^Test car/ })).toContainText("$89.29 a day");
+
+  // Today: the day's share of the car, whatever hours were worked.
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
+  await expect(page.getByRole("region", { name: "Take-home" })).toContainText("Car−$89.29");
+  await page.goto("/today?v=rental");
+  await expect(page.getByRole("button", { name: /^Test car, car so far \$357\.14 of \$2,500/ })).toBeVisible();
+
+  // The quote: the car is paid by the day, so a trip's per hour leaves it out.
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate/ }).click();
+  await more(page, "Adjust price");
+  const sheet = page.getByRole("dialog", { name: "Adjust price" });
+  await sheet.getByLabel("One way").fill("120");
+  await sheet.getByRole("button", { name: "Done" }).click();
+  const costs = page.getByRole("region", { name: "Price" }).getByLabel("Per hour", { exact: true });
+  await expect(costs).toContainText(/Gas−\$\d/);
+  await expect(costs).not.toContainText("Car recovery");
+  await expect(costs).toContainText("Time1 hr 30 min");
+});
+
 test("the owner quotes by the hour: job time at the hourly rate, with gas for the usual miles an hour", async ({ page }) => {
   const ledger = ownerLedger();
   await mockDatabase(page, new Map(), ledger);

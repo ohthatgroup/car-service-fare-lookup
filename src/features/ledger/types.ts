@@ -14,6 +14,8 @@ export const CalcSettings = z
     hourlyMiles: optionalNum,
     dailyHours: optionalNum,
     weeklyHours: optionalNum,
+    /** How the car's cost counts: by each hour worked (the default) or by each day of the rental. */
+    carRecovery: z.enum(["hour", "day"]).optional().catch(undefined),
     operatingZones: z.array(z.string()).optional().catch(undefined),
     allFareSheetZones: z.boolean().optional().catch(undefined),
     aliases: z.record(z.string(), z.string()).optional().catch(undefined),

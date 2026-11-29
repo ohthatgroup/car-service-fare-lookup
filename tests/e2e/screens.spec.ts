@@ -12,10 +12,10 @@ const settings = {
   operatingZones: ["Williamsburg"], allFareSheetZones: true, aliases: { Boro: "Borough Park" }, vehicle: { name: "Suburban LT" },
 };
 
-function ledger(): Ledger {
+function ledger(extra: Record<string, unknown> = {}): Ledger {
   return {
     tables: {
-      calc_configs: [{ config: settings, updated_at: "2026-11-20T10:00:00Z" }],
+      calc_configs: [{ config: { ...settings, ...extra }, updated_at: "2026-11-20T10:00:00Z" }],
       calc_trips: [],
       fl2_rentals: structuredClone(fixture.rentals),
       fl2_jobs: structuredClone(fixture.jobs),
@@ -37,9 +37,9 @@ for (const theme of ["light", "dark"] as const) {
       // Small JPEGs at CSS pixels, so CI can print them into its log for review (artifact downloads aren't reachable everywhere).
       await page.screenshot({ path: `test-results/screens/review/${theme}-${name}.jpg`, fullPage, type: "jpeg", quality: 80, scale: "css" });
     };
-    const owner = async (page: Page) => {
+    const owner = async (page: Page, extra: Record<string, unknown> = {}) => {
       await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
-      await mockDatabase(page, new Map(), ledger());
+      await mockDatabase(page, new Map(), ledger(extra));
       await signInAsOwner(page);
       await page.route("**/www.hebcal.com/**", route => route.abort());
       // Aximote's day: the drives already saved from it, and one new one.
@@ -143,6 +143,45 @@ for (const theme of ["light", "dark"] as const) {
       await sheet.getByRole("button", { name: "Done" }).click();
       await expect(sheet).toBeHidden();
       await snap(page, "24d-adjust-unlisted-price");
+    });
+
+    test("car recovery by the day", async ({ page }) => {
+      await owner(page, { carRecovery: "day" });
+      await page.goto("/settings");
+      await page.getByRole("button", { name: /^Rates/ }).click();
+      await expect(page.getByRole("dialog", { name: "Rates" })).toBeVisible();
+      await snap(page, "25-rates-by-day");
+
+      await page.goto("/today");
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await snap(page, "25b-today-day-by-day");
+      await period(page, "Week");
+      await snap(page, "25c-today-week-by-day");
+      await period(page, "Rental period");
+      await page.getByRole("button", { name: /car so far/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
+      await snap(page, "25d-today-rental-by-day");
+
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate/ }).click();
+      await more(page, "Adjust price");
+      const sheet = page.getByRole("dialog", { name: "Adjust price" });
+      await sheet.getByLabel("One way").fill("120");
+      await snap(page, "25e-adjust-by-day");
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await expect(sheet).toBeHidden();
+      await snap(page, "25f-quote-by-day");
+    });
+
+    test("car recovery by working hour", async ({ page }) => {
+      await owner(page);
+      await page.goto("/settings");
+      await page.getByRole("button", { name: /^Rates/ }).click();
+      await expect(page.getByRole("dialog", { name: "Rates" })).toBeVisible();
+      await snap(page, "26-rates-by-hour");
+      await page.goto("/today");
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await period(page, "Week");
+      await snap(page, "26c-today-week-by-hour");
     });
 
     test("owner quote", async ({ page }) => {

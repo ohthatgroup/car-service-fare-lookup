@@ -40,6 +40,19 @@ export function rentalRecoveryRate(rental: Rental): number {
   return round2(Number(rental.fixed_cost) / Number(rental.planned_hours));
 }
 
+/** How the car's cost counts against what the driver makes: by each hour worked, or by each day of the rental. */
+export type CarRecovery = "hour" | "day";
+
+/** Days a rental runs, from its first day up to the day it ends before. */
+export function rentalDays(rental: { starts_on: string; ends_before: string }): number {
+  return Math.max(1, Math.round((Date.parse(rental.ends_before + "T12:00:00Z") - Date.parse(rental.starts_on + "T12:00:00Z")) / 86_400_000));
+}
+
+/** The rental's cost a day: what it costs over the days it runs. */
+export function rentalDailyRate(rental: { fixed_cost: number; starts_on: string; ends_before: string }): number {
+  return round2(Number(rental.fixed_cost) / rentalDays(rental));
+}
+
 export function calcRates(cfg: CalcConfig, rental: Rental | null = null) {
   const monthlyFixed = Number(cfg.monthlyFixed) >= 0 ? Number(cfg.monthlyFixed) : CALC_DEFAULTS.monthlyFixed;
   const targetHours = Number(cfg.targetHours) > 0 ? Number(cfg.targetHours) : CALC_DEFAULTS.targetHours;

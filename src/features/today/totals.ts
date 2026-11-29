@@ -5,7 +5,7 @@
 // or drive on the week's first or last day with no time to place it is counted by its date (no one works over
 // Shabbos, which is where the week turns) and marks the week as an estimate, where the old app left it out. A job
 // with no start time and no drives is placed by when it was logged, when that was the same day.
-import { rentalRecoveryRate, round2 } from "../pricing";
+import { rentalDays, rentalRecoveryRate, round2 } from "../pricing";
 import { rentalOn, todayNY, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger";
 
 export const MANUAL_FUEL = "manual_day_fuel";
@@ -51,6 +51,24 @@ function workEntries(jobs: readonly JobRow[], drives: readonly DriveRow[], renta
 
 export type Missing = "fares" | "hours" | "rental" | "fuel" | "drives" | "times";
 
+/**
+ * The car's cost between two days when it's counted by the day: every rental day in the range up to today, at its
+ * rental's daily rate, worked or not. A whole week comes to the week's share of the rental. No start or end: every
+ * rental day so far.
+ */
+export function carCostByDay(start: string | null, end: string | null, rentals: readonly RentalRow[], today = todayNY()): number {
+  let total = 0;
+  for (const rental of rentals) {
+    const last = dateOffset(rental.ends_before, -1);
+    const from = start && start > rental.starts_on ? start : rental.starts_on;
+    const to = [end ?? today, last, today].sort()[0] as string;
+    if (to < from) continue;
+    const days = Math.round((Date.parse(to + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) / 86_400_000) + 1;
+    total += (days * Number(rental.fixed_cost)) / rentalDays(rental);
+  }
+  return round2(total);
+}
+
 export type DayTotals = ReturnType<typeof dayTotals>;
 
 export function dayTotals(date: string, ledger: Ledger) {
@@ -72,21 +90,25 @@ export function dayTotals(date: string, ledger: Ledger) {
   const hours = sum(entries, entry => Math.max(0, entry.minutes)) / 60;
   const completeTime = jobs.every(job => job.working_minutes != null);
   const completeFare = jobs.every(job => job.fare != null);
-  const rentalKnown = completeTime && jobs.every(job => jobCarRate(job, ledger.rentals) != null);
+  const noRental = ledger.settings.carRecovery === "day"
+    ? jobs.length > 0 && !rentalOn(ledger.rentals, date)
+    : jobs.some(job => jobCarRate(job, ledger.rentals) == null);
+  const rentalKnown = completeTime && !noRental;
   const recordedWork = jobs.length > 0 || drives.length > 0;
   const unmatched = ledger.drives.filter(row => belongsToDay(row) && driveNeedsMatch(row, ledger.jobs));
-  const carCost = sum(entries, entry => (entry.minutes / 60) * (entry.rate ?? 0));
+  const byDay = ledger.settings.carRecovery === "day";
+  const carCost = byDay ? carCostByDay(date, date, ledger.rentals) : sum(entries, entry => (entry.minutes / 60) * (entry.rate ?? 0));
   const operatingCost = sum(expenses, row => row.amount) + fuelCost;
   const missing: Missing[] = [];
   if (!completeFare) missing.push("fares");
   if (!completeTime) missing.push("hours");
-  if (jobs.some(job => jobCarRate(job, ledger.rentals) == null)) missing.push("rental");
+  if (noRental) missing.push("rental");
   if (recordedWork && !fuelConfirmed) missing.push("fuel");
   if (unmatched.length) missing.push("drives");
   return {
     date, jobs, drives, expenses, fuel, manualFuel, fuelCost, fuelConfirmed, operatingCost, gross, hours, completeTime, completeFare,
     rentalKnown, recordedWork, unmatched, carCost, carEntries: entries,
-    /** Always given: fares in, less gas, tolls, other costs and the car's hourly cost. */
+    /** Always given: fares in, less gas, tolls, other costs and the car (by the hour worked, or by the day). */
     takeHome: gross - operatingCost - carCost,
     /** What makes take-home an estimate. Empty means every part is recorded and confirmed. */
     missing,
@@ -133,10 +155,10 @@ export function periodLedger(period: Period, ledger: Ledger) {
   const drives = ledger.drives.filter(row => (row.job_id ? jobIds.has(row.job_id) : row.category !== "personal" && included(row.business_date, row.started_at, true, row)));
   const expenses = ledger.expenses.filter(row => row.source !== RENTAL_PAYMENT && (row.job_id ? jobIds.has(row.job_id) : inRange(row.business_date)));
   const purchases = ledger.purchases.filter(row => (row.purchased_at ? included(row.business_date, row.purchased_at, false) : inRange(row.business_date)));
-  return { ledger: { ...ledger, jobs, drives, expenses, purchases }, uncertain: uncertain.length, uncertainIds: new Set(uncertain.map(row => row.id)) };
+  return { ledger: { ...ledger, jobs, drives, expenses, purchases }, period, uncertain: uncertain.length, uncertainIds: new Set(uncertain.map(row => row.id)) };
 }
 
-export function periodTotals({ ledger, uncertain }: ReturnType<typeof periodLedger>) {
+export function periodTotals({ ledger, uncertain, period }: ReturnType<typeof periodLedger>) {
   const completed = ledger.jobs.filter(job => job.status === "completed");
   const dates = [...new Set([...completed, ...ledger.expenses, ...ledger.drives.filter(row => !row.job_id)].map(row => row.business_date))];
   const days = dates.map(date => dayTotals(date, ledger));
@@ -144,7 +166,8 @@ export function periodTotals({ ledger, uncertain }: ReturnType<typeof periodLedg
   const hours = sum(days, day => day.hours);
   const operating = sum(days, day => day.operatingCost);
   const fuelEstimate = sum(days, day => day.fuelCost);
-  const carCost = sum(days, day => day.carCost);
+  // By the day, the car costs every rental day in the period, worked or not.
+  const carCost = ledger.settings.carRecovery === "day" ? carCostByDay(period.start, period.end, ledger.rentals) : sum(days, day => day.carCost);
   const missing = [...new Set(days.flatMap(day => day.missing))];
   if (uncertain) missing.push("times");
   return {
