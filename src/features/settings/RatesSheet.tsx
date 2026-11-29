@@ -2,7 +2,7 @@ import { useState } from "react";
 import { money, perMile } from "../../lib/money";
 import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Segmented, Sheet } from "../../ui";
 import type { CalcSettings, RentalRow } from "../ledger";
-import { calcRates, CALC_DEFAULTS, rentalDailyRate, round2, type CarRecovery } from "../pricing";
+import { calcRates, CALC_DEFAULTS, rentalDailyRate, type CarRecovery } from "../pricing";
 
 type Field = "monthlyFixed" | "targetHours" | "earningsTarget" | "gasPrice" | "mpg" | "hourlyMiles" | "dailyHours" | "weeklyHours";
 const show = (value: number | null | undefined) => (value == null ? "" : String(value));
@@ -38,9 +38,7 @@ export function RatesSheet({ open, onClose, settings, rental = null, onSave }: {
           <>
             <MoneyField label="Monthly car cost" placeholder={String(CALC_DEFAULTS.monthlyFixed)} {...field("monthlyFixed", cleanMoney)} />
             {recovery === "hour" ? <NumberField label="Hours a month" unit="hr" placeholder={String(CALC_DEFAULTS.targetHours)} {...field("targetHours")} /> : null}
-            {recovery === "day"
-              ? <Row label="Car per day" detail={money(round2(((draft.monthlyFixed ?? CALC_DEFAULTS.monthlyFixed) * 12) / 365))} />
-              : <Row label="Car per hour" detail={money(rates.vehiclePerHr)} />}
+            {recovery === "hour" ? <Row label="Car per hour" detail={money(rates.vehiclePerHr)} /> : null}
           </>
         )}
       </Section>
