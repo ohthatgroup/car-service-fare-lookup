@@ -2,6 +2,7 @@ import { useState } from "react";
 import { printedMoney } from "../../lib/money";
 import { Row, SearchField, Section, Sheet } from "../../ui";
 import type { Catalog } from "../fares";
+import { dropoffGroups } from "./dropoffs";
 import { readRecentRoutes } from "./recent";
 import { searchPlaces } from "./search";
 
@@ -82,17 +83,9 @@ function PickupSuggestions({ catalog, other, browseAll, onBrowseAll, onPick }: {
   );
 }
 
-/** Every stop with a price from the pickup, grouped as on the printed sheet, prices shown. */
 function DropoffSuggestions({ catalog, pickup, onPick }: { catalog: Catalog; pickup: string; onPick: (place: string) => void }) {
   const resolved = catalog.resolvePlace(pickup);
-  const groups = new Map<string, { place: string; price: string }[]>();
-  for (const fare of catalog.destinationsFrom(resolved)) {
-    const forward = fare.from_place === resolved;
-    const group = forward ? fare.category || "Other" : "Bases with a price from here";
-    const list = groups.get(group) ?? [];
-    list.push({ place: forward ? fare.to_place : fare.from_place, price: printedMoney(fare.price) });
-    groups.set(group, list);
-  }
+  const groups = dropoffGroups(catalog, pickup);
   const zone = catalog.gridFor(resolved);
   return (
     <>
@@ -101,12 +94,12 @@ function DropoffSuggestions({ catalog, pickup, onPick }: { catalog: Catalog; pic
           <Row label={catalog.zoneLabel(resolved)} subtitle="By street and cross street" onClick={() => onPick(catalog.zoneLabel(resolved))} />
         </Section>
       ) : null}
-      {[...groups].map(([group, rows]) => (
-        <Section key={group} header={group}>
-          {rows.map(row => <Row key={row.place} label={row.place} detail={row.price} onClick={() => onPick(row.place)} />)}
+      {groups.map(group => (
+        <Section key={group.title} header={group.title}>
+          {group.rows.map(row => <Row key={row.place} label={row.place} detail={row.price} onClick={() => onPick(row.place)} />)}
         </Section>
       ))}
-      {!groups.size && !zone ? (
+      {!groups.length && !zone ? (
         <p className="px-4 text-subhead text-label-2">No sheet prices from {pickup}. Search for a stop instead.</p>
       ) : null}
     </>

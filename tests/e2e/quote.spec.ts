@@ -38,6 +38,16 @@ test("links sent before the rewrite open the same price, through everyday names"
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$130");
 });
 
+test("swapping the stops keeps the round trip", async ({ mocked: page }) => {
+  await page.goto("/?f=Borough%20Park&t=JFK&trip=round");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$130");
+  await page.getByRole("button", { name: "Swap pickup and drop-off" }).click();
+  await expect(price).toContainText("JFK → Borough Park");
+  await expect(price).toContainText("$130");
+  await expect(page.getByRole("switch", { name: "Round trip" })).toBeChecked();
+});
+
 test("zone links open the Flatbush grid price", async ({ mocked: page }) => {
   await page.goto("/?gf=Borough%20Park&gr=34%2C%2035%2C%20Flatbush%20av.&gc=S%2FT");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$35");

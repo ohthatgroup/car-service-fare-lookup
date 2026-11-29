@@ -37,7 +37,9 @@ export function QuoteScreen({ search, onSearch }: Props) {
         to={to}
         onPickup={() => setPicking("pickup")}
         onDropoff={() => setPicking("dropoff")}
-        onSwap={() => setRoute(to, from)}
+        // Swapping keeps the trip's shape (round trip, mini van, zone streets);
+        // the airport pickup only applies one way, so it is recalculated.
+        onSwap={() => onSearch({ ...search, f: to, t: from, gf: undefined, ap: undefined })}
       />
       {catalog.data ? (
         <>
@@ -83,7 +85,7 @@ function RouteCard({ from, to, onPickup, onDropoff, onSwap }: {
   from?: string; to?: string; onPickup: () => void; onDropoff: () => void; onSwap: () => void;
 }) {
   const stop = (label: string, value: string | undefined, onClick: () => void, dot: string) => (
-    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-fill">
+    <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 py-2 pr-14 pl-4 text-left active:bg-fill">
       <span className={"size-2.5 shrink-0 rounded-full " + dot} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-footnote text-label-2">{label}</span>
@@ -94,7 +96,7 @@ function RouteCard({ from, to, onPickup, onDropoff, onSwap }: {
   return (
     <div className="relative mb-6 overflow-hidden rounded-card bg-surface">
       {stop("Pickup", from, onPickup, "bg-green")}
-      <div className="ml-10 border-t border-separator/60" />
+      <div className="mr-14 ml-10 border-t border-separator/60" />
       {stop("Drop-off", to, onDropoff, "bg-red")}
       <button
         type="button"
