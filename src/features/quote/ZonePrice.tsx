@@ -2,7 +2,7 @@ import { Section } from "../../ui";
 import type { ZoneGrid } from "../fares";
 import { plainPrice } from "../../lib/money";
 import { useLedger } from "../ledger";
-import { quoteAmount, zoneQuote } from "../pricing";
+import { driverLines, quoteAmount, zoneQuote } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { PriceHero } from "./PriceHero";
 import { QuoteActions } from "./QuoteActions";
@@ -22,12 +22,13 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
   const owner = useLedger().userId != null;
   return (
     <>
-      <PriceHero amount={amount} caption={label} lines={lines} />
+      <PriceHero amount={amount} caption={label} lines={quote ? driverLines(quote.lines, "Zone fare") : []} />
       {quote ? (
         <QuoteActions
           fare={{ from: grid.base, to: label + " · " + r + " × " + c, amount, lines: adjust.shareBreakdown ? lines : [] }}
           trip="zone"
           listPrice={printed ? plainPrice(printed) : null}
+          listLabel="Zone fare"
           hasBreakdown={lines.length > 1}
           adjust={adjust}
           onAdjust={onAdjust}

@@ -3,7 +3,7 @@ import { money, plainPrice } from "../../lib/money";
 import { Section, SwitchRow } from "../../ui";
 import { SuggestSheet, useProposals, VOTES_NEEDED } from "../community";
 import type { Catalog, FareMatch } from "../fares";
-import { airportFee, extrasLines, miniVanAddition, quoteAmount, sheetOptions, sheetQuote, type QuoteLine, type TripType } from "../pricing";
+import { airportFee, driverLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, type PriceKey, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
@@ -45,17 +45,20 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft });
   const useRate = pick === "rate" && own.status === "ready";
 
-  const extras = extrasLines(adjust.extras);
-  const extrasTotal = extras.reduce((total, line) => total + line.amount, 0);
+  // Your rate as quoted: the price you set for it, if any, then waiting and charges, as the sheet price has them.
+  const rateKey: PriceKey = round ? "rate-round" : "rate-oneway";
+  const rate = own.status === "ready" ? rateQuote(own.result.fare, adjust.customPrice, rateKey, adjust.extras) : null;
+  const ratePrice = rate?.lines[0]?.label === "List price";
   let amount = sheetAmount;
   let lines: QuoteLine[] = quote.lines;
-  if (useRate) {
-    lines = extras.length ? [{ label: "Your rate", amount: own.result.fare }, ...extras] : [];
-    amount = money(own.result.fare + extrasTotal);
+  if (useRate && rate) {
+    lines = rate.lines;
+    amount = money(rate.total);
   }
   const shareLines = lines.filter(line => line.label !== "List price");
   const caption = (round ? "Round trip" : "One way")
-    + (useRate ? (own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
+    + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
+  const replaced = useRate ? "Your rate" : community ? "Community price" : "Fare sheet";
   const edit = () => {
     setEdits(count => count + 1);
     setEditing(true);
@@ -65,9 +68,13 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
       <PriceHero
         amount={amount}
         caption={caption}
-        lines={lines}
+        lines={driverLines(lines, replaced)}
         footnote={match.fare.note}
-        pair={own.status === "hidden" ? undefined : <PricePair sheetAmount={sheetAmount} own={own} pick={useRate ? "rate" : "sheet"} onPick={setPick} onEdit={edit} />}
+        pair={own.status === "hidden" ? undefined : (
+          <PricePair sheetAmount={sheetAmount} rateAmount={rate ? money(rate.total) : undefined}
+            rateTakeHome={rate && own.status === "ready" ? own.takeHomeAt(rate.total) : undefined}
+            own={own} pick={useRate ? "rate" : "sheet"} onPick={setPick} onEdit={edit} />
+        )}
       />
       {own.status === "ready" || own.status === "needsInputs" ? (
         <RateSheet
@@ -86,12 +93,13 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
       ) : null}
       <QuoteActions
         fare={{ from, to, round, amount, lines: adjust.shareBreakdown ? shareLines : [] }}
-        trip={round ? "round" : "oneway"}
-        listPrice={listPrice}
+        trip={useRate ? rateKey : round ? "round" : "oneway"}
+        listPrice={useRate && own.status === "ready" ? own.result.fare : listPrice}
+        listLabel={useRate ? "Your rate" : community ? "Community price" : "Fare sheet price"}
         hasBreakdown={shareLines.length > 1}
         adjust={adjust}
         onAdjust={onAdjust}
-        logFare={own.status === "hidden" ? undefined : useRate ? own.result.fare + extrasTotal : quote.total}
+        logFare={own.status === "hidden" ? undefined : useRate && rate ? rate.total : quote.total}
         more={[
           ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: edit }] : []),
           pendingVote

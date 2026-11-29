@@ -4,7 +4,9 @@ import type { BaseRule, FareMatch } from "../fares";
 export type TripType = "oneway" | "round";
 export type Wait = { amount: string; unit: "hour" | "once"; hours: number };
 export type Addon = { name: string; amount: string };
-export type CustomPrice = { trip: TripType | "zone"; price: number };
+/** Which price a custom price replaces: the sheet's one way or round trip, a zone fare, or the owner's rate for either trip. */
+export type PriceKey = TripType | "zone" | "rate-oneway" | "rate-round";
+export type CustomPrice = { trip: PriceKey; price: number };
 
 export type Extras = { wait: Wait; addons: Addon[] };
 export const NO_EXTRAS: Extras = { wait: { amount: "", unit: "hour", hours: 1 }, addons: [] };
@@ -19,6 +21,8 @@ export type SheetSelection = {
 };
 
 export type QuoteLine = { label: string; amount: number };
+/** A line of the breakdown the driver reads; `change` is a signed difference, shown with + or −. */
+export type DriverLine = QuoteLine & { change?: boolean };
 /** A priced quote, or a printed price that can't be added to (a range such as "$20-$24"). */
 export type SheetQuote =
   | { complex: false; total: number; lines: QuoteLine[] }
@@ -66,7 +70,7 @@ export function extrasLines(extras: Extras): QuoteLine[] {
   return lines;
 }
 
-function withExtras(total: number, lines: QuoteLine[], extras: Extras): SheetQuote {
+function withExtras(total: number, lines: QuoteLine[], extras: Extras): SheetQuote & { complex: false } {
   for (const line of extrasLines(extras)) {
     lines.push(line);
     total += line.amount;
@@ -124,6 +128,33 @@ export function zoneQuote(printed: string, customPrice: CustomPrice | null, extr
   if (custom != null && list != null) lines.push({ label: "List price", amount: list });
   lines.push({ label: "Zone fare", amount: base });
   return withExtras(base, lines, extras);
+}
+
+/** The owner's own rate as a quote: their price for the trip if they set one, then waiting and extra charges. */
+export function rateQuote(rate: number, customPrice: CustomPrice | null, key: PriceKey, extras: Extras): SheetQuote & { complex: false } {
+  const custom = customPrice && customPrice.trip === key && customPrice.price > 0 ? customPrice.price : null;
+  const base = custom ?? rate;
+  const lines: QuoteLine[] = [];
+  if (custom != null) lines.push({ label: "List price", amount: rate });
+  lines.push({ label: "Base fare", amount: base });
+  return withExtras(base, lines, extras);
+}
+
+/**
+ * The breakdown the driver reads. A changed price shows as the price it replaced and the change, so the lines
+ * add up to the total; everything else as quoted. Links show the quote's own lines without the replaced price.
+ */
+export function driverLines(lines: QuoteLine[], replaced: string): DriverLine[] {
+  const out: DriverLine[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as QuoteLine;
+    const next = lines[i + 1];
+    if (line.label === "List price" && next) {
+      out.push({ label: replaced, amount: line.amount }, { label: "Adjusted", amount: Math.round((next.amount - line.amount) * 100) / 100, change: true });
+      i++;
+    } else if (line.label !== "List price") out.push(line);
+  }
+  return out;
 }
 
 export function quoteAmount(quote: SheetQuote): string {

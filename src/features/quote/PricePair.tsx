@@ -7,8 +7,11 @@ export type PricePick = "sheet" | "rate";
  * Inside the price card: the sheet price and your rate side by side, each with its take-home. The one picked
  * is the one shared and logged.
  */
-export function PricePair({ sheetAmount, own, pick, onPick, onEdit }: {
+export function PricePair({ sheetAmount, rateAmount, rateTakeHome, own, pick, onPick, onEdit }: {
   sheetAmount: string;
+  /** Your rate as quoted, with a price you set, waiting and charges; your rate alone when absent. */
+  rateAmount?: string;
+  rateTakeHome?: number;
   own: Exclude<OwnRate, { status: "hidden" }>;
   pick: PricePick;
   onPick: (pick: PricePick) => void;
@@ -27,8 +30,8 @@ export function PricePair({ sheetAmount, own, pick, onPick, onEdit }: {
       {ready ? (
         <Option
           label="Your rate"
-          amount={money(own.result.fare)}
-          detail={"Take-home ≈ " + money(own.result.takeHome)}
+          amount={rateAmount ?? money(own.result.fare)}
+          detail={"Take-home ≈ " + money(rateTakeHome ?? own.result.takeHome)}
           checked={pick === "rate"}
           onClick={() => onPick("rate")}
         />

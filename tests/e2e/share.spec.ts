@@ -22,6 +22,8 @@ test("a driver adjusts the price, adds waiting and a toll, and shares it in one 
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(price).toContainText("$157");
   await expect(price).toContainText("Wait (1.5 hr × $40/hr)");
+  await expect(price).toContainText("Fare sheet$85");
+  await expect(price).toContainText("Adjusted+$5");
   await expect(price).toContainText("One way · your price");
 
   await page.getByRole("button", { name: "Share" }).click();

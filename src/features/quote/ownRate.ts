@@ -14,6 +14,8 @@ export type OwnRate =
       result: CalcResult;
       /** Take-home if the sheet price is charged instead, from the same miles, time and costs. */
       sheetTakeHome: number | null;
+      /** Take-home at any price for this trip, from the same miles, time and costs: a price the driver set, waiting and charges included. */
+      takeHomeAt: (fare: number) => number;
       endsAtHub: boolean;
       inputs: RateDraft;
       /** Where miles and time came from: a past job's date, or typed in. */
@@ -69,6 +71,7 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft }: {
     status: "ready",
     result,
     sheetTakeHome,
+    takeHomeAt: fare => calcFare({ ...trip, adjustedFare: fare }, settings, rental, hub).takeHome,
     endsAtHub: hub,
     inputs,
     from: !typed && past ? { kind: "job", date: past.jobDate } : { kind: "typed" },

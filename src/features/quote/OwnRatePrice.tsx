@@ -3,7 +3,7 @@ import { money } from "../../lib/money";
 import { Row, Section } from "../../ui";
 import { AddPriceSheet } from "../community";
 import type { Catalog } from "../fares";
-import { extrasLines, type QuoteLine } from "../pricing";
+import { driverLines, rateQuote } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { useOwnRate, type RateDraft } from "./ownRate";
 import { PriceHero } from "./PriceHero";
@@ -28,14 +28,18 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
     setEdits(count => count + 1);
     setEditing(true);
   };
-  const extras = extrasLines(adjust.extras);
-  const extrasTotal = extras.reduce((total, line) => total + line.amount, 0);
   const ready = own.status === "ready";
-  const fare = ready ? own.result.fare + extrasTotal : null;
-  const lines: QuoteLine[] = ready && extras.length ? [{ label: "Your rate", amount: own.result.fare }, ...extras] : [];
+  // Your rate, or the price you set for the trip, then waiting and charges.
+  const quote = ready ? rateQuote(own.result.fare, adjust.customPrice, "rate-oneway", adjust.extras) : null;
+  const fare = quote?.total ?? null;
+  const custom = quote?.lines[0]?.label === "List price";
+  const lines = quote ? quote.lines.filter(line => line.label !== "List price") : [];
   return (
     <>
-      {ready ? <PriceHero amount={money(fare)} caption={(own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(own.result.takeHome)} lines={lines} /> : null}
+      {ready && fare != null ? (
+        <PriceHero amount={money(fare)} lines={driverLines(quote?.lines ?? [], "Your rate")}
+          caption={(custom ? "One way · your price" : own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(own.takeHomeAt(fare))} />
+      ) : null}
       {ready ? null : (
         <Section>
           <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />
@@ -57,8 +61,9 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
       {fare != null ? (
         <QuoteActions
           fare={{ from, to, round: false, amount: money(fare), lines: adjust.shareBreakdown ? lines : [] }}
-          trip="oneway"
-          listPrice={null}
+          trip="rate-oneway"
+          listPrice={own.status === "ready" ? own.result.fare : null}
+          listLabel="Your rate"
           hasBreakdown={lines.length > 1}
           adjust={adjust}
           onAdjust={onAdjust}

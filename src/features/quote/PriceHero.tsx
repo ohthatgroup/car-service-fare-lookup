@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
 import { money } from "../../lib/money";
-import type { QuoteLine } from "../pricing";
+import type { DriverLine } from "../pricing";
 
 /**
  * The number the driver reads out or sends: large, rounded, tabular figures. For the owner, `pair` (the
  * sheet price and their rate side by side) takes the single amount's place.
  */
 export function PriceHero({ amount, caption, lines, footnote, pair }: {
-  amount: string; caption: string; lines?: QuoteLine[]; footnote?: ReactNode; pair?: ReactNode;
+  amount: string; caption: string; lines?: DriverLine[]; footnote?: ReactNode; pair?: ReactNode;
 }) {
-  const breakdown = (lines ?? []).filter(line => line.label !== "List price");
+  const breakdown = lines ?? [];
   return (
     <section className="mb-6 rounded-card bg-surface px-5 pt-4 pb-4" aria-label="Price">
       {pair ? (
@@ -28,7 +28,7 @@ export function PriceHero({ amount, caption, lines, footnote, pair }: {
           {breakdown.map(line => (
             <div key={line.label} className="flex justify-between gap-3 py-0.5">
               <dt className="text-label-2">{line.label}</dt>
-              <dd className="tabular-nums">{money(line.amount)}</dd>
+              <dd className="tabular-nums">{line.change ? (line.amount < 0 ? "−" : "+") + money(Math.abs(line.amount)) : money(line.amount)}</dd>
             </div>
           ))}
         </dl>

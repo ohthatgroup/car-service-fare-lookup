@@ -1,25 +1,27 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
 import { Close, MoneyField, Row, Section, Segmented, Sheet, Stepper, SwitchRow } from "../../ui";
-import type { Addon, TripType, Wait } from "../pricing";
+import type { Addon, PriceKey, Wait } from "../pricing";
 import type { Adjustments } from "./adjust";
 
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** Which price the custom price replaces: one way, round trip or the zone fare. */
-  trip: TripType | "zone";
+  /** Which price the custom price replaces: the sheet's one way or round trip, the zone fare, or your rate. */
+  trip: PriceKey;
   listPrice: number | null;
+  /** What the replaced price is called under the field: "Fare sheet price", "Your rate". */
+  listLabel: string;
   total: string;
   hasBreakdown: boolean;
   value: Adjustments;
   onChange: (value: Adjustments) => void;
 };
 
-const PRICE_LABEL = { oneway: "One way", round: "Round trip", zone: "Zone fare" } as const;
+const PRICE_LABEL: Record<PriceKey, string> = { oneway: "One way", round: "Round trip", zone: "Zone fare", "rate-oneway": "One way", "rate-round": "Round trip" };
 
 /** Change the quote before sending it: the driver's own price, waiting time and extra charges. */
-export function AdjustSheet({ open, onClose, trip, listPrice, total, hasBreakdown, value, onChange }: Props) {
+export function AdjustSheet({ open, onClose, trip, listPrice, listLabel, total, hasBreakdown, value, onChange }: Props) {
   const custom = value.customPrice?.trip === trip ? value.customPrice.price : null;
   const [resets, setResets] = useState(0);
   const wait = value.extras.wait;
@@ -44,7 +46,7 @@ export function AdjustSheet({ open, onClose, trip, listPrice, total, hasBreakdow
         header="Price"
         footer={listPrice != null ? (
           <>
-            Fare sheet price {money(listPrice)}
+            {listLabel} {money(listPrice)}
             {custom != null ? <> · <button type="button" className="text-tint" onClick={() => { onChange({ ...value, customPrice: null }); setResets(count => count + 1); }}>Use it</button></> : null}
           </>
         ) : undefined}

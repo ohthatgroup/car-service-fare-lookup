@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MoreMenu, ShareIcon, type MenuItem } from "../../ui";
-import type { TripType } from "../pricing";
+import type { PriceKey } from "../pricing";
 import { shareFare, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AdjustSheet } from "./AdjustSheet";
@@ -9,8 +9,9 @@ import { useLedger, useOutbox } from "../ledger";
 
 type Props = {
   fare: PublicFare;
-  trip: TripType | "zone";
+  trip: PriceKey;
   listPrice: number | null;
+  listLabel: string;
   hasBreakdown: boolean;
   adjust: Adjustments;
   onAdjust: (value: Adjustments) => void;
@@ -21,7 +22,7 @@ type Props = {
 };
 
 /** Share is the one action on the bar; Adjust, Log job and the rest are one tap away in More. */
-export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAdjust, logFare, more = [] }: Props) {
+export function QuoteActions({ fare, trip, listPrice, listLabel, hasBreakdown, adjust, onAdjust, logFare, more = [] }: Props) {
   const [adjusting, setAdjusting] = useState(false);
   const [logging, setLogging] = useState(0);
   const [logged, setLogged] = useState<Logged | null>(null);
@@ -92,6 +93,7 @@ export function QuoteActions({ fare, trip, listPrice, hasBreakdown, adjust, onAd
         onClose={() => setAdjusting(false)}
         trip={trip}
         listPrice={listPrice}
+        listLabel={listLabel}
         total={fare.amount}
         hasBreakdown={hasBreakdown}
         value={adjust}
