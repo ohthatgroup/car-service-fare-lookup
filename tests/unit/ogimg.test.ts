@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { amountSize, renderPreview } from "../../api/ogimg.mjs";
+import { amountSize, renderPreview } from "../../api/ogimg";
 
 test("the link preview is a 1200 × 630 PNG", async () => {
   const png = Buffer.from(await renderPreview(new URLSearchParams({ a: "$145", r: "Borough Park → JFK", x: "Round trip · Mini van" })));

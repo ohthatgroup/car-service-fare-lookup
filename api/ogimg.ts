@@ -1,13 +1,13 @@
 /* Link-preview image for shared fares: the price large, the route above it, set in Geist.
    Query: a = amount, r = route, x = extras line. Same address and parameters as before. */
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 
-const fonts = Promise.all([
-  readFile(new URL("./_fonts/Geist-Medium.ttf", import.meta.url)),
-  readFile(new URL("./_fonts/Geist-Bold.ttf", import.meta.url)),
-]);
+// Vercel runs this as CommonJS from the project root; vercel.json ships api/_fonts with it.
+const font = (file: string) => readFile(join(process.cwd(), "api", "_fonts", file));
+const fonts = Promise.all([font("Geist-Medium.ttf"), font("Geist-Bold.ttf")]);
 
 type Node = { type: string; props: { style?: Record<string, string | number>; children?: Node | Node[] | string } };
 const box = (style: Node["props"]["style"], children: Node["props"]["children"]): Node => ({ type: "div", props: { style, children } });

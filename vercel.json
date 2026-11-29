@@ -34,7 +34,7 @@
     }
   ],
   "functions": {
-    "api/ogimg.mts": {
+    "api/ogimg.ts": {
       "includeFiles": "api/_fonts/**"
     }
   }
