@@ -216,7 +216,8 @@ module.exports = async (req, res) => {
   const legacyFare = {from:from?.slice(0,250),to:to?.slice(0,250),amount:amount.slice(0,40),
     round:appParams.trip === "round"};
   const appUrl = appParams.view === "shared" ? origin + "/?" + new URLSearchParams(appParams) :
-    amount ? origin + "/#fare=" + encodeURIComponent(JSON.stringify(legacyFare)) : origin + "/";
+    amount ? origin + "/#fare=" + encodeURIComponent(JSON.stringify(legacyFare)) :
+    origin + "/" + (Object.keys(appParams).length ? "?" + new URLSearchParams(appParams) : "");
   /* Month snapshots land on the frozen month: take-home big, the rest
      of the numbers under it, one button to the app home. No redirect. */
   if(isMonth && snap){

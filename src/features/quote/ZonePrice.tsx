@@ -1,20 +1,36 @@
 import { Section } from "../../ui";
 import type { ZoneGrid } from "../fares";
-import { NO_EXTRAS, quoteAmount, zoneQuote } from "../pricing";
+import { plainPrice } from "../../lib/money";
+import { quoteAmount, zoneQuote } from "../pricing";
+import type { Adjustments } from "./adjust";
 import { PriceHero } from "./PriceHero";
+import { QuoteActions } from "./QuoteActions";
 
 /** The Flatbush zone grid: pick the street and the cross street. Native selects give the iOS wheel. */
-export function ZonePrice({ grid, label, row, col, onChange }: {
+export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }: {
   grid: ZoneGrid; label: string; row: string | undefined; col: string | undefined;
   onChange: (change: { gr?: string; gc?: string }) => void;
+  adjust: Adjustments; onAdjust: (value: Adjustments) => void;
 }) {
   const r = row && grid.rows.includes(row) ? row : grid.rows[0];
   const c = col && grid.cols.includes(col) ? col : grid.cols[0];
   const printed = r && c ? grid.price(r, c) : undefined;
-  const quote = printed ? zoneQuote(printed, null, NO_EXTRAS) : null;
+  const quote = printed ? zoneQuote(printed, adjust.customPrice, adjust.extras) : null;
+  const amount = quote ? quoteAmount(quote) : "—";
+  const lines = quote ? quote.lines.filter(line => line.label !== "List price") : [];
   return (
     <>
-      <PriceHero amount={quote ? quoteAmount(quote) : "—"} caption={label} route={<>{grid.base} · {r} × {c}</>} />
+      <PriceHero amount={amount} caption={label} route={<>{grid.base} · {r} × {c}</>} lines={lines} />
+      {quote ? (
+        <QuoteActions
+          fare={{ from: grid.base, to: label + " · " + r + " × " + c, amount, lines: adjust.shareBreakdown ? lines : [] }}
+          trip="zone"
+          listPrice={printed ? plainPrice(printed) : null}
+          hasBreakdown={lines.length > 1}
+          adjust={adjust}
+          onAdjust={onAdjust}
+        />
+      ) : null}
       <Section header="Where in the zone">
         <ZoneSelect label="Street or avenue" value={r} options={grid.rows} onChange={value => onChange({ gr: value })} />
         <ZoneSelect label="Cross street" value={c} options={grid.cols} onChange={value => onChange({ gc: value })} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Info, Row, Screen, Section, SwapVertical } from "../../ui";
 import { useCatalog, type Catalog } from "../fares";
 import type { TripType } from "../pricing";
+import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
 import { AboutSheet } from "./AboutSheet";
 import { readRecentRoutes, rememberRoute } from "./recent";
 import type { QuoteSearch } from "./route";
@@ -44,7 +45,7 @@ export function QuoteScreen({ search, onSearch }: Props) {
       {catalog.data ? (
         <>
           {from && to ? (
-            <RoutePrice catalog={catalog.data} from={from} to={to} search={search} onSearch={onSearch} />
+            <RoutePrice key={from + "→" + to} catalog={catalog.data} from={from} to={to} search={search} onSearch={onSearch} />
           ) : (
             <RecentRoutes onPick={route => setRoute(route.from, route.to)} />
           )}
@@ -116,6 +117,8 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
   const zoneOther = zoneBase && (catalog.zoneBaseOf(to) ? from : to);
   const match = zoneBase ? null : catalog.findFare(from, to);
   const priced = zoneBase ? catalog.resolvePlace(zoneOther ?? "") === zoneBase : !!match;
+  // The driver's own price, waiting and extras stay with this route until the stops change.
+  const [adjust, setAdjust] = useState<Adjustments>(NO_ADJUSTMENTS);
 
   useEffect(() => {
     if (priced) rememberRoute({ from, to });
@@ -131,6 +134,8 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
         row={search.gr}
         col={search.gc}
         onChange={change => onSearch({ ...search, ...change }, true)}
+        adjust={adjust}
+        onAdjust={setAdjust}
       />
     );
   }
@@ -153,6 +158,8 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
           ap: (change.airport ?? search.ap === "1") ? "1" : undefined,
         }, true)
       }
+      adjust={adjust}
+      onAdjust={setAdjust}
     />
   );
 }

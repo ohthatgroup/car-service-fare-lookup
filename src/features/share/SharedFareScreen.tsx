@@ -1,0 +1,73 @@
+import { money } from "../../lib/money";
+import { Row, Screen, Section } from "../../ui";
+import type { PublicFare } from "./publicFare";
+import { useSharedFare } from "./query";
+
+type Props = {
+  code?: string;
+  fare?: PublicFare | null;
+  onOwnQuote: (route: { from?: string; to?: string; round: boolean }) => void;
+};
+
+/** What a rider sees when a driver sends a fare: the route, the price and, if the driver chose, the breakdown. */
+export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
+  const lookup = useSharedFare(inline ? undefined : code);
+  const fare = inline ?? lookup.data;
+  return (
+    <Screen title="Fare">
+      {fare ? (
+        <>
+          <FareCard fare={fare} />
+          <Section>
+            <Row label="Get your own quote" tint onClick={() => onOwnQuote(ownQuoteRoute(fare))} />
+          </Section>
+        </>
+      ) : lookup.isError || (!code && !inline) ? (
+        <Section footer={lookup.error?.message ?? "This fare link isn’t complete."}>
+          <Row label="Fare not found" />
+          <Row label="Get a quote" tint onClick={() => onOwnQuote({ round: false })} />
+        </Section>
+      ) : (
+        <p className="px-4 text-subhead text-label-2" role="status">Loading fare…</p>
+      )}
+    </Screen>
+  );
+}
+
+function FareCard({ fare }: { fare: PublicFare }) {
+  const lines = (fare.lines ?? []).filter(line => line.label !== "List price");
+  return (
+    <section className="mb-6 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Price">
+      {fare.from || fare.to ? (
+        <dl className="mb-3 grid gap-1 text-subhead">
+          {fare.from ? <div className="flex gap-2"><dt className="w-10 text-label-2">From</dt><dd>{fare.from}</dd></div> : null}
+          {fare.to ? <div className="flex gap-2"><dt className="w-10 text-label-2">To</dt><dd>{fare.to}</dd></div> : null}
+        </dl>
+      ) : null}
+      <p className="font-rounded text-[3.5rem] leading-none font-bold tracking-tight tabular-nums">{fare.amount}</p>
+      <p className="mt-1.5 text-subhead font-medium text-label-2">{fare.round ? "Round trip" : "One way"}</p>
+      {lines.length > 1 ? (
+        <dl className="mt-4 border-t border-separator/60 pt-3 text-subhead" aria-label="Price breakdown">
+          {lines.map(line => (
+            <div key={line.label} className="flex justify-between gap-3 py-0.5">
+              <dt className="text-label-2">{line.label}</dt>
+              <dd className="tabular-nums">{money(line.amount)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {fare.vehicle?.photo || fare.vehicle?.name ? (
+        <figure className="mt-4">
+          {fare.vehicle.photo ? <img src={fare.vehicle.photo} alt="" className="w-full rounded-xl object-cover" /> : null}
+          {fare.vehicle.name ? <figcaption className="mt-1.5 text-footnote text-label-2">{fare.vehicle.name}</figcaption> : null}
+        </figure>
+      ) : null}
+    </section>
+  );
+}
+
+/** Zone fares are sent as "Flatbush zone fare · row × col", which isn't a stop; those start from the base. */
+export function ownQuoteRoute(fare: PublicFare): { from?: string; to?: string; round: boolean } {
+  const zone = !!fare.to?.includes(" · ");
+  return { from: fare.from ?? undefined, to: zone ? undefined : (fare.to ?? undefined), round: !zone && !!fare.round };
+}

@@ -1,0 +1,54 @@
+import { captureShareSheet, expect, mockDatabase, test } from "./fixtures";
+
+const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
+
+test("a driver adjusts the price, adds waiting and a toll, and shares it in one tap", async ({ page }) => {
+  const saved = await mockDatabase(page);
+  const sharedUrls = await captureShareSheet(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$85");
+
+  await page.getByRole("button", { name: "Adjust" }).click();
+  const sheet = page.getByRole("dialog", { name: "Adjust price" });
+  await sheet.getByLabel("One way").fill("90");
+  await sheet.getByLabel("Rate per hour").fill("40");
+  await sheet.getByRole("button", { name: "More hours" }).click();
+  await sheet.getByRole("button", { name: "Add a charge" }).click();
+  await sheet.getByLabel("Charge 1 name").fill("Toll");
+  await sheet.getByLabel("Charge 1 amount").fill("7");
+  await expect(sheet).toContainText("$157");
+  await page.screenshot(shot("10-adjust"));
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(price).toContainText("$157");
+  await expect(price).toContainText("Wait (1.5 hr × $40/hr)");
+  await expect(price).toContainText("One way · your price");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.poll(sharedUrls).toHaveLength(1);
+  const [url] = await sharedUrls();
+  const code = /\/s\/v([a-f0-9]{32})$/.exec(url ?? "")?.[1];
+  expect(code).toBeTruthy();
+  expect(saved.get(code ?? "")).toEqual({ from: "Borough Park", to: "JFK", round: false, amount: "$157", lines: [] });
+});
+
+test("the rider's link shows the fare and offers their own quote", async ({ page }) => {
+  const saved = await mockDatabase(page);
+  const code = "0123456789abcdef0123456789abcdef";
+  saved.set(code, { from: "Borough Park", to: "JFK", round: true, amount: "$145", lines: [{ label: "Base fare", amount: 130 }, { label: "Mini van", amount: 15 }] });
+  await page.goto("/?view=shared&code=" + code);
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$145");
+  await expect(price).toContainText("Round trip");
+  await expect(price).toContainText("Mini van");
+  await page.screenshot(shot("11-shared-fare"));
+
+  await page.getByRole("button", { name: "Get your own quote" }).click();
+  await expect(page).toHaveURL(/f=Borough\+Park&t=JFK&trip=round/);
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$130");
+});
+
+test("a link that was never saved says so", async ({ mocked: page }) => {
+  await page.goto("/?view=shared&code=ffffffffffffffffffffffffffffffff");
+  await expect(page.getByText("Fare not found")).toBeVisible();
+});

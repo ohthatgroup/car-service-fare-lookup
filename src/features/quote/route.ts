@@ -13,5 +13,8 @@ export const QuoteSearch = z.object({
   gf: z.string().max(250).optional().catch(undefined),
   gr: z.string().max(250).optional().catch(undefined),
   gc: z.string().max(250).optional().catch(undefined),
+  /** A fare a driver sent: /?view=shared&code=<32 hex>. */
+  view: z.literal("shared").optional().catch(undefined),
+  code: z.string().max(64).optional().catch(undefined),
 });
 export type QuoteSearch = z.infer<typeof QuoteSearch>;
