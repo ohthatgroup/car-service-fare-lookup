@@ -260,8 +260,27 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("menuitemradio", { name: "Week" }).click();
       await snap(page, "31-today-week");
       await period(page, "Rental period");
+      // Drives to match keep their own row in every period, and each flag on the result opens its fix.
+      const matchRow = page.getByRole("button", { name: /^Match drives, \d+$/ });
+      await expect(matchRow).toBeVisible();
+      await expect(page.getByRole("list", { name: "Estimated because" }).getByRole("button", { name: "Fare missing" })).toBeVisible();
       await snap(page, "32-today-rental");
       await snap(page, "32-today-rental-full", true);
+      await page.getByRole("button", { name: "Fare missing" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await snap(page, "32b-fix-fare");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.getByRole("button", { name: /^Gas estimated|^No gas/ }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await snap(page, "32c-fix-gas");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await matchRow.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await snap(page, "32d-fix-drives");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       // The rental card in the middle of the screen, clear of the tab bar.
       await page.getByRole("button", { name: /recovered/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
       await snap(page, "32a-today-rental-card");
