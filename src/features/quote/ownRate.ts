@@ -57,12 +57,14 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
   // With no past job on the route, the route's Google Maps miles and minutes (stored with the price list) fill in;
   // the drive back empty is the same road the other way.
   const listed = past ? null : catalog.findFare(from, to)?.fare;
+  // Google's tolls for the road (one way) come too: both ways on a round trip, and on the drive back empty.
+  const tolls = listed?.tolls ?? 0;
   const maps: RateDraft | null = listed?.miles != null && listed.minutes != null
     ? round
-      ? { miles: listed.miles * 2, hours: (listed.minutes / 60) * 2 }
+      ? { miles: listed.miles * 2, hours: (listed.minutes / 60) * 2, tolls: tolls * 2 }
       : hub
-        ? { miles: listed.miles, hours: listed.minutes / 60 }
-        : { miles: listed.miles, hours: listed.minutes / 60, returnMiles: listed.miles, returnHours: listed.minutes / 60 }
+        ? { miles: listed.miles, hours: listed.minutes / 60, tolls }
+        : { miles: listed.miles, hours: listed.minutes / 60, tolls, returnMiles: listed.miles, returnHours: listed.minutes / 60, returnTolls: tolls }
     : null;
   const inputs: RateDraft = { ...(pastInputs ?? maps), ...draft };
   const rates = calcRates(settings, rental);

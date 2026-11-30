@@ -127,6 +127,7 @@ test("a route with Google Maps miles and time starts the rate from them", async 
   const time = sheet.getByRole("group", { name: "Drive time" }).first();
   await expect(time.getByLabel("Hours")).toHaveValue("1");
   await expect(time.getByLabel("Minutes")).toHaveValue("40");
+  await expect(sheet.getByLabel("Tolls").first()).toHaveValue("14.79");
 });
 
 test("signed out, there is no rate beside the sheet price", async ({ mocked: page }) => {
