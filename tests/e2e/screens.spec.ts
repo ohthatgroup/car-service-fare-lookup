@@ -129,6 +129,17 @@ for (const theme of ["light", "dark"] as const) {
       await expect(parts).toContainText("Round trip × 1.5");
       await expect(parts).toContainText("−$0.13");
       await snap(page, "12c-shared-breakdown-formula");
+
+      // A fare shared without its source (an older link): found the other way round on the price list.
+      const older = "00112233445566778899aabbccddeeff";
+      saved.set(older, { from: "JFK", to: "Monsey", round: false, amount: "$165", lines: [], vehicle: { name: "Suburban LT", photo: null } });
+      await page.goto("/?view=shared&code=" + older);
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$165");
+      await page.getByRole("button", { name: "Price breakdown" }).click();
+      const found = page.getByRole("dialog", { name: "Breakdown" });
+      await expect(found).toContainText("Price sheet");
+      await expect(found.getByText("One way")).toBeVisible();
+      await snap(page, "12d-shared-breakdown-older-link");
     });
 
     test("owner adjusts the price", async ({ page }) => {
