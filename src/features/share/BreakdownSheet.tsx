@@ -20,7 +20,9 @@ export function BreakdownSheet({ fare, open, onClose }: { fare: PublicFare; open
     ? formulaParts(basis.miles, basis.minutes, basis.tolls ?? 0, basis.oneWay)
     : null;
   const roundTrip = formula && fare.round ? formulaRoundTrip(formula.price) : null;
-  const base = baseLine?.amount ?? (formula ? (roundTrip ?? formula.price) : null);
+  // The trip's own price: as shared, else as the formula or the sheet made it, else (the driver's own price) the whole.
+  const base = baseLine?.amount ?? (formula ? (roundTrip ?? formula.price) : null) ?? basis?.price
+    ?? (!lines.length && (basis?.source === "custom" || basis?.source === "rate") ? total : null);
   // A driver who didn't share the add-ons still shows what they come to, so the parts reach the total.
   const rest = !added.length && base != null && total != null && total - base > 0 ? total - base : null;
   const go = (url: string) => window.open(url, "_blank", "noopener");

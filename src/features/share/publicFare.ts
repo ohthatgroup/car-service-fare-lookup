@@ -14,6 +14,9 @@ export const PublicFare = z.object({
   basis: z
     .object({
       source: z.enum(["sheet", "formula", "community", "zone", "rate", "custom"]),
+      /** The listed price for this trip (one way or round), before add-ons. */
+      price: z.number().finite().nullish(),
+      /** The formula's one way, miles, minutes and tolls. */
       oneWay: z.number().finite().nullish(),
       miles: z.number().finite().nullish(),
       minutes: z.number().finite().nullish(),

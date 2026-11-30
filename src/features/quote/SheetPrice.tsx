@@ -60,9 +60,9 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   }
   const shareLines = lines.filter(line => line.label !== "List price");
   // Where the base price came from, for the rider's breakdown.
-  const basis: PublicFare["basis"] = useRate ? { source: "rate" } : ownPrice ? { source: "custom" } : community ? { source: "community" }
-    : formula ? { source: "formula", oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
-    : { source: "sheet" };
+  const basis: PublicFare["basis"] = useRate ? { source: "rate" } : ownPrice ? { source: "custom" } : community ? { source: "community", price: listPrice }
+    : formula ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
+    : { source: "sheet", price: listPrice };
   const caption = (round ? "Round trip" : "One way")
     + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : formula ? " · formula" : " · fare sheet");
   // For the owner: what the price in use leaves per hour after gas, car recovery and time, shown once it's adjusted.
