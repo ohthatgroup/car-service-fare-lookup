@@ -390,7 +390,11 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   // $55.50 an hour plus 20 miles of gas at $0.278: $61.06 an hour.
   await sheet.getByLabel("Miles an hour").fill("20");
   await expect(sheet).toContainText("$61.06");
-  await sheet.getByRole("group", { name: "Job time" }).getByLabel("Hours").fill("2");
+  // The last job on the route took 1 hr 30 min; 2 hours replaces both.
+  const jobTime = sheet.getByRole("group", { name: "Job time" });
+  await expect(jobTime.getByLabel("Minutes")).toHaveValue("30");
+  await jobTime.getByLabel("Hours").fill("2");
+  await jobTime.getByLabel("Minutes").fill("0");
   await page.screenshot(shot("13-owner-hourly"));
   await sheet.getByRole("button", { name: "Done" }).click();
   const price = page.getByRole("region", { name: "Price" });
