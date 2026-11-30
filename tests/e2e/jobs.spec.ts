@@ -158,9 +158,9 @@ test("matching says what went wrong where it happened, and every kind chip is a 
   const match = page.getByRole("dialog", { name: "Match drive" });
   await match.getByRole("button", { name: "Choose" }).click();
   const drive = page.getByRole("dialog", { name: /^8:30.*drive$/ });
-  for (const chip of await drive.getByRole("button", { pressed: false }).filter({ hasNotText: "→" }).all()) {
-    const box = await chip.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  for (const kind of ["Drive to pickup", "With passenger", "Waiting", "Drive back empty", "Other work driving", "Personal"]) {
+    const box = await drive.getByRole("button", { name: kind, exact: true }).boundingBox();
+    expect(box?.height ?? 0, kind).toBeGreaterThanOrEqual(44);
   }
   // A save that fails says so in the sheet that was saving.
   await page.route("**/rest/v1/fl2_segments**", route => route.request().method() === "PATCH"
