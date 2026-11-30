@@ -97,4 +97,13 @@ describe("toMatch", () => {
     const result = toMatch("2026-11-30", ledger(drives, [job("j1", "2026-11-30T14:01:00Z")]));
     expect(result.map(entry => [entry.drive.id, entry.suggested.jobId, entry.suggested.kind])).toEqual([["c", null, "pickup"]]);
   });
+
+  it("keeps a drive added by hand with no start time, last and with no suggestion", () => {
+    const drives = [
+      drive({ id: "m", business_date: "2026-11-30", source: "manual_car_trip", category: "unclassified", started_at: null }),
+      saved("a", "2026-11-30T13:00:00Z", "2026-11-30T13:15:00Z", 3),
+    ];
+    const result = toMatch("2026-11-30", ledger(drives, [job("j1", "2026-11-30T14:01:00Z")]));
+    expect(result.map(entry => [entry.drive.id, entry.suggested.jobId, entry.suggested.kind])).toEqual([["a", "j1", "passenger"], ["m", null, null]]);
+  });
 });
