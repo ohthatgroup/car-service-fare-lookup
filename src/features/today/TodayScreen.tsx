@@ -7,14 +7,17 @@ import { closeoutState } from "./closeout";
 import { CloseoutSheet } from "./CloseoutSheet";
 import { DriveEditSheet } from "./DriveEditSheet";
 import { DayTimelineSheet, DriveMatchSheet, MatchDrivesRow, type Focus } from "./MatchFlow";
+import { FixDaysSheet, FixJobsSheet } from "./FixSheets";
+import { flagsFor, matchFix } from "./fixes";
+import { RentalSheet } from "../settings/RentalSheet";
 import { dayIsOver } from "./match";
 import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from "./EditSheets";
 import { JobSheet, route as jobRoute } from "./JobSheet";
 import { normalize, type Layer, type Open } from "./layers";
 import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./TransactionsSheet";
 import { rentalDailyRate, rentalRecoveryRate } from "../pricing";
-import { dayLabel, hoursLabel, missingLabel, rangeLabel } from "./format";
-import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, unpaidJobs, workWeekDates } from "./totals";
+import { dayLabel, hoursLabel, rangeLabel } from "./format";
+import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, unpaidJobs, workWeekDates, type DayTotals } from "./totals";
 import { useWorkWeek } from "./zmanim";
 import { CollectCard, MoneyPair, RentalCard, TakeHome } from "./cards";
 
@@ -125,6 +128,12 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen,
       const rental = ledger.rentals.find(row => row.id === layer.rentalId);
       return rental ? <RentalPaymentsSheet rental={rental} ledger={ledger} today={today} onClose={onClose} onOpen={onOpen} /> : null;
     }
+    case "jobs":
+      return <FixJobsSheet title={layer.title} ids={layer.ids} ledger={ledger} onClose={onClose} onOpen={onOpen} />;
+    case "days":
+      return <FixDaysSheet title={layer.title} open={layer.open} days={layer.days} onClose={onClose} onOpen={onOpen} />;
+    case "rental":
+      return <RentalSheet open onClose={onClose} rental={null} ledger={ledger} userId={userId} today={today} />;
   }
 }
 
@@ -166,6 +175,13 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
   );
 }
 
+/** In a week, a rental period or all time, drives still to match keep their own row, as on a day. */
+function PeriodMatchRow({ days, onOpen }: { days: readonly DayTotals[]; onOpen?: (target: Target) => void }) {
+  const { count, fix } = matchFix(days);
+  if (!count || !fix || !onOpen) return null;
+  return <MatchDrivesRow count={count} onOpen={() => onOpen(fix)} />;
+}
+
 type ViewProps = { ledger: Ledger; date: string; today: string; onDate: (date: string) => void; onOpen?: (target: Target) => void; period: (title: string) => ReactNode };
 
 const PERIODS = [
@@ -181,8 +197,9 @@ function DayView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         onPrev={() => onDate(dateOffset(date, -1))} onNext={date < today ? () => onDate(dateOffset(date, 1)) : undefined} />
       <TakeHome
         takeHome={day.takeHome}
-        // Drives to match have their own row under the result, so the note leaves them out.
-        note={missingLabel(day.missing.filter(part => part !== "drives"), 0, day.drives.length > 0)}
+        // Drives to match have their own row under the result, so the flags leave them out.
+        flags={flagsFor({ missing: day.missing, days: [day], jobs: day.jobs })}
+        onFix={onOpen}
         estimated={day.missing.length > 0}
         gross={day.gross}
         costs={day.operatingCost}
@@ -214,12 +231,15 @@ function WeekView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         onPrev={() => onDate(dateOffset(start, -7))} onNext={end < today ? () => onDate(dateOffset(start, 7)) : undefined} />
       <TakeHome
         takeHome={totals.takeHome}
-        note={missingLabel(totals.missing, totals.days.reduce((n, day) => n + day.unmatched.length, 0), totals.fuelEstimate > 0)}
+        flags={flagsFor({ missing: totals.missing, days: totals.days, jobs: totals.jobs, uncertainIds: selected.uncertainIds })}
+        onFix={onOpen}
+        estimated={totals.missing.length > 0}
         gross={totals.gross}
         costs={totals.operating}
         car={totals.carCost}
         hours={totals.hours}
         planned={ledger.settings.weeklyHours ?? null}
+        row={<PeriodMatchRow days={totals.days} onOpen={onOpen} />}
       />
       <Collect due={due} onOpen={onOpen} />
       <Money ledger={ledger} jobs={totals.jobs} start={start} end={end} />
@@ -239,12 +259,15 @@ function AllView({ ledger, onOpen, period }: ViewProps) {
       <Stepper period={period} title="All time" />
       <TakeHome
         takeHome={totals.takeHome}
-        note={missingLabel(totals.missing, totals.days.reduce((n, day) => n + day.unmatched.length, 0), totals.fuelEstimate > 0)}
+        flags={flagsFor({ missing: totals.missing, days: totals.days, jobs: totals.jobs })}
+        onFix={onOpen}
+        estimated={totals.missing.length > 0}
         gross={totals.gross}
         costs={totals.operating}
         car={totals.carCost}
         hours={totals.hours}
         planned={planned || null}
+        row={<PeriodMatchRow days={totals.days} onOpen={onOpen} />}
       />
       <Collect due={due} onOpen={onOpen} />
       <Money ledger={ledger} jobs={totals.jobs} start={null} end={null} />
@@ -282,12 +305,15 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
         onNext={index < rentals.length - 1 ? () => onDate(rentals[index + 1]?.starts_on ?? date) : undefined} />
       <TakeHome
         takeHome={takeHome}
-        note={missingLabel(missing, totals.days.reduce((n, day) => n + day.unmatched.length, 0), totals.fuelEstimate > 0)}
+        flags={flagsFor({ missing, days: closed ? totals.days.map(day => ({ ...day, missing: day.missing.filter(part => part !== "fuel") })) : totals.days, jobs: totals.jobs })}
+        onFix={onOpen}
+        estimated={missing.length > 0}
         gross={totals.gross}
         costs={costs}
         car={totals.carCost}
         hours={totals.hours}
         planned={rental.planned_hours}
+        row={<PeriodMatchRow days={totals.days} onOpen={onOpen} />}
         extra={
           <Row label="Gas receipts" detail={money(totals.receipts)}
             subtitle={"Estimate " + money(Math.round(totals.fuelEstimate * 100) / 100)} />
