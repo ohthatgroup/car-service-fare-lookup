@@ -125,10 +125,10 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
             <SwitchRow label="Round trip" checked={round} onChange={checked => onChange({ trip: checked ? "round" : "oneway" })} />
           ) : null}
           {options.minivan && minivanAdd != null ? (
-            <SwitchRow label={MINIVAN} detail={"+" + money(minivanAdd)} checked={minivan} onChange={value => onChange({ minivan: value })} />
+            <SwitchRow label={MINIVAN} subtitle={"+" + money(minivanAdd)} checked={minivan} onChange={value => onChange({ minivan: value })} />
           ) : null}
           {options.airport ? (
-            <SwitchRow label="Airport pickup" detail={"+" + money(airportFee(rule) ?? 0)} checked={airport} onChange={value => onChange({ airport: value })} />
+            <SwitchRow label="Airport pickup" subtitle={"+" + money(airportFee(rule) ?? 0)} checked={airport} onChange={value => onChange({ airport: value })} />
           ) : null}
         </Section>
       ) : null}
