@@ -213,6 +213,8 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       await page.goto("/today");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      // The new drive from Aximote saves on its own and waits to be matched.
+      await expect(page.getByRole("button", { name: "1 drive to match" })).toBeVisible();
       await snap(page, "30-today-day");
       await snap(page, "30-today-day-full", true);
       await page.getByRole("button", { name: /^Period/ }).click();

@@ -1,6 +1,8 @@
 import { captureShareSheet, expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
+/** A small JPEG that CI prints for review, like the screen walk's. */
+const review = (name: string) => ({ path: `test-results/screens/review/light-${name}.jpg`, type: "jpeg" as const, quality: 80, scale: "css" as const });
 
 function ownerLedger(): Ledger {
   return {
@@ -249,12 +251,16 @@ test("new drives from Aximote save on their own, then match to the job they ende
   ]);
 
   // Today says how many wait, and that opens them with the job each ended before already picked.
+  await expect(page.getByRole("button", { name: "3 drives to match" })).toBeVisible();
+  await page.screenshot(review("14a-today-drives-to-match"));
   await page.getByRole("button", { name: "3 drives to match" }).click();
   const sheet = page.getByRole("dialog", { name: "Drives" });
   await expect(sheet.getByLabel("Kind of drive").nth(0)).toHaveValue("pickup");
   await expect(sheet.getByLabel("Kind of drive").nth(1)).toHaveValue("passenger");
   await expect(sheet.getByLabel("Kind of drive").nth(2)).toHaveValue("");
+  await page.waitForTimeout(500);
   await page.screenshot(shot("14-drives"));
+  await page.screenshot(review("14b-drives-to-match"));
   await sheet.getByRole("button", { name: "Save" }).click();
 
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_segments", "fl2_segments", "fl2_save_actuals"]);
