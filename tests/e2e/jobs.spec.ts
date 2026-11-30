@@ -47,8 +47,10 @@ test("the owner fixes a logged job: fare, time, drives, a toll, a payment, and a
   const edit = page.getByRole("dialog", { name: "Edit job" });
   await edit.getByLabel("Fare").fill("95");
   await edit.getByText(/Brooklyn → Brooklyn/).click();
-  await expect(edit.getByLabel("Driving")).toHaveValue("60");
-  await edit.getByLabel("Waiting").fill("10");
+  const driving = edit.getByRole("group", { name: "Driving" });
+  await expect(driving.getByLabel("Hours")).toHaveValue("1");
+  await expect(driving.getByLabel("Minutes")).toHaveValue("0");
+  await edit.getByRole("group", { name: "Waiting" }).getByLabel("Minutes").fill("10");
   await expect(edit).toContainText("1 hr 10 min");
   await page.screenshot(shot("51-job-edit"));
   await edit.getByRole("button", { name: "Save" }).click();
@@ -130,7 +132,7 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   await page.getByRole("menuitem", { name: "Add a drive" }).click();
   const added = page.getByRole("dialog", { name: "Add a drive" });
   await added.getByLabel("Miles").fill("5");
-  await added.getByLabel("Time").fill("12");
+  await added.getByRole("group", { name: "Time" }).getByLabel("Minutes").fill("12");
   await added.getByLabel("Kind").selectOption({ label: "Other work driving" });
   await added.getByRole("button", { name: "Save" }).click();
   await expect(added).toBeHidden();

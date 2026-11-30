@@ -19,7 +19,7 @@ export type OwnRate =
       endsAtHub: boolean;
       inputs: RateDraft;
       /** Where miles and time came from: a past job's date, or typed in. */
-      from: { kind: "job"; date: string } | { kind: "typed" };
+      from: { kind: "job"; date: string } | { kind: "maps" } | { kind: "typed" };
     };
 
 /** The trip ends somewhere the driver works from (a fare-sheet place or one of their zones): no empty drive back. */
@@ -54,7 +54,17 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
       ? { miles: past.miles * 2, hours: past.hours * 2 }
       : { miles: past.miles, hours: past.hours, returnMiles: past.returnMiles, returnHours: past.returnHours }
     : null;
-  const inputs: RateDraft = { ...pastInputs, ...draft };
+  // With no past job on the route, the route's Google Maps miles and minutes (stored with the price list) fill in;
+  // the drive back empty is the same road the other way.
+  const listed = past ? null : catalog.findFare(from, to)?.fare;
+  const maps: RateDraft | null = listed?.miles != null && listed.minutes != null
+    ? round
+      ? { miles: listed.miles * 2, hours: (listed.minutes / 60) * 2 }
+      : hub
+        ? { miles: listed.miles, hours: listed.minutes / 60 }
+        : { miles: listed.miles, hours: listed.minutes / 60, returnMiles: listed.miles, returnHours: listed.minutes / 60 }
+    : null;
+  const inputs: RateDraft = { ...(pastInputs ?? maps), ...draft };
   const rates = calcRates(settings, rental);
   // By the hour, as the old calculator's Hourly mode: job time at the hourly rate (gas for the usual miles an hour included).
   const hourly = inputs.pricing === "hourly";
@@ -86,7 +96,7 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
     at,
     endsAtHub: hub,
     inputs,
-    from: !typed && past ? { kind: "job", date: past.jobDate } : { kind: "typed" },
+    from: typed ? { kind: "typed" } : past ? { kind: "job", date: past.jobDate } : maps ? { kind: "maps" } : { kind: "typed" },
   };
 }
 
