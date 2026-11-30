@@ -3,7 +3,7 @@ import { lazy } from "react";
 import { z } from "zod";
 import { useAccount } from "../features/account";
 import { SettingsScreen } from "../features/settings";
-import { TodayScreen } from "../features/today";
+import { DriveSync, TodayScreen } from "../features/today";
 import { OwnerTabBar } from "./OwnerTabBar";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
 import { fareFromHash, SharedFareScreen } from "../features/share";
@@ -14,6 +14,7 @@ const rootRoute = createRootRoute({
     <>
       <Outlet />
       <OwnerTabBar />
+      <DriveSync />
     </>
   ),
 });

@@ -160,6 +160,7 @@ function DayView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         car={day.carCost}
         hours={day.hours}
         planned={ledger.settings.dailyHours ?? null}
+        onMatch={onOpen ? () => onOpen({ kind: "drives", date }) : undefined}
       />
       <Collect due={due} onOpen={onOpen} />
       <Jobs ledger={ledger} jobs={day.jobs} showDates={false} onOpen={onOpen} />
