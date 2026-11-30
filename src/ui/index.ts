@@ -7,3 +7,4 @@ export { LiquidLens } from "./LiquidLens";
 export { GlassSwitch } from "./GlassSwitch";
 export * from "./icons";
 export { MoreMenu, PullDown, type MenuItem } from "./MoreMenu";
+export { Wordmark } from "./Wordmark";

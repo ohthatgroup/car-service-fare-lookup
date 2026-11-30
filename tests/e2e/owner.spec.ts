@@ -206,7 +206,7 @@ test("Today shows take-home for the day and the week, with what's estimated mark
 
 test("signed out, Today isn't there", async ({ mocked: page }) => {
   await page.goto("/today");
-  await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
 });
 
