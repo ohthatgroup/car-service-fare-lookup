@@ -4,7 +4,7 @@ import catalog from "../fixtures/catalog.json";
 /** One price worked out by the formula, beside the sheet's (kept out of catalog.json, which the parity tests share). */
 const fares = [
   ...catalog.fares,
-  { id: 16, from_place: "Monroe", category: "Brooklyn", to_place: "Greenpoint", price: "$290.00", round_trip: "$435.00", note: null, origin: "formula" },
+  { id: 16, from_place: "Monroe", category: "Brooklyn", to_place: "Greenpoint", price: "$290.00", round_trip: "$435.00", note: null, origin: "formula", miles: 92, minutes: 100, tolls: 14.79 },
 ];
 
 /**

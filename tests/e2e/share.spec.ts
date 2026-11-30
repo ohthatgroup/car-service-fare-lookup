@@ -30,7 +30,8 @@ test("a driver adjusts the price, adds waiting and a toll, and shares it in one 
   const [url] = await sharedUrls();
   const code = /\/s\/v([a-f0-9]{32})$/.exec(url ?? "")?.[1];
   expect(code).toBeTruthy();
-  expect(saved.get(code ?? "")).toEqual({ from: "Borough Park", to: "JFK", round: false, amount: "$157", lines: [] });
+  // The driver's own price is shared as theirs, with no sheet price behind it.
+  expect(saved.get(code ?? "")).toEqual({ from: "Borough Park", to: "JFK", round: false, amount: "$157", lines: [], basis: { source: "custom" } });
 });
 
 test("the rider's link shows the fare and offers their own quote", async ({ page }) => {

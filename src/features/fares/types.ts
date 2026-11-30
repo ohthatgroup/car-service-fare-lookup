@@ -9,6 +9,10 @@ export const FareRow = z.object({
   round_trip: z.string().nullable(),
   note: z.string().nullable(),
   origin: z.string(),
+  /** For a price worked out by the formula: Google Maps miles and minutes, and tolls out and back. */
+  miles: z.number().nullish(),
+  minutes: z.number().nullish(),
+  tolls: z.number().nullish(),
 });
 export type FareRow = z.infer<typeof FareRow>;
 

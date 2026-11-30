@@ -8,9 +8,9 @@ import { FORMULA } from "../fares";
 
 /**
  * Where the prices come from: the price sheets, and the formula fitted to them that prices the routes they
- * don't list, shown in full. A rider who was sent a fare sees the same, without the community and account parts.
+ * don't list, shown in full.
  */
-export function AboutSheet({ open, onClose, rider = false }: { open: boolean; onClose: () => void; rider?: boolean }) {
+export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const go = (url: string) => window.open(url, "_blank", "noopener");
   const [votes, setVotes] = useState(false);
   const proposals = useProposals();
@@ -33,15 +33,11 @@ export function AboutSheet({ open, onClose, rider = false }: { open: boolean; on
         <Row label="11 PM – 3 AM" detail="+10% an hour" />
         <Row label="Waiting" detail="$45 an hour after 5 min" />
       </Section>
-      {rider ? null : (
-        <>
-          <Section header="Community">
-            <Row label="Open votes" detail={count ? String(count) : undefined} onClick={() => setVotes(true)} />
-          </Section>
-          <VotesSheet open={votes} onClose={() => setVotes(false)} />
-          <AccountSection />
-        </>
-      )}
+      <Section header="Community">
+        <Row label="Open votes" detail={count ? String(count) : undefined} onClick={() => setVotes(true)} />
+      </Section>
+      <VotesSheet open={votes} onClose={() => setVotes(false)} />
+      <AccountSection />
       <Section header="About this app">
         <Row label="Made by" detail="Shimmy Landau" />
         <Row label="View on GitHub" onClick={() => go(SOURCE_URL)} />

@@ -25,7 +25,7 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
       <PriceHero amount={amount} caption={label} lines={lines} />
       {quote ? (
         <QuoteActions
-          fare={{ from: grid.base, to: label + " · " + r + " × " + c, amount, lines: adjust.shareBreakdown ? lines : [] }}
+          fare={{ from: grid.base, to: label + " · " + r + " × " + c, amount, lines: adjust.shareBreakdown ? lines : [], basis: quote.lines.some(line => line.label === "List price") ? { source: "custom" } : { source: "zone", price: plainPrice(printed ?? "") } }}
           trip="zone"
           listPrice={printed ? plainPrice(printed) : null}
           listLabel="Zone fare"
