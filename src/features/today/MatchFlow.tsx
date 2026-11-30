@@ -109,7 +109,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
         </ol>
       )}
       {pending ? (
-        <div className="material-bar sticky bottom-0 -mx-4 mt-3 px-4 pt-3 pb-1">
+        <div className="material-bar sticky bottom-0 z-20 -mx-4 mt-3 px-4 pt-3 pb-1">
           <button type="button" onClick={onMatchAll} className="flex min-h-12 w-full items-center justify-center rounded-full bg-tint font-semibold text-white active:opacity-80">
             {pending === 1 ? "Match 1 drive" : "Match " + pending + " drives"}
           </button>
