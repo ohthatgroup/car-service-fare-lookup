@@ -23,8 +23,8 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
   const close = () => { setQuery(""); setBrowseAll(false); onClose(); };
   const pick = (place: string) => { setQuery(""); setBrowseAll(false); onPick(place); };
   const typed = query.trim();
-  const personal = useLedger().data?.settings.aliases;
-  const hits = searchPlaces(catalog, typed, other, personal);
+  const settings = useLedger().data?.settings;
+  const hits = searchPlaces(catalog, typed, other, settings);
   const priceTo = (place: string) => {
     if (!other) return undefined;
     const match = catalog.exactFare(other, place);

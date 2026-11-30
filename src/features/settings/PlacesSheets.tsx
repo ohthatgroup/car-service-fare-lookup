@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
-import { Close, Row, Section, Sheet, SwitchRow } from "../../ui";
-import type { Catalog } from "../fares";
+import { Close, Row, SearchField, Section, Sheet, SwitchRow } from "../../ui";
+import { addAlias, placeAliases, removeAlias, renameAlias, type AliasPatch, type Catalog } from "../fares";
+import { searchPlaces } from "../quote/search";
 import type { CalcSettings } from "../ledger";
 
 function TextAdd({ label, placeholder, onAdd, options }: { label: string; placeholder: string; onAdd: (value: string) => void; options?: string[] }) {
@@ -56,40 +57,65 @@ export function ZonesSheet({ open, onClose, settings, catalog, onSave }: {
   );
 }
 
-/** Your own names for places, like "Boro" for Borough Park. */
+/** The names that find each place in search, built-in and the owner's own: a place to add, change or remove them. */
 export function AliasesSheet({ open, onClose, settings, catalog, onSave }: {
-  open: boolean; onClose: () => void; settings: CalcSettings; catalog: Catalog | undefined; onSave: (aliasEdits: Record<string, string | null>) => void;
+  open: boolean; onClose: () => void; settings: CalcSettings; catalog: Catalog | undefined; onSave: (patch: AliasPatch) => void;
 }) {
-  const aliases = Object.entries(settings.aliases ?? {}).sort(([a], [b]) => a.localeCompare(b));
-  const [name, setName] = useState("");
-  const [place, setPlace] = useState("");
-  const nameId = useId();
-  const placeId = useId();
-  const list = useId();
-  const add = () => {
-    if (!name.trim() || !place.trim()) return;
-    onSave({ [name.trim()]: catalog?.resolvePlace(place.trim()) ?? place.trim() });
-    setName("");
-    setPlace("");
-  };
+  const [query, setQuery] = useState("");
+  const [place, setPlace] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ from: string | null } | null>(null);
+  const places = catalog ? [...catalog.places].sort((a, b) => a.localeCompare(b)) : [];
+  const shown = catalog && query.trim() ? searchPlaces(catalog, query.trim(), undefined, settings).map(hit => hit.place) : places;
+  const count = (name: string) => (catalog ? placeAliases(catalog, name, settings).length : 0);
+  const save = (patch: AliasPatch | null) => { if (patch) onSave(patch); };
   return (
-    <Sheet open={open} onClose={onClose} title="Your names for places">
+    <>
+      <Sheet open={open} onClose={onClose} title="Place aliases" closeLabel="Close">
+        <SearchField label="Search places" placeholder="Search" value={query} onChange={setQuery} />
+        <Section>
+          {shown.length ? shown.map(name => <Row key={name} label={name} detail={count(name) || undefined} onClick={() => setPlace(name)} />)
+            : <Row label="No places" />}
+        </Section>
+      </Sheet>
+      {catalog && place ? (
+        <Sheet open onClose={() => setPlace(null)} title={place} closeLabel="Back">
+          <Section>
+            {placeAliases(catalog, place, settings).map(alias => <Row key={alias.name} label={alias.name} onClick={() => setEditing({ from: alias.name })} />)}
+            <Row label="Add alias" tint onClick={() => setEditing({ from: null })} />
+          </Section>
+        </Sheet>
+      ) : null}
+      {catalog && place && editing ? (
+        <AliasEditSheet key={editing.from ?? ""} from={editing.from} onClose={() => setEditing(null)}
+          onDone={name => {
+            save(editing.from == null ? addAlias(catalog, place, name, settings) : renameAlias(catalog, place, editing.from, name, settings));
+            setEditing(null);
+          }}
+          onDelete={editing.from == null ? undefined : () => {
+            save(removeAlias(catalog, place, editing.from ?? "", settings));
+            setEditing(null);
+          }} />
+      ) : null}
+    </>
+  );
+}
+
+/** One alias: its name, Done to keep it, and Delete for one that's there already. */
+function AliasEditSheet({ from, onClose, onDone, onDelete }: { from: string | null; onClose: () => void; onDone: (name: string) => void; onDelete?: () => void }) {
+  const [name, setName] = useState(from ?? "");
+  const id = useId();
+  const done = () => { if (name.trim()) onDone(name.trim()); else onClose(); };
+  return (
+    <Sheet open onClose={onClose} title={from == null ? "New alias" : "Alias"}
+      trailing={<button type="button" onClick={done} className="font-semibold text-tint">Done</button>}>
       <Section>
-        {aliases.length ? aliases.map(([alias, target]) => <RemoveRow key={alias} label={alias} detail={target} onRemove={() => onSave({ [alias]: null })} />)
-          : <Row label="None" />}
-      </Section>
-      <Section header="Add">
         <div className="flex min-h-tap items-center gap-3 px-4">
-          <label htmlFor={nameId} className="flex-1">Your name</label>
-          <input id={nameId} value={name} onChange={event => setName(event.target.value)} className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
+          <label htmlFor={id} className="sr-only">Alias</label>
+          <input id={id} value={name} onChange={event => setName(event.target.value)} placeholder="Alias" autoComplete="off" enterKeyHint="done"
+            onKeyDown={event => { if (event.key === "Enter") done(); }} className="flex-1 bg-transparent outline-none placeholder:text-label-3" />
         </div>
-        <div className="flex min-h-tap items-center gap-3 px-4">
-          <label htmlFor={placeId} className="flex-1">Place</label>
-          <input id={placeId} list={list} value={place} onChange={event => setPlace(event.target.value)} className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
-          <datalist id={list}>{catalog?.places.map(option => <option key={option} value={option} />)}</datalist>
-        </div>
-        <Row label="Add name" tint onClick={add} />
       </Section>
+      {onDelete ? <Section><Row label="Delete alias" danger onClick={onDelete} /></Section> : null}
     </Sheet>
   );
 }

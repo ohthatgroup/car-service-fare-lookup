@@ -1,15 +1,15 @@
-import { placeKey, type Catalog } from "../fares";
+import { placeAliases, placeKey, type AliasSettings, type Catalog } from "../fares";
 
 export type PlaceHit = { place: string; matchedName: string | null };
 
 /** Places matching what the driver typed: exact names first, then names that start with it, then any match. */
-export function searchPlaces(catalog: Catalog, query: string, exclude?: string, personal: Record<string, string> = {}): PlaceHit[] {
+export function searchPlaces(catalog: Catalog, query: string, exclude?: string, settings: AliasSettings = {}): PlaceHit[] {
   const key = placeKey(query);
   if (!key) return [];
   const hits: (PlaceHit & { score: number; hasFare: boolean })[] = [];
   for (const place of catalog.places) {
     if (place === exclude) continue;
-    const names = [place, ...catalog.aliasesFor(place), ...Object.keys(personal).filter(alias => personal[alias] === place)];
+    const names = [place, ...placeAliases(catalog, place, settings).map(alias => alias.name)];
     const exact = names.find(name => placeKey(name) === key);
     const prefix = exact ?? names.find(name => placeKey(name).startsWith(key));
     const partial = prefix ?? names.find(name => placeKey(name).includes(key));

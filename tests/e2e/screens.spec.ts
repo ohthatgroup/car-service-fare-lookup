@@ -181,6 +181,22 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "24d-adjust-unlisted-price");
     });
 
+    test("owner place aliases", async ({ page }) => {
+      await owner(page);
+      await page.goto("/settings");
+      await page.getByRole("button", { name: "Place aliases" }).click();
+      const list = page.getByRole("dialog", { name: "Place aliases" });
+      await expect(list.getByRole("button", { name: /^Borough Park/ })).toBeVisible();
+      await snap(page, "27-place-aliases");
+      await list.getByRole("button", { name: /^Borough Park/ }).click();
+      const place = page.getByRole("dialog", { name: "Borough Park" });
+      await expect(place.getByRole("button", { name: "Boro", exact: true })).toBeVisible();
+      await snap(page, "27b-place-aliases-place");
+      await place.getByRole("button", { name: "Boro", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Alias" })).toBeVisible();
+      await snap(page, "27c-alias-edit");
+    });
+
     test("car recovery by the day", async ({ page }) => {
       await owner(page, { carRecovery: "day" });
       await page.goto("/settings");
