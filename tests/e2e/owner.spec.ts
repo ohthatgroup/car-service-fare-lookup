@@ -250,29 +250,41 @@ test("new drives from Aximote save on their own, then match to the job they ende
     ["api:v1:a", null, "unclassified", 0.7], ["api:v1:b", null, "unclassified", 4.9], ["api:v1:c", null, "unclassified", 3.5],
   ]);
 
-  // Today says how many wait, and that opens them with the job each ended before already picked.
-  await expect(page.getByRole("button", { name: "3 drives to match" })).toBeVisible();
+  // Today has a row for the drives that wait. It opens the day: the job, and the drives still to match where they happened.
+  await expect(page.getByRole("button", { name: "Match drives, 3" })).toBeVisible();
   await page.screenshot(review("14a-today-drives-to-match"));
-  await page.getByRole("button", { name: "3 drives to match" }).click();
-  const sheet = page.getByRole("dialog", { name: "Drives" });
-  await expect(sheet.getByLabel("Kind of drive").nth(0)).toHaveValue("pickup");
-  await expect(sheet.getByLabel("Kind of drive").nth(1)).toHaveValue("passenger");
-  await expect(sheet.getByLabel("Kind of drive").nth(2)).toHaveValue("");
+  await page.getByRole("button", { name: "Match drives, 3" }).click();
+  const day = page.getByRole("dialog", { name: "Thu, Nov 26" });
+  await expect(day.getByRole("button", { name: /^Match the/ })).toHaveCount(3);
   await page.waitForTimeout(500);
   await page.screenshot(shot("14-drives"));
   await page.screenshot(review("14b-drives-to-match"));
-  await sheet.getByRole("button", { name: "Save" }).click();
 
-  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_segments", "fl2_segments", "fl2_save_actuals"]);
-  expect(ledger.writes.slice(1, 3).map(write => write.row)).toEqual([{ category: "pickup", job_id: "j1" }, { category: "passenger", job_id: "j1" }]);
+  // One drive at a time, with the job it ended before already picked: the pickup, then the passenger.
+  await day.getByRole("button", { name: /^Match the 8:00/ }).click();
+  const match = page.getByRole("dialog", { name: "Match drive" });
+  await expect(match).toContainText("1 of 3");
+  await expect(match).toContainText("Borough Park → JFK");
+  await expect(match).toContainText("Drive to pickup");
+  await match.getByRole("button", { name: "Confirm" }).click();
+  await expect(match).toContainText("2 of 3");
+  await expect(match).toContainText("With passenger");
+  await match.getByRole("button", { name: "Confirm" }).click();
+
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_segments", "fl2_save_actuals", "fl2_segments", "fl2_save_actuals"]);
+  expect([ledger.writes[1]?.row, ledger.writes[3]?.row]).toEqual([{ category: "pickup", job_id: "j1" }, { category: "passenger", job_id: "j1" }]);
   // The job's own drive (45 min) and the two new ones (15 + 40) make its working time.
-  expect(ledger.writes[3]?.row).toMatchObject({ p_job: "j1", p_fare: 85, p_driving: 100, p_waiting: 0, p_paid_on: null, p_expected_status: "completed" });
-  // The drive after the job still waits.
-  await expect(page.getByRole("button", { name: "1 drive to match" })).toBeVisible();
+  expect(ledger.writes[4]?.row).toMatchObject({ p_job: "j1", p_fare: 85, p_driving: 100, p_waiting: 0, p_paid_on: null, p_expected_status: "completed" });
+  // The drive after the job has no guess, so it asks for a choice; closing leaves it to match.
+  await expect(match).toContainText("3 of 3");
+  await expect(match.getByRole("button", { name: "Choose" })).toBeVisible();
+  await match.getByRole("button", { name: "Close" }).click();
+  await day.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Match drives, 1" })).toBeVisible();
 
   // Opening the app again saves nothing twice.
   await page.reload();
-  await expect(page.getByRole("button", { name: "1 drive to match" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Match drives, 1" })).toBeVisible();
   await page.waitForTimeout(1000);
   expect(ledger.writes.filter(write => write.table === "fl2_segments" && write.method === "POST")).toHaveLength(1);
   expect((ledger.tables.fl2_segments ?? []).filter(row => String((row as { source_key?: string }).source_key).startsWith("api:"))).toHaveLength(3);

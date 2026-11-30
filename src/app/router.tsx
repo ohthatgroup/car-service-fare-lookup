@@ -22,6 +22,8 @@ const rootRoute = createRootRoute({
 const TodaySearchSchema = z.object({
   v: z.enum(["day", "week", "rental", "all"]).optional().catch(undefined),
   d: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined),
+  // Previews only: which ending matching drives shows. The app itself ignores it.
+  loop: z.enum(["day", "home", "close"]).optional().catch(undefined),
 });
 
 const todayRoute = createRoute({

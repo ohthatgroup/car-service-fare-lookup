@@ -106,14 +106,18 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
 
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
-  const drives = page.getByRole("dialog", { name: "Drives" });
+  const day = page.getByRole("dialog", { name: "Thu, Nov 26" });
   // The pickup drive was saved without a job: give it to Borough Park → JFK.
-  await drives.getByRole("button", { name: /Brooklyn → Brooklyn/ }).click();
-  const drive = page.getByRole("dialog", { name: "Drive", exact: true });
-  await drive.getByLabel("Job").selectOption({ label: "Borough Park → JFK" });
+  await day.getByRole("button", { name: /^Match the 8:30/ }).click();
+  const match = page.getByRole("dialog", { name: "Match drive" });
+  await match.getByRole("button", { name: "Choose" }).click();
+  const drive = page.getByRole("dialog", { name: /^8:30.*drive$/ });
+  await drive.getByRole("button", { name: "Borough Park → JFK" }).click();
   await page.screenshot(shot("53-drive"));
   await drive.getByRole("button", { name: "Save" }).click();
-  await expect(drive).toBeHidden();
+  // Nothing is left to match, so it's back to Today.
+  await expect(match).toBeHidden();
+  await expect(page.getByRole("button", { name: "Drives, all matched" })).toBeVisible();
   expect(ledger.writes.find(write => write.table === "fl2_segments" && write.method === "PATCH")?.row).toEqual({ category: "pickup", job_id: "j1" });
   const actuals = ledger.writes.find(write => write.table === "fl2_save_actuals")?.row as { p_job: string; p_drives: string[]; p_driving: number };
   expect(actuals.p_job).toBe("j1");
@@ -121,7 +125,8 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   expect(actuals.p_driving).toBe(60);
 
   // A drive Aximote missed, entered by hand.
-  await drives.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Drives, all matched" }).click();
+  await day.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Add a drive" }).click();
   const added = page.getByRole("dialog", { name: "Add a drive" });
   await added.getByLabel("Miles").fill("5");
