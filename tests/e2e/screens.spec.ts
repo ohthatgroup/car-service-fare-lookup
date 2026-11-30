@@ -290,6 +290,17 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "32c-rental-add-payment");
     });
 
+    test("design directions", async ({ page }) => {
+      for (const [design, heading] of [["a", "Drives to match"], ["b", "Today"], ["c", "Today"]] as const) {
+        await page.goto(`/lab?design=${design}&screen=1`);
+        await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+        await snap(page, `50${design}-design-today`);
+        await page.goto(`/lab?design=${design}&screen=2`);
+        await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+        await snap(page, `50${design}-design-layer`);
+      }
+    });
+
     test("owner Settings", async ({ page }) => {
       await owner(page);
       await page.goto("/settings");
