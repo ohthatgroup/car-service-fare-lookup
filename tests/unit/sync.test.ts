@@ -35,6 +35,8 @@ describe("syncDates", () => {
 
   it("is only today with no Aximote drive saved, and at most two weeks after a long gap", () => {
     expect(syncDates([], "2026-11-30")).toEqual(["2026-11-30"]);
+    // A drive dated after today (a phone clock set wrong) still leaves today to look at.
+    expect(syncDates([drive({ started_at: "2026-12-02T15:00:00Z" })], "2026-11-30")).toEqual(["2026-11-30"]);
     const dates = syncDates([drive({ started_at: "2026-09-01T15:00:00Z" })], "2026-11-30");
     expect(dates).toHaveLength(SYNC_DAYS);
     expect(dates[0]).toBe("2026-11-17");

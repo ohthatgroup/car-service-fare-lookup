@@ -7,7 +7,7 @@ import { driveNeedsMatch, isCarTrip } from "./totals";
 /** How far back a sync looks when the last saved drive is older; older days fill in when their Drives sheet opens. */
 export const SYNC_DAYS = 14;
 
-/** The days to look at: from the day of the newest saved Aximote drive through today, at most SYNC_DAYS of them. */
+/** The days to look at: from the day of the newest saved Aximote drive through today, at most SYNC_DAYS of them, and always today. */
 export function syncDates(drives: readonly DriveRow[], today: string): string[] {
   const latest = drives
     .filter(drive => drive.source === "aximote" && drive.started_at)
@@ -15,7 +15,8 @@ export function syncDates(drives: readonly DriveRow[], today: string): string[] 
   const floor = shiftDay(today, -(SYNC_DAYS - 1));
   const from = latest ? todayNY(new Date(latest)) : today;
   const dates: string[] = [];
-  for (let date = from < floor ? floor : from; date <= today; date = shiftDay(date, 1)) dates.push(date);
+  const start = from < floor ? floor : from > today ? today : from;
+  for (let date = start; date <= today; date = shiftDay(date, 1)) dates.push(date);
   return dates;
 }
 
