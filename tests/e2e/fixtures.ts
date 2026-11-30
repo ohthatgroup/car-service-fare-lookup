@@ -46,9 +46,12 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       // An upsert that ignores duplicates leaves out rows the table already has on its unique key, as the database does.
       const conflict = new URL(request.url()).searchParams.get("on_conflict");
       if (conflict && (request.headers()["prefer"] ?? "").includes("resolution=ignore-duplicates")) {
+        // Fixture rows leave out user_id, so it's the one key column a stored row may lack and still match.
         const columns = conflict.split(",");
         const stored = (ledger.tables[table] ?? []) as Record<string, unknown>[];
-        rows = rows.filter(row => !stored.some(old => columns.every(column => !(column in old) || String(old[column]) === String((row as Record<string, unknown>)[column]))));
+        const same = (old: Record<string, unknown>, row: Record<string, unknown>) => columns.every(column =>
+          column in old ? String(old[column]) === String(row[column]) : column === "user_id");
+        rows = rows.filter(row => !stored.some(old => same(old, row as Record<string, unknown>)));
       }
       let answer: unknown[] = [];
       if (request.method() === "PATCH") {
