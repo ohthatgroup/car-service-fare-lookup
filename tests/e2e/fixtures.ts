@@ -1,6 +1,12 @@
 import { test as base, type Page } from "@playwright/test";
 import catalog from "../fixtures/catalog.json";
 
+/** One price worked out by the formula, beside the sheet's (kept out of catalog.json, which the parity tests share). */
+const fares = [
+  ...catalog.fares,
+  { id: 16, from_place: "Monroe", category: "Brooklyn", to_place: "Greenpoint", price: "$290.00", round_trip: "$435.00", note: null, origin: "formula" },
+];
+
 /**
  * Answers the app's database calls from the fixture catalog. Fares shared during the test are kept in
  * `saved`, keyed by code, and the shared-fare lookup reads them back.
@@ -79,7 +85,7 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       await route.fulfill({ json: saved.get(p_code) ?? null });
       return;
     }
-    const body = path.endsWith("/fares") ? catalog.fares : path.endsWith("/grid_cells") ? catalog.grid : path.endsWith("/base_rules") ? catalog.rules : [];
+    const body = path.endsWith("/fares") ? fares : path.endsWith("/grid_cells") ? catalog.grid : path.endsWith("/base_rules") ? catalog.rules : [];
     await route.fulfill({ json: body });
   });
   return saved;

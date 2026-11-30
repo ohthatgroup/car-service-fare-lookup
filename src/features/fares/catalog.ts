@@ -35,7 +35,8 @@ export function buildCatalog(data: CatalogData): Catalog {
   const { fares, grid, rules } = data;
   const rulesByBase = new Map(rules.map(rule => [rule.base, rule]));
   const sheetCounts = new Map<string, number>();
-  for (const row of fares) if (row.origin === "sheet") sheetCounts.set(row.from_place, (sheetCounts.get(row.from_place) ?? 0) + 1);
+  // Formula prices extend a base's sheet, so they count toward it; community routes don't.
+  for (const row of fares) if (row.origin !== "community") sheetCounts.set(row.from_place, (sheetCounts.get(row.from_place) ?? 0) + 1);
   const bases = [...new Set([...sheetCounts.keys(), ...grid.map(cell => cell.base)])];
   const topPlaces = [...bases].sort((a, b) => (sheetCounts.get(b) ?? 0) - (sheetCounts.get(a) ?? 0));
   const placeSet = new Set(topPlaces);
