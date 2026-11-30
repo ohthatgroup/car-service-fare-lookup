@@ -17,7 +17,7 @@ describe("flagsFor", () => {
 
   it("opens the day's gas, or the days, and a new rental period", () => {
     expect(flagsFor({ missing: ["fuel"], days: [day("2026-11-24", ["fuel"])], jobs: [] })[0])
-      .toEqual({ key: "fuel", label: "Gas estimated", fix: { kind: "dayCost", cost: "fuel", date: "2026-11-24" } });
+      .toEqual({ key: "fuel", label: "No gas", fix: { kind: "dayCost", cost: "fuel", date: "2026-11-24" } });
     const days = flagsFor({ missing: ["fuel"], days: [day("2026-11-24", ["fuel"]), day("2026-11-25", ["fuel"], 0, 4)], jobs: [] });
     expect(days[0]?.fix).toMatchObject({ kind: "days", open: "fuel", days: [{ date: "2026-11-25", detail: "$4" }, { date: "2026-11-24", detail: "$12.30" }] });
     expect(flagsFor({ missing: ["rental"], days: [], jobs: [] })[0]?.fix).toEqual({ kind: "rental" });

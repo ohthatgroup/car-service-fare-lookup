@@ -37,9 +37,11 @@ for (const theme of ["light", "dark"] as const) {
       // Small JPEGs at CSS pixels, so CI can print them into its log for review (artifact downloads aren't reachable everywhere).
       await page.screenshot({ path: `test-results/screens/review/${theme}-${name}.jpg`, fullPage, type: "jpeg", quality: 80, scale: "css" });
     };
-    const owner = async (page: Page, extra: Record<string, unknown> = {}) => {
+    const owner = async (page: Page, extra: Record<string, unknown> = {}, edit?: (data: Ledger) => void) => {
       await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
-      await mockDatabase(page, new Map(), ledger(extra));
+      const data = ledger(extra);
+      edit?.(data);
+      await mockDatabase(page, new Map(), data);
       await signInAsOwner(page);
       await page.route("**/www.hebcal.com/**", route => route.abort());
       // Aximote's day: the drives already saved from it, and one new one.
@@ -181,6 +183,21 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "24d-adjust-unlisted-price");
     });
 
+    test("a drive with no gas figure", async ({ page }) => {
+      await owner(page, {}, data => {
+        data.tables.fl2_fuel_allocations = [];
+        const [drive] = data.tables.fl2_segments ?? [];
+        if (drive) (drive as { reported_fuel_cost: number | null }).reported_fuel_cost = null;
+      });
+      await page.goto("/today");
+      await period(page, "Rental period");
+      await expect(page.getByRole("list", { name: "Estimated because" }).getByRole("button", { name: "No gas" })).toBeVisible();
+      await snap(page, "32c-no-gas");
+      await page.getByRole("button", { name: "No gas" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await snap(page, "32c-fix-gas");
+    });
+
     test("car recovery by the day", async ({ page }) => {
       await owner(page, { carRecovery: "day" });
       await page.goto("/settings");
@@ -271,11 +288,9 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "32b-fix-fare");
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await page.getByRole("button", { name: /^Gas estimated|^No gas/ }).click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-      await snap(page, "32c-fix-gas");
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      // Aximote's gas counts as known: no gas flag while every drive has a figure, and the receipts check it.
+      await expect(page.getByRole("button", { name: /^Gas estimated|^No gas/ })).toHaveCount(0);
+      await expect(page.getByText(/^Aximote \$/)).toBeVisible();
       await matchRow.click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await snap(page, "32d-fix-drives");

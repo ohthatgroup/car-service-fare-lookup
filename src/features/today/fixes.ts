@@ -53,10 +53,8 @@ export function flagsFor({ missing, days, jobs, uncertainIds }: Scope): Flag[] {
         flags.push({ key, label: "No rental period", fix: { kind: "rental" } });
         break;
       case "fuel": {
-        const estimated = days.filter(day => day.missing.includes("fuel")).sort((a, b) => b.date.localeCompare(a.date));
-        const fromAximote = estimated.some(day => day.drives.length > 0);
-        const label = fromAximote ? "Gas estimated" : "No gas";
-        flags.push({ key, label, fix: daysFix(label, "fuel", estimated.map(day => ({ date: day.date, detail: money(round(day.fuelCost)) }))) });
+        const without = days.filter(day => day.missing.includes("fuel")).sort((a, b) => b.date.localeCompare(a.date));
+        flags.push({ key, label: "No gas", fix: daysFix("No gas", "fuel", without.map(day => ({ date: day.date, detail: money(round(day.fuelCost)) }))) });
         break;
       }
       case "drives":

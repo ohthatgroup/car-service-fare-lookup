@@ -83,8 +83,10 @@ export function dayTotals(date: string, ledger: Ledger) {
   const fuel = ledger.allocations.filter(row => driveIds.has(row.segment_id));
   const estimated = drives.filter(drive => !fuel.some(row => row.segment_id === drive.id));
   const fuelCost = manualFuel ? manualFuel.amount : sum(fuel, row => row.allocated_cost) + sum(estimated, row => row.reported_fuel_cost);
+  // Gas is known once every drive has a figure: Aximote's for the drive, or a receipt split across it. Gas typed for the day replaces both.
+  // A day's receipts can't be matched to its drives (a fill-up lasts days), so they check Aximote per rental period instead.
   const fuelConfirmed = manualFuel ? manualFuel.review_state === "confirmed"
-    : drives.length > 0 && drives.every(drive => fuel.some(row => row.segment_id === drive.id)) && fuel.every(row => row.method !== "estimated");
+    : drives.length > 0 && drives.every(drive => drive.reported_fuel_cost != null || fuel.some(row => row.segment_id === drive.id));
   const gross = sum(jobs, job => job.fare);
   const entries = workEntries(jobs, ledger.drives, ledger.rentals);
   const hours = sum(entries, entry => Math.max(0, entry.minutes)) / 60;
