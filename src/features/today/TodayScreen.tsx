@@ -192,7 +192,8 @@ function DayView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         hours={day.hours}
         planned={ledger.settings.dailyHours ?? null}
         row={onOpen && (day.unmatched.length || day.drives.length)
-          ? <MatchDrivesRow count={day.unmatched.length} onOpen={() => onOpen({ kind: "drives", date })} /> : undefined}
+          ? <MatchDrivesRow count={day.unmatched.length} closed={closeoutState(date, ledger).state === "closed"} onOpen={() => onOpen({ kind: "drives", date })} />
+          : undefined}
       />
       <Collect due={due} onOpen={onOpen} />
       <Jobs ledger={ledger} jobs={day.jobs} showDates={false} onOpen={onOpen} />

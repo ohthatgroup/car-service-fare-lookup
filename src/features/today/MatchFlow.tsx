@@ -5,7 +5,7 @@ import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Section, Sheet } from "
 import type { DriveRow, JobRow, Ledger } from "../ledger";
 import { fetchTrips } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
-import { clockLabel, dayLabel, driveFacts, hoursLabel } from "./format";
+import { clockLabel, dayLabel, driveFacts, shortHours } from "./format";
 import { route } from "./JobSheet";
 import type { Open } from "./layers";
 import { dayTimeline, saveMatches } from "./match";
@@ -16,16 +16,16 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const kindLabel = (kind: string | null) => (kind && kind in DRIVE_KINDS ? DRIVE_KINDS[kind as DriveKind] : null);
 const where = (drive: Pick<DriveRow, "origin" | "destination">) => [drive.origin, drive.destination].filter(Boolean).join(" → ");
 
-/** Where matching starts: a row on Today with how many drives wait, or a check once none do. */
-export function MatchDrivesRow({ count, onOpen }: { count: number; onOpen: () => void }) {
+/** Where matching starts: a row on Today with how many drives wait, or a check once none do, or once the day is closed. */
+export function MatchDrivesRow({ count, closed = false, onOpen }: { count: number; closed?: boolean; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} aria-label={count ? "Match drives, " + count : "Drives, all matched"}
+    <button type="button" onClick={onOpen} aria-label={count ? "Match drives, " + count : closed ? "Drives, day closed" : "Drives, all matched"}
       className="mb-3 flex min-h-tap w-full items-center gap-3 rounded-card bg-surface px-4 py-2.5 text-left active:opacity-70">
       <span className="flex-1">{count ? "Match drives" : "Drives"}</span>
       {count ? (
         <span className="grid h-6 min-w-6 place-items-center rounded-full bg-tint px-2 text-subhead font-semibold text-white tabular-nums">{count}</span>
       ) : (
-        <span className="flex items-center gap-1.5 text-subhead text-label-2"><Checkmark className="w-3.5 text-green" />Matched</span>
+        <span className="flex items-center gap-1.5 text-subhead text-label-2"><Checkmark className="w-3.5 text-green" />{closed ? "Closed" : "Matched"}</span>
       )}
       <ChevronRight className="size-3.5 shrink-0 text-label-3" />
     </button>
@@ -64,7 +64,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
       trailing={<MoreMenu below items={[{ label: "Add a drive", onSelect: () => onOpen({ kind: "drive", drive: null, date }) }]} />}>
       <section aria-label="The day" className="mb-5 grid grid-cols-3 rounded-card bg-surface px-2 py-3 text-center">
         <Stat label="Take-home" value={money(round(day.takeHome))} />
-        <Stat label="Worked" value={hoursLabel(day.hours)} />
+        <Stat label="Worked" value={shortHours(day.hours)} />
         <Stat label="Per hour" value={day.hours > 0 ? money(round(day.takeHome / day.hours)) : "—"} />
       </section>
       {!items.length ? (
@@ -119,8 +119,8 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Time({ at }: { at: string | null }) {
-  return <span className="w-[3.75rem] shrink-0 whitespace-nowrap text-right text-footnote text-label-2 tabular-nums">{at ? clockLabel(at) : ""}</span>;
+function Time({ at, className = "" }: { at: string | null; className?: string }) {
+  return <span className={"w-[3.75rem] shrink-0 whitespace-nowrap text-right text-footnote text-label-2 tabular-nums " + className}>{at ? clockLabel(at) : ""}</span>;
 }
 
 function JobItem({ job, drives, at, ledger, open, fresh, onToggle, onDrive, onJob }: {
@@ -129,10 +129,10 @@ function JobItem({ job, drives, at, ledger, open, fresh, onToggle, onDrive, onJo
 }) {
   const paid = ledger.payments.filter(row => row.job_id === job.id).reduce((total, row) => total + row.amount, 0);
   const due = job.fare != null && paid < job.fare ? round(job.fare - paid) : 0;
-  const facts = [job.fare != null ? money(job.fare) : "No fare", job.working_minutes != null ? hoursLabel(job.working_minutes / 60) : null].filter(Boolean).join(" · ");
+  const facts = [job.fare != null ? money(job.fare) : "No fare", job.working_minutes != null ? shortHours(job.working_minutes / 60) : null].filter(Boolean).join(" · ");
   return (
     <li className="relative mb-2 flex gap-3">
-      <span className="pt-3"><Time at={at} /></span>
+      <Time at={at} className="pt-3" />
       <span aria-hidden="true" className="relative z-10 mt-4 size-3 shrink-0 rounded-full border-2 border-bg bg-tint" />
       <div className="min-w-0 flex-1 overflow-hidden rounded-2xl bg-surface">
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-tap w-full items-center gap-2 px-3.5 py-2.5 text-left">
@@ -149,12 +149,11 @@ function JobItem({ job, drives, at, ledger, open, fresh, onToggle, onDrive, onJo
           <div className="border-t border-separator/60 px-1.5 py-1">
             {drives.map(drive => (
               <button key={drive.id} type="button" onClick={() => onDrive(drive)}
-                className={"flex w-full items-baseline justify-between gap-3 rounded-xl px-2 py-1.5 text-left active:bg-fill " + (fresh === drive.id ? "bg-tint/10" : "")}>
-                <span className="min-w-0">
-                  <span className="block truncate text-subhead">{kindLabel(drive.category) ?? "Drive"}</span>
-                  <span className="block text-footnote text-label-2 tabular-nums">{drive.started_at ? clockLabel(drive.started_at) : ""}</span>
+                className={"block w-full rounded-xl px-2 py-1.5 text-left active:bg-fill " + (fresh === drive.id ? "bg-tint/10" : "")}>
+                <span className="block truncate text-subhead">{kindLabel(drive.category) ?? "Drive"}</span>
+                <span className="block truncate text-footnote text-label-2 tabular-nums">
+                  {[drive.started_at ? clockLabel(drive.started_at) : null, driveFacts(drive)].filter(Boolean).join(" · ")}
                 </span>
-                <span className="shrink-0 text-footnote text-label-2 tabular-nums">{driveFacts(drive)}</span>
               </button>
             ))}
             <button type="button" onClick={onJob} className="flex min-h-tap w-full items-center justify-between gap-3 rounded-xl px-2 text-left text-subhead text-tint active:bg-fill">

@@ -373,8 +373,8 @@ for (const theme of ["light", "dark"] as const) {
           await closeout.getByRole("button", { name: "Close day" }).click();
           await expect(closeout).toBeHidden();
         }
-        // Back where it started: the row says they're all matched.
-        await expect(page.getByRole("button", { name: "Drives, all matched" })).toBeVisible();
+        // Back where it started: the row says they're all matched, or that the day is closed.
+        await expect(page.getByRole("button", { name: loop === "close" ? "Drives, day closed" : "Drives, all matched" })).toBeVisible();
         await snap(page, name("8-home-after"));
         await snap(page, name("8-home-after-full"), true);
       });

@@ -49,3 +49,10 @@ describe("dayTimeline", () => {
     expect(shape("2026-11-30", ledger(drives, [job("j1", { drive_ids: ["a"] })]))).toEqual([["job", "j1", "2026-11-30T13:00:00Z", ["a"]]]);
   });
 });
+
+describe("shortHours", () => {
+  it("writes hours and minutes the short way", async () => {
+    const { shortHours } = await import("../../src/features/today/format");
+    expect([2.25, 0.25, 1, 0].map(shortHours)).toEqual(["2h 15m", "15m", "1h", "0m"]);
+  });
+});
