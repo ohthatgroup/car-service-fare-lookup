@@ -193,7 +193,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(place.getByRole("button", { name: "Boro", exact: true })).toBeVisible();
       await snap(page, "27b-place-aliases-place");
       await place.getByRole("button", { name: "Boro", exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "Alias" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Alias", exact: true })).toBeVisible();
       await snap(page, "27c-alias-edit");
     });
 

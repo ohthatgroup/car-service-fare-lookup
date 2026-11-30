@@ -402,10 +402,14 @@ test("an alias added in Place aliases finds the place, and a removed one stops",
   await expect(place.getByRole("button", { name: "Idlewild" })).toBeVisible();
 
   await place.getByRole("button", { name: "Kennedy Airport" }).click();
-  await page.getByRole("dialog", { name: "Alias" }).getByRole("button", { name: "Delete alias" }).click();
+  await page.getByRole("dialog", { name: "Alias", exact: true }).getByRole("button", { name: "Delete alias" }).click();
   await expect(place.getByRole("button", { name: "Kennedy Airport" })).toHaveCount(0);
 
-  await page.goto("/");
+  // Straight to the quote screen, as the tab bar does.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: "Quote" }).click();
   await page.getByRole("button", { name: /Pickup/ }).click();
   await page.getByRole("dialog", { name: "Pickup" }).getByRole("button", { name: "Borough Park" }).click();
   const dropoff = page.getByRole("dialog", { name: "Drop-off" });
