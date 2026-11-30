@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
 import { Info, Row, Screen, Section, Wordmark } from "../../ui";
+import { useCatalog } from "../fares";
 import { BreakdownSheet } from "./BreakdownSheet";
+import { inferBasis } from "./inferBasis";
 import type { PublicFare } from "./publicFare";
 import { useSharedFare } from "./query";
 
@@ -15,6 +17,9 @@ type Props = {
 export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
   const lookup = useSharedFare(inline ? undefined : code);
   const fare = inline ?? lookup.data;
+  // A fare that doesn't say where its price came from is looked up in the price list for its breakdown.
+  const catalog = useCatalog({ enabled: !!fare && !fare.basis });
+  const parts = fare ? { ...fare, basis: inferBasis(fare, catalog.data) } : null;
   const [breakdown, setBreakdown] = useState(false);
   return (
     <Screen
@@ -40,7 +45,7 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
       ) : (
         <p className="px-4 text-subhead text-label-2" role="status">Loading fare…</p>
       )}
-      {fare ? <BreakdownSheet fare={fare} open={breakdown} onClose={() => setBreakdown(false)} /> : null}
+      {parts ? <BreakdownSheet fare={parts} open={breakdown} onClose={() => setBreakdown(false)} /> : null}
     </Screen>
   );
 }
