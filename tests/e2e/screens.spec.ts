@@ -227,7 +227,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/today");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       // The new drive from Aximote saves on its own and waits to be matched.
-      await expect(page.getByRole("button", { name: "1 drive to match" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Match drives, 1" })).toBeVisible();
       await snap(page, "30-today-day");
       await snap(page, "30-today-day-full", true);
       await page.getByRole("button", { name: /^Period/ }).click();
@@ -254,7 +254,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/today");
       await page.getByRole("button", { name: "Add" }).click();
       await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
-      await expect(page.getByRole("dialog", { name: "Drives" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Tue, Nov 24" })).toBeVisible();
       await snap(page, "35-drives");
     });
 
@@ -285,7 +285,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/today");
       await page.getByRole("button", { name: "Add" }).click();
       await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
-      const drives = page.getByRole("dialog", { name: "Drives" });
+      const drives = page.getByRole("dialog", { name: "Tue, Nov 24" });
       await drives.getByRole("button", { name: "More" }).click();
       await page.getByRole("menuitem", { name: "Add a drive" }).click();
       await expect(page.getByRole("dialog", { name: "Add a drive" })).toBeVisible();
@@ -302,6 +302,86 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Rental payment" })).toBeVisible();
       await snap(page, "32c-rental-add-payment");
     });
+
+    // Matching drives, from the row on Today to where it ends, in each of its three states.
+    for (const state of ["all", "one", "after-hours"] as const) {
+      test("matching drives, " + state, async ({ page }) => {
+        test.skip(theme === "dark" && state !== "all", "one state in dark is enough");
+        // 5:30 PM on the 26th, or 8:30 PM, after the day's work.
+        await page.clock.setFixedTime(new Date(state === "after-hours" ? "2026-11-27T01:30:00Z" : "2026-11-26T22:30:00Z"));
+        const day = ledger();
+        const job = { status: "completed", review_state: "unverified", business_date: "2026-11-26", customer: null, working_minutes: null, waiting_minutes: 0,
+          driving_minutes: null, rental_id: "r1", rental_hourly_snapshot: 15.63, started_at: null, drive_ids: null };
+        day.tables.fl2_jobs = [
+          ...(day.tables.fl2_jobs ?? []).filter(row => (row as { business_date: string }).business_date !== "2026-11-26"),
+          { ...job, id: "j20", pickup: "Borough Park", destination: "JFK", fare: 85, created_at: "2026-11-26T13:47:00Z" },
+          { ...job, id: "j21", pickup: "JFK", destination: "Williamsburg", fare: 65, created_at: "2026-11-26T15:22:00Z" },
+        ];
+        day.tables.fl2_segments = (day.tables.fl2_segments ?? []).filter(row => (row as { business_date: string }).business_date !== "2026-11-26");
+        day.tables.fl2_payments?.push({ id: "p20", job_id: "j20", received_on: "2026-11-26", amount: 85 });
+        day.tables.fl2_reconciliations = [];
+        await mockDatabase(page, new Map(), day);
+        await signInAsOwner(page);
+        await page.route("**/www.hebcal.com/**", route => route.abort());
+        await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+          { source_key: "api:v1:m1", started_at: "2026-11-26T12:40:00Z", ended_at: "2026-11-26T12:55:00Z", distance_mi: 3.2, duration_minutes: 15, fuel_gallons: 0.25, origin: "Borough Park", destination: "Borough Park" },
+          { source_key: "api:v1:m2", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
+          { source_key: "api:v1:m3", started_at: "2026-11-26T14:30:00Z", ended_at: "2026-11-26T15:20:00Z", distance_mi: 16.1, duration_minutes: 50, fuel_gallons: 1.3, origin: "JFK", destination: "Williamsburg" },
+          { source_key: "api:v1:m4", started_at: "2026-11-26T16:00:00Z", ended_at: "2026-11-26T16:25:00Z", distance_mi: 6.3, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" },
+        ] } }));
+        const name = (step: string) => "60-" + state + "-" + step;
+        await page.goto("/today?d=2026-11-26");
+        const row = page.getByRole("button", { name: "Match drives, 4" });
+        await expect(row).toBeVisible();
+        await snap(page, name("1-home"));
+        await row.click();
+        const timeline = page.getByRole("dialog", { name: "Thu, Nov 26" });
+        await expect(timeline.getByRole("button", { name: /^Match the/ })).toHaveCount(4);
+        await snap(page, name("2-timeline"));
+        const match = page.getByRole("dialog", { name: "Match drive" });
+        if (state === "one") {
+          // One drive, opened on its own, goes back to the day, into its job.
+          await timeline.getByRole("button", { name: /^Match the 8:00/ }).click();
+          await expect(match.getByRole("button", { name: "Confirm" })).toBeVisible();
+          await snap(page, name("3-drive"));
+          await match.getByRole("button", { name: "Confirm" }).click();
+          await expect(match).toBeHidden();
+          await expect(timeline.getByRole("button", { name: /^Match the/ })).toHaveCount(3);
+          await snap(page, name("4-back-to-day"));
+          return;
+        }
+        // All of them, one after another.
+        await timeline.getByRole("button", { name: "Match 4 drives" }).click();
+        await expect(match).toContainText("1 of 4");
+        await snap(page, name("3-drive"));
+        await match.getByRole("button", { name: "Confirm" }).click();
+        await expect(match).toContainText("2 of 4");
+        await snap(page, name("4-next-drive"));
+        await match.getByRole("button", { name: "Confirm" }).click();
+        await expect(match).toContainText("3 of 4");
+        await match.getByRole("button", { name: "Confirm" }).click();
+        await expect(match).toContainText("4 of 4");
+        await snap(page, name("5-last-drive"));
+        // The drive after the last job has no guess: choose the job and the kind.
+        await match.getByRole("button", { name: "Choose" }).click();
+        const change = page.getByRole("dialog", { name: /^11:00.*drive$/ });
+        await change.getByRole("button", { name: "JFK → Williamsburg" }).click();
+        await change.getByRole("button", { name: "Drive back empty" }).click();
+        await snap(page, name("6-change"));
+        await change.getByRole("button", { name: "Save" }).click();
+        if (state === "after-hours") {
+          // After the day's work, the last drive leads on to closing the day.
+          const closeout = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Close day" }) });
+          await expect(closeout).toBeVisible();
+          await snap(page, name("7-closeout"));
+          await closeout.getByRole("button", { name: "Close day" }).click();
+          await expect(closeout).toBeHidden();
+        }
+        // Back where it started: the row says they're all matched, or that the day is closed.
+        await expect(page.getByRole("button", { name: state === "after-hours" ? "Drives, day closed" : "Drives, all matched" })).toBeVisible();
+        await snap(page, name("8-home-after"));
+      });
+    }
 
     test("owner Settings", async ({ page }) => {
       await owner(page);

@@ -11,6 +11,8 @@ export type Layer =
   | { kind: "purchase"; purchase: PurchaseRow }
   | { kind: "drive"; drive: DriveRow | null; date: string }
   | { kind: "drives"; date: string }
+  /** One drive, or with `all` every drive still to match, one after another. */
+  | { kind: "match"; date: string; driveId: string | null; all: boolean }
   | { kind: "closeout"; date: string }
   | { kind: "transactions"; title: string; start: string | null; end: string | null }
   | { kind: "rentalPayments"; rentalId: string };

@@ -60,7 +60,12 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
         rows = rows.filter(row => !stored.some(old => same(old, row as Record<string, unknown>)));
       }
       let answer: unknown[] = [];
-      if (request.method() === "PATCH") {
+      if (table === "fl2_save_actuals") {
+        // The job takes its drives and working time, as the database function does.
+        const call = body as { p_job: string; p_driving: number; p_waiting: number; p_drives: string[] };
+        const job = (ledger.tables.fl2_jobs ?? []).find(row => (row as { id?: string }).id === call.p_job);
+        if (job) Object.assign(job, { driving_minutes: call.p_driving, waiting_minutes: call.p_waiting, working_minutes: call.p_driving + call.p_waiting, drive_ids: call.p_drives, review_state: "confirmed" });
+      } else if (request.method() === "PATCH") {
         // An update changes the stored rows and answers with them, as PostgREST does with return=representation.
         const stored = (ledger.tables[table] ?? []).filter(matches);
         answer = stored.map(row => Object.assign(row as object, body as object));
