@@ -81,11 +81,12 @@ function asTrip(drive: DriveRow): AximoteTrip {
  */
 export function toMatch(date: string, ledger: Ledger): { drive: DriveRow; suggested: Choice }[] {
   const drives = ledger.drives
-    .filter(drive => isCarTrip(drive) && drive.business_date === date && drive.started_at && driveNeedsMatch(drive, ledger.jobs))
-    .sort((a, b) => (a.started_at ?? "").localeCompare(b.started_at ?? ""));
+    .filter(drive => isCarTrip(drive) && drive.business_date === date && driveNeedsMatch(drive, ledger.jobs))
+    // A drive added by hand with no start time still needs matching; it goes last, with no suggestion from the clock.
+    .sort((a, b) => (a.started_at ? 0 : 1) - (b.started_at ? 0 : 1) || (a.started_at ?? "").localeCompare(b.started_at ?? ""));
   const ids = new Set(drives.map(drive => drive.id));
   const jobs: JobRow[] = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
-  const unclassified = drives.filter(drive => drive.category === "unclassified");
+  const unclassified = drives.filter(drive => drive.category === "unclassified" && drive.started_at);
   const proposals = matchDrives(unclassified.map(asTrip), jobs, ledger.drives.filter(drive => !ids.has(drive.id)));
   return drives.map(drive => {
     const proposal = proposals.find(p => p.trip.source_key === drive.id);

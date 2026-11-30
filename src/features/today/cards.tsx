@@ -14,7 +14,8 @@ function Pills({ note, onMatch }: { note: string | null; onMatch?: () => void })
   return (
     <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Estimated because">
       {note.split(" · ").map(part => onMatch && part.endsWith(" to match")
-        ? <li key={part} className="flex"><button type="button" onClick={onMatch} className={pill + " text-tint active:opacity-70"}>{part}</button></li>
+        // The pill stays small; the button's tap area reaches 44 points above and below it.
+        ? <li key={part} className="flex"><button type="button" onClick={onMatch} className={pill + " relative text-tint before:absolute before:inset-x-0 before:top-1/2 before:h-tap before:-translate-y-1/2 active:opacity-70"}>{part}</button></li>
         : <li key={part} className={pill + " text-label-2"}>{part}</li>)}
     </ul>
   );
