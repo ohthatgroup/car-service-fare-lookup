@@ -1,7 +1,7 @@
-/* Link-preview image for shared fares: a white card on the app's blue, with the route, the price large and,
-   when the fare has them, the driver's vehicle photo above and the extras below. Each link picks its own
-   version. Query: code = a shared fare's code (read from the database); else a = amount, r = route,
-   x = extras line, as before. No amount (or "Fare Lookup") is the app's own card. */
+/* Link-preview image for shared fares, on white: the route, the price large and the extras down the left, and the
+   driver's vehicle photo large on the right when the fare has one (without it, the text is centred). Each link
+   picks its own version. Query: code = a shared fare's code (read from the database); else a = amount,
+   r = route, x = extras line, as before. No amount (or "Fare Lookup") is the app's own card. */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
@@ -15,20 +15,30 @@ const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZi
 const font = (file: string) => readFile(join(process.cwd(), "api", "_fonts", file));
 const fonts = Promise.all([font("Geist-Medium.ttf"), font("Geist-Bold.ttf")]);
 
-const BLUE = "#007aff";
-const GRAY = "#6e6e73";
+const TINT = "#007aff";
+const INK = "#000";
+const ROUTE = "#3a3a3c";
+const QUIET = "#8e8e93";
 const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 /** Shared lines that are the price itself, not something added to it. */
 const NOT_EXTRAS = new Set(["Base fare", "Zone fare", "List price"]);
+/** Older links call the larger-vehicle option "Mini van"; it shows under today's name. */
+const LABELS: Record<string, string> = { "Mini van": "Minivan / SUV (8 passenger)" };
 
 export type Preview = { route: string; amount: string; extras: string; photo: string | null };
 
 type Node = { type: string; props: { style?: Record<string, string | number>; children?: Node | Node[] | string; [key: string]: unknown } };
 const box = (style: Node["props"]["style"], children: Node["props"]["children"]): Node => ({ type: "div", props: { style, children } });
 
-/** Shrinks the amount so "$1,050" and "$20-$24" both fit on one line. */
-export function amountSize(text: string, max = 180): number {
-  return Math.max(72, Math.min(max, Math.floor(1000 / (Math.max(4, text.length) * 0.68))));
+/** Geist Bold figures run about 0.6em wide, commas and points about 0.3em. */
+const ems = (text: string) => [...text].reduce((sum, ch) => sum + (",.".includes(ch) ? 0.3 : ch === "-" ? 0.42 : 0.6), 0) * 0.955;
+/** The amount's size: as large as max, and small enough to fit width on one line. */
+export function amountSize(text: string, width: number, max: number): number {
+  return Math.max(72, Math.floor(Math.min(max, width / ems(text))));
+}
+/** A line of Geist Medium (about 0.53em a character) at up to max, smaller to keep it on one line, not below min. */
+export function lineSize(text: string, width: number, max: number, min = 28): number {
+  return Math.max(min, Math.min(max, Math.floor(width / (Math.max(1, text.length) * 0.53))));
 }
 
 /** What a shared fare shows: its route, amount, extras (round trip and add-ons) and vehicle photo. */
@@ -41,7 +51,8 @@ export function previewOfFare(fare: unknown): Preview | null {
   const lines: unknown[] = Array.isArray(value.lines) ? value.lines : [];
   const added = lines
     .map(line => (line && typeof line === "object" ? (line as { label?: unknown }).label : null))
-    .filter((label): label is string => typeof label === "string" && !!label && !NOT_EXTRAS.has(label));
+    .filter((label): label is string => typeof label === "string" && !!label && !NOT_EXTRAS.has(label))
+    .map(label => LABELS[label] ?? label);
   const extras = [...(value.round === true ? ["Round trip"] : []), ...added].join(" · ").slice(0, 110);
   const vehicle = value.vehicle && typeof value.vehicle === "object" ? (value.vehicle as { photo?: unknown }).photo : null;
   return { route, amount, extras, photo: typeof vehicle === "string" && PHOTO.test(vehicle) ? vehicle : null };
@@ -70,36 +81,44 @@ export async function previewFor(query: URLSearchParams): Promise<Preview | null
   return { route: (query.get("r") ?? "").slice(0, 80), amount, extras: (query.get("x") ?? "").slice(0, 110), photo: null };
 }
 
-const mark = (size: number, fare: string, lookup: string) =>
-  box({ display: "flex", fontSize: size, fontWeight: 700, letterSpacing: "-0.03em" }, [box({ color: fare }, "Fare"), box({ color: lookup }, "Lookup")]);
+const mark = (size: number) =>
+  box({ display: "flex", fontSize: size, fontWeight: 700, letterSpacing: "-0.03em" }, [box({ color: INK }, "Fare"), box({ color: TINT }, "Lookup")]);
 
-/** The card: the car on top when there's a photo (WhatsApp's small preview crops the middle square, so it all stays centred). */
+/**
+ * The card: the app's name small in the corner, the route over the price, the price largest, the extras quiet under
+ * it. With a vehicle photo the text runs down the left and the car sits large on the right; without one it is centred.
+ */
 export function card(preview: Preview | null): Node {
-  const page = { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: "100%", height: "100%", background: BLUE, fontFamily: "Geist", textAlign: "center" };
-  const white = (height: number, children: Node[]) => box({ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", width: 860, height, background: "#fff", borderRadius: 48, color: "#000", boxShadow: "0 24px 60px rgba(0,0,0,0.25)" }, children);
-  const footer = (gap: number) => box({ display: "flex", marginTop: gap }, [mark(30, "#fff", "rgba(255,255,255,0.7)")]);
+  const page = (children: Node[]) => box({ display: "flex", position: "relative", width: "100%", height: "100%", background: "#fff", fontFamily: "Geist" }, children);
+  const corner = box({ display: "flex", position: "absolute", left: 72, top: 56 }, [mark(34)]);
   if (!preview) {
-    return box(page, [white(440, [mark(120, "#000", BLUE), box({ fontSize: 36, fontWeight: 500, color: GRAY, marginTop: 14 }, "Car service prices")])]);
+    return page([
+      box({ display: "flex", position: "absolute", left: 0, top: 0, width: 1200, height: 630, flexDirection: "column", alignItems: "center", justifyContent: "center" }, [
+        mark(130),
+        box({ fontSize: 40, fontWeight: 500, color: ROUTE, marginTop: 18 }, "Car service prices"),
+      ]),
+    ]);
   }
   const { route, amount, extras, photo } = preview;
   if (!photo) {
-    return box(page, [
-      white(440, [
-        ...(route ? [box({ fontSize: 40, fontWeight: 500, color: GRAY, lineHeight: 1.2 }, route)] : []),
-        box({ fontSize: amountSize(amount), fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, marginTop: 10 }, amount),
-        ...(extras ? [box({ fontSize: 30, fontWeight: 500, color: GRAY, marginTop: 20 }, extras)] : []),
+    return page([
+      corner,
+      box({ display: "flex", position: "absolute", left: 60, top: 0, width: 1080, height: 630, flexDirection: "column", alignItems: "center", justifyContent: "center", paddingTop: 20, textAlign: "center" }, [
+        ...(route ? [box({ fontSize: lineSize(route, 1000, 44), fontWeight: 500, color: ROUTE, lineHeight: 1.2 }, route)] : []),
+        box({ fontSize: amountSize(amount, 1000, 250), fontWeight: 700, letterSpacing: "-0.045em", lineHeight: 1, color: INK, marginTop: 8 }, amount),
+        ...(extras ? [box({ fontSize: lineSize(extras, 1000, 32, 26), fontWeight: 500, color: QUIET, marginTop: 18, lineHeight: 1.3 }, extras)] : []),
       ]),
-      footer(30),
     ]);
   }
-  return box(page, [
-    white(520, [
-      { type: "img", props: { src: photo, width: 390, height: 243, style: { objectFit: "contain", borderRadius: 24, marginTop: -8, marginBottom: 6 } } },
-      ...(route ? [box({ fontSize: 32, fontWeight: 500, color: GRAY }, route)] : []),
-      box({ fontSize: amountSize(amount, 112), fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1, marginTop: 6 }, amount),
-      ...(extras ? [box({ fontSize: 26, fontWeight: 500, color: GRAY, marginTop: 10 }, extras)] : []),
+  return page([
+    // The photo goes first, so text that reaches it is drawn over it.
+    { type: "img", props: { src: photo, width: 760, height: 474, style: { position: "absolute", left: 500, top: 160, objectFit: "contain", borderRadius: 28 } } },
+    corner,
+    box({ display: "flex", position: "absolute", left: 72, top: 0, width: 520, height: 630, flexDirection: "column", justifyContent: "center", paddingTop: 30 }, [
+      ...(route ? [box({ fontSize: lineSize(route, 520, 40), fontWeight: 500, color: ROUTE, lineHeight: 1.2 }, route)] : []),
+      box({ fontSize: amountSize(amount, 500, 230), fontWeight: 700, letterSpacing: "-0.045em", lineHeight: 1, color: INK, marginTop: 6, marginLeft: -8 }, amount),
+      ...(extras ? [box({ fontSize: lineSize(extras, 1000, 30, 24), fontWeight: 500, color: QUIET, marginTop: 16, maxWidth: 500, lineHeight: 1.3 }, extras)] : []),
     ]),
-    footer(20),
   ]);
 }
 
