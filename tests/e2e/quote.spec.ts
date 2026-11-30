@@ -4,7 +4,7 @@ const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, full
 
 test("a driver quotes Borough Park to JFK in three taps and adds trip options", async ({ mocked: page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
   await page.screenshot(shot("01-quote-empty"));
 
   await page.getByRole("button", { name: /Pickup/ }).click();

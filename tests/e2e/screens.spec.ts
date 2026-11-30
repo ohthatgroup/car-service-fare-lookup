@@ -53,7 +53,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("public screens", async ({ mocked: page }) => {
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
       await snap(page, "01-quote-empty");
       await page.getByRole("button", { name: /Pickup/ }).click();
       await expect(page.getByRole("dialog", { name: "Pickup" })).toBeVisible();
@@ -103,7 +103,15 @@ for (const theme of ["light", "dark"] as const) {
       saved.set(code, { from: "Borough Park", to: "JFK", round: true, amount: "$145", lines: [{ label: "Base fare", amount: 130 }, { label: "Mini van", amount: 15 }], vehicle: { name: "Suburban LT", photo: null } });
       await page.goto("/?view=shared&code=" + code);
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
+      await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
       await snap(page, "12-shared");
+      // Where the price comes from, the formula shown in full.
+      await page.getByRole("button", { name: "About these prices" }).click();
+      const about = page.getByRole("dialog", { name: "About these prices" });
+      await expect(about).toContainText("$4.63/mi + $0.42/min");
+      await expect(about).not.toContainText("Open votes");
+      await snap(page, "12b-shared-about");
+      await snap(page, "12c-shared-about-full", true);
     });
 
     test("owner adjusts the price", async ({ page }) => {
