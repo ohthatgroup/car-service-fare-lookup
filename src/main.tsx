@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { PERSIST_MAX_AGE, persister, queryClient, shouldPersist } from "./app/queryClient";
 import { router } from "./app/router";
+import { keepAppCurrent } from "./app/updates";
 import { startAccount } from "./features/account";
 import "./app/styles.css";
 
@@ -19,6 +20,7 @@ await persistQueryClientRestore(persistOptions).catch(() => undefined);
 persistQueryClientSubscribe(persistOptions);
 
 startAccount();
+keepAppCurrent();
 
 // Focus rings show for keyboard use only (see styles.css): remember whether the last input was a touch or a key.
 const html = document.documentElement;
