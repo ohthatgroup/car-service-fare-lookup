@@ -7,11 +7,15 @@ import { hoursLabel } from "./format";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-function Pills({ note }: { note: string | null }) {
+/** Why take-home is an estimate. Drives to match open the day's drives when there's somewhere to open them. */
+function Pills({ note, onMatch }: { note: string | null; onMatch?: () => void }) {
   if (!note) return null;
+  const pill = "rounded-full bg-fill px-2.5 py-0.5 text-footnote";
   return (
     <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Estimated because">
-      {note.split(" · ").map(part => <li key={part} className="rounded-full bg-fill px-2.5 py-0.5 text-footnote text-label-2">{part}</li>)}
+      {note.split(" · ").map(part => onMatch && part.endsWith(" to match")
+        ? <li key={part} className="flex"><button type="button" onClick={onMatch} className={pill + " text-tint active:opacity-70"}>{part}</button></li>
+        : <li key={part} className={pill + " text-label-2"}>{part}</li>)}
     </ul>
   );
 }
@@ -65,8 +69,8 @@ function SplitBar({ takeHome, car, costs }: { takeHome: number; car: number; cos
 }
 
 /** The result, then where the fares went, then time against the plan. */
-export function TakeHome({ takeHome, note, gross, costs, car, hours, planned, extra }: {
-  takeHome: number; note: string | null; gross: number; costs: number; car: number; hours: number; planned: number | null; extra?: ReactNode;
+export function TakeHome({ takeHome, note, gross, costs, car, hours, planned, extra, onMatch }: {
+  takeHome: number; note: string | null; gross: number; costs: number; car: number; hours: number; planned: number | null; extra?: ReactNode; onMatch?: () => void;
 }) {
   return (
     <>
@@ -76,7 +80,7 @@ export function TakeHome({ takeHome, note, gross, costs, car, hours, planned, ex
           <span className="font-rounded text-[3rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</span>
           <span className="text-subhead text-label-2 tabular-nums">of {money(round(gross))}</span>
         </p>
-        <Pills note={note} />
+        <Pills note={note} onMatch={onMatch} />
         <SplitBar takeHome={takeHome} car={car} costs={costs} />
       </section>
       <section className={(extra ? "mb-3" : "mb-7") + " flex items-center gap-4 rounded-card bg-surface px-5 py-4"} aria-label="Time">

@@ -42,7 +42,14 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       }
       const body = request.postDataJSON() as unknown;
       ledger.writes.push({ table, row: body, method: request.method() });
-      const rows = Array.isArray(body) ? body : [body];
+      let rows = Array.isArray(body) ? body : [body];
+      // An upsert that ignores duplicates leaves out rows the table already has on its unique key, as the database does.
+      const conflict = new URL(request.url()).searchParams.get("on_conflict");
+      if (conflict && (request.headers()["prefer"] ?? "").includes("resolution=ignore-duplicates")) {
+        const columns = conflict.split(",");
+        const stored = (ledger.tables[table] ?? []) as Record<string, unknown>[];
+        rows = rows.filter(row => !stored.some(old => columns.every(column => !(column in old) || String(old[column]) === String((row as Record<string, unknown>)[column]))));
+      }
       let answer: unknown[] = [];
       if (request.method() === "PATCH") {
         // An update changes the stored rows and answers with them, as PostgREST does with return=representation.

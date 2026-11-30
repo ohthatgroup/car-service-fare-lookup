@@ -39,8 +39,9 @@ test("a driver's day, start to finish", async ({ page, context }) => {
     { source_key: "api:v1:q", started_at: "2026-11-26T15:25:00Z", ended_at: "2026-11-26T16:10:00Z", distance_mi: 19, duration_minutes: 45, fuel_gallons: 1.5, origin: "Brooklyn", destination: "Jamaica" },
   ] } }));
 
-  // 1. Quote, pick your rate, share it.
+  // 1. Quote, pick your rate, share it. Opening the app has already saved the day's new drives, to match later.
   await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments"]);
   const pair = page.getByRole("radiogroup", { name: "Price to use" });
   await pair.getByRole("radio", { name: /Your rate\s*\$90/ }).click();
   await page.getByRole("button", { name: "Share" }).click();
@@ -53,23 +54,24 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await more(page, "Log job");
   await page.getByRole("dialog", { name: "Log job" }).getByRole("button", { name: "Log", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: /1 job waiting to send/ })).toBeVisible();
-  expect(ledger.writes).toEqual([]);
+  expect(ledger.writes.map(write => write.table)).toEqual(["fl2_segments"]);
   ledger.offline = false;
   await context.setOffline(false);
-  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments"]);
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_jobs", "fl2_payments"]);
 
   // 3. Today counts both jobs: $85 + $90 in fares.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
   await expect(page.getByRole("heading", { name: "2 jobs" })).toBeVisible();
   await expect(page.getByText("$175").first()).toBeVisible();
 
-  // 4. Match the day's drives from Aximote to the new job and save them.
+  // 4. Match the day's saved drives to the new job and save them.
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
   const drives = page.getByRole("dialog", { name: "Drives" });
   await expect(drives.getByLabel("Kind of drive").nth(1)).toHaveValue("passenger");
   await drives.getByRole("button", { name: "Save" }).click();
-  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_jobs", "fl2_payments", "fl2_segments", "fl2_save_actuals"]);
+  await expect.poll(() => ledger.writes.map(write => write.table))
+    .toEqual(["fl2_segments", "fl2_jobs", "fl2_payments", "fl2_segments", "fl2_segments", "fl2_save_actuals"]);
 
   // 5. Change a rate in Settings; it's saved to the account.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Settings" }).click();

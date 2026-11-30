@@ -227,7 +227,7 @@ test("the owner logs a toll from Today and it counts at once", async ({ page }) 
   expect(ledger.writes[0]?.row).toMatchObject({ category: "toll", amount: 6.94, job_id: "j1", job_ids: ["j1"], business_date: "2026-11-26", source: "manual" });
 });
 
-test("drives from Aximote are matched to the job they ended before and fill in its working time", async ({ page }) => {
+test("new drives from Aximote save on their own, then match to the job they ended before and fill in its working time", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
   const ledger = ownerLedger();
   Object.assign(ledger.tables.fl2_jobs?.[0] as object, { created_at: "2026-11-26T14:01:00Z" });
@@ -241,8 +241,15 @@ test("drives from Aximote are matched to the job they ended before and fill in i
   ] } }));
   await page.goto("/today");
 
-  await page.getByRole("button", { name: "Add" }).click();
-  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
+  // Opening the app saves the day's new drives, unclassified and with no job, before anything is matched.
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments"]);
+  const synced = ledger.writes[0]?.row as Record<string, unknown>[];
+  expect(synced.map(row => [row.source_key, row.job_id, row.category, row.reported_fuel_cost])).toEqual([
+    ["api:v1:a", null, "unclassified", 0.7], ["api:v1:b", null, "unclassified", 4.9], ["api:v1:c", null, "unclassified", 3.5],
+  ]);
+
+  // Today says how many wait, and that opens them with the job each ended before already picked.
+  await page.getByRole("button", { name: "3 drives to match" }).click();
   const sheet = page.getByRole("dialog", { name: "Drives" });
   await expect(sheet.getByLabel("Kind of drive").nth(0)).toHaveValue("pickup");
   await expect(sheet.getByLabel("Kind of drive").nth(1)).toHaveValue("passenger");
@@ -250,13 +257,19 @@ test("drives from Aximote are matched to the job they ended before and fill in i
   await page.screenshot(shot("14-drives"));
   await sheet.getByRole("button", { name: "Save" }).click();
 
-  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_save_actuals"]);
-  const segments = ledger.writes[0]?.row as Record<string, unknown>[];
-  expect(segments.map(row => [row.source_key, row.job_id, row.category, row.reported_fuel_cost])).toEqual([
-    ["api:v1:a", "j1", "pickup", 0.7], ["api:v1:b", "j1", "passenger", 4.9],
-  ]);
+  await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_segments", "fl2_segments", "fl2_save_actuals"]);
+  expect(ledger.writes.slice(1, 3).map(write => write.row)).toEqual([{ category: "pickup", job_id: "j1" }, { category: "passenger", job_id: "j1" }]);
   // The job's own drive (45 min) and the two new ones (15 + 40) make its working time.
-  expect(ledger.writes[1]?.row).toMatchObject({ p_job: "j1", p_fare: 85, p_driving: 100, p_waiting: 0, p_paid_on: null, p_expected_status: "completed" });
+  expect(ledger.writes[3]?.row).toMatchObject({ p_job: "j1", p_fare: 85, p_driving: 100, p_waiting: 0, p_paid_on: null, p_expected_status: "completed" });
+  // The drive after the job still waits.
+  await expect(page.getByRole("button", { name: "1 drive to match" })).toBeVisible();
+
+  // Opening the app again saves nothing twice.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "1 drive to match" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(ledger.writes.filter(write => write.table === "fl2_segments" && write.method === "POST")).toHaveLength(1);
+  expect((ledger.tables.fl2_segments ?? []).filter(row => String((row as { source_key?: string }).source_key).startsWith("api:"))).toHaveLength(3);
 });
 
 test("Settings: rates change your rate, and a rental period saves its last day as the day after", async ({ page }) => {
