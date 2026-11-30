@@ -3,8 +3,8 @@ import { money } from "../../lib/money";
 import { Info, Row, Screen, Section, Wordmark } from "../../ui";
 import { useCatalog } from "../fares";
 import { BreakdownSheet } from "./BreakdownSheet";
-import { inferBasis } from "./inferBasis";
-import type { PublicFare } from "./publicFare";
+import { inferAddOns, inferBasis } from "./inferBasis";
+import { lineLabel, type PublicFare } from "./publicFare";
 import { useSharedFare } from "./query";
 
 type Props = {
@@ -17,9 +17,10 @@ type Props = {
 export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
   const lookup = useSharedFare(inline ? undefined : code);
   const fare = inline ?? lookup.data;
-  // A fare that doesn't say where its price came from is looked up in the price list for its breakdown.
-  const catalog = useCatalog({ enabled: !!fare && !fare.basis });
-  const parts = fare ? { ...fare, basis: inferBasis(fare, catalog.data) } : null;
+  // A fare that doesn't say where its price came from, or what was added to it, is looked up in the price list.
+  const catalog = useCatalog({ enabled: !!fare && (!fare.basis || !fare.lines?.length) });
+  const basis = fare ? inferBasis(fare, catalog.data) : null;
+  const parts = fare ? { ...fare, basis, lines: inferAddOns(fare, basis, catalog.data) ?? fare.lines } : null;
   const [breakdown, setBreakdown] = useState(false);
   return (
     <Screen
@@ -51,7 +52,7 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
 }
 
 function FareCard({ fare }: { fare: PublicFare }) {
-  const lines = (fare.lines ?? []).filter(line => line.label !== "List price");
+  const lines = fare.showLines === false ? [] : (fare.lines ?? []).filter(line => line.label !== "List price");
   return (
     <section className="mb-6 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Price">
       {fare.from || fare.to ? (
@@ -66,7 +67,7 @@ function FareCard({ fare }: { fare: PublicFare }) {
         <dl className="mt-4 border-t border-separator/60 pt-3 text-subhead" aria-label="Price breakdown">
           {lines.map(line => (
             <div key={line.label} className="flex justify-between gap-3 py-0.5">
-              <dt className="text-label-2">{line.label}</dt>
+              <dt className="text-label-2">{lineLabel(line.label)}</dt>
               <dd className="tabular-nums">{money(line.amount)}</dd>
             </div>
           ))}

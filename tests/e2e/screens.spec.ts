@@ -71,7 +71,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await page.getByRole("switch", { name: "Round trip" }).check();
-      await page.getByRole("switch", { name: /Mini van/ }).check();
+      await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
       await snap(page, "05-price-options");
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
@@ -114,7 +114,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Price breakdown" }).click();
       const sheet = page.getByRole("dialog", { name: "Breakdown" });
       await expect(sheet).toContainText("Price sheet");
-      await expect(sheet).toContainText("Mini van");
+      // An older link's "Mini van" shows under today's name.
+      await expect(sheet).toContainText("Minivan / SUV (8 passenger)");
       await snap(page, "12b-shared-breakdown-sheet");
 
       // A formula price, part by part (test data).
@@ -140,6 +141,17 @@ for (const theme of ["light", "dark"] as const) {
       await expect(found).toContainText("Price sheet");
       await expect(found.getByText("One way")).toBeVisible();
       await snap(page, "12d-shared-breakdown-older-link");
+
+      // An older link that didn't carry its add-ons: the $10 is what the price list adds for the larger vehicle.
+      const unnamed = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+      saved.set(unnamed, { from: "Borough Park", to: "JFK", round: false, amount: "$95", lines: [], basis: { source: "sheet", price: 85 } });
+      await page.goto("/?view=shared&code=" + unnamed);
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$95");
+      await page.getByRole("button", { name: "Price breakdown" }).click();
+      const named = page.getByRole("dialog", { name: "Breakdown" });
+      await expect(named).toContainText("Minivan / SUV (8 passenger)$10");
+      await expect(named).not.toContainText("Add-ons");
+      await snap(page, "12e-shared-breakdown-named-add-on");
     });
 
     test("owner adjusts the price", async ({ page }) => {

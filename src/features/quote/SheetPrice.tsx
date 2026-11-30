@@ -3,7 +3,7 @@ import { money, plainPrice } from "../../lib/money";
 import { Section, SwitchRow } from "../../ui";
 import { SuggestSheet, useProposals, VOTES_NEEDED } from "../community";
 import type { Catalog, FareMatch } from "../fares";
-import { airportFee, extrasLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine, type TripType } from "../pricing";
+import { airportFee, extrasLines, MINIVAN, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { useOwnRate, type RateDraft } from "./ownRate";
 import type { PublicFare } from "../share";
@@ -103,7 +103,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         />
       ) : null}
       <QuoteActions
-        fare={{ from, to, round, amount, lines: adjust.shareBreakdown ? shareLines : [], basis }}
+        fare={{ from, to, round, amount, lines: shareLines, showLines: adjust.shareBreakdown, basis }}
         trip={useRate ? rateKey : round ? "round" : "oneway"}
         listPrice={useRate && own.status === "ready" ? own.result.fare : listPrice}
         listLabel={useRate ? "Your rate" : community ? "Community price" : formula ? "Formula price" : "Fare sheet price"}
@@ -125,7 +125,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
             <SwitchRow label="Round trip" checked={round} onChange={checked => onChange({ trip: checked ? "round" : "oneway" })} />
           ) : null}
           {options.minivan && minivanAdd != null ? (
-            <SwitchRow label="Mini van" detail={"+" + money(minivanAdd)} checked={minivan} onChange={value => onChange({ minivan: value })} />
+            <SwitchRow label={MINIVAN} detail={"+" + money(minivanAdd)} checked={minivan} onChange={value => onChange({ minivan: value })} />
           ) : null}
           {options.airport ? (
             <SwitchRow label="Airport pickup" detail={"+" + money(airportFee(rule) ?? 0)} checked={airport} onChange={value => onChange({ airport: value })} />
