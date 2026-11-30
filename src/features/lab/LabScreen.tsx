@@ -8,6 +8,7 @@ import { TodayContent, type TodaySearch } from "../today";
 import sampleLedger from "../../../tests/fixtures/ledger.json";
 import { PriceHero } from "../quote/PriceHero";
 import { PricePair, type PricePick } from "../quote/PricePair";
+import { DesignPreview } from "./designs";
 
 // Sample numbers: Borough Park to JFK, 18.4 miles and 90 minutes, default costs, sheet price $85.
 const SAMPLE_SETTINGS = { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 };
@@ -23,7 +24,10 @@ const SAMPLE_LEDGER = Ledger.parse({ settings: { dailyHours: 8, weeklyHours: 45 
 
 export default function LabScreen() {
   const [today, setToday] = useState<TodaySearch>({ d: "2026-11-24" });
-  if (new URLSearchParams(location.search).has("today")) {
+  const params = new URLSearchParams(location.search);
+  const design = params.get("design");
+  if (design) return <DesignPreview design={design} screen={params.get("screen") ?? "1"} />;
+  if (params.has("today")) {
     return <TodayContent search={today} onSearch={setToday} today="2026-11-28" ledger={SAMPLE_LEDGER} />;
   }
   return <Lab />;
