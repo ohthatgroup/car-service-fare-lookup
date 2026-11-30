@@ -180,30 +180,32 @@ function StackToday({ sheet = false }: { sheet?: boolean }) {
   return (
     <>
       <Page>
-        <button type="button" className="mb-5 flex w-full items-center justify-between rounded-2xl bg-surface px-4 py-3 text-left">
+        <button type="button" className="mb-4 flex w-full items-center justify-between rounded-2xl bg-surface px-4 py-2.5 text-left">
           <span>
             <span className="block text-footnote text-label-2">Take-home</span>
             <span className="font-rounded text-title2 font-bold tabular-nums">{money(DAY.takeHome)}</span>
           </span>
           <span className="flex items-center gap-2 text-subhead text-label-2 tabular-nums">{money(DAY.perHour)}/hr<ChevronRight className="size-3.5 text-label-3" /></span>
         </button>
-        <div className="relative mb-9">
+        <div className="relative mb-8">
           <div className="absolute inset-x-6 -bottom-4 h-10 rounded-[1.375rem] bg-surface opacity-50" />
           <div className="absolute inset-x-3 -bottom-2 h-10 rounded-[1.5rem] bg-surface opacity-80" />
-          <section className="relative rounded-[1.625rem] bg-surface px-5 pt-4 pb-5 shadow-[0_8px_30px_rgb(0_0_0/0.08)]">
+          <section className="relative rounded-[1.625rem] bg-surface px-5 pt-3.5 pb-2 shadow-[0_8px_30px_rgb(0_0_0/0.08)]">
             <p className="flex items-center justify-between text-footnote font-semibold uppercase tracking-wide">
               <span className="text-tint">Drive to match</span>
               <span className="text-label-2">1 of 3</span>
             </p>
-            <p className="mt-3 font-rounded text-title2 font-bold">{drive.time}</p>
-            <p className="text-headline">{drive.route}</p>
-            <p className="text-subhead text-label-2 tabular-nums">{facts(drive)}</p>
-            <div className="mt-4 rounded-2xl bg-fill px-4 py-3">
+            <p className="mt-2 flex items-baseline justify-between gap-3">
+              <span className="font-rounded text-title2 font-bold">{drive.time}</span>
+              <span className="text-subhead text-label-2 tabular-nums">{facts(drive)}</span>
+            </p>
+            <p className="text-subhead text-label-2">{drive.route}</p>
+            <div className="mt-3 rounded-2xl bg-fill px-4 py-2.5">
               <p className="text-headline font-semibold">{drive.job}</p>
               <p className="text-subhead text-label-2">{drive.kind}</p>
             </div>
-            <span className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-tint font-semibold text-white">Confirm</span>
-            <span className="mt-2 flex min-h-tap items-center justify-center text-tint">Change</span>
+            <span className="mt-3 flex min-h-12 items-center justify-center rounded-full bg-tint font-semibold text-white">Confirm</span>
+            <span className="flex min-h-tap items-center justify-center text-tint">Change</span>
           </section>
         </div>
         <section className="overflow-hidden rounded-2xl bg-surface [&>*+*]:border-t [&>*+*]:border-separator/60">
@@ -275,28 +277,30 @@ function TimelineToday({ open = false }: { open?: boolean }) {
         <Stat label="An hour" value={money(DAY.perHour)} />
       </section>
       <ol className="relative">
-        <span aria-hidden="true" className="absolute top-3 bottom-3 left-[4.6rem] w-px bg-separator" />
+        <span aria-hidden="true" className="absolute top-3 bottom-3 left-[calc(4.625rem-0.5px)] w-px bg-separator" />
         {items.map(item => item.kind === "job" ? (
           <li key={item.time} className="relative mb-2 flex gap-3">
-            <span className="w-16 shrink-0 pt-3 text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
+            <span className="w-14 shrink-0 pt-3 text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
             <span className="relative z-10 mt-4 size-3 shrink-0 rounded-full border-2 border-bg bg-tint" />
             <div className="min-w-0 flex-1 rounded-2xl bg-surface">
               <span className="flex items-center gap-2 px-3.5 py-2.5">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{item.job.route}</span>
-                  <span className="block text-subhead text-label-2">
-                    {item.job.worked}{item.job.due ? <span className="text-orange"> · Due {money(item.job.due)}</span> : null}
+                  <span className="block text-subhead text-label-2 tabular-nums">
+                    {money(item.job.fare)} · {item.job.worked}{item.job.due ? <span className="text-orange"> · Due {money(item.job.due)}</span> : null}
                   </span>
                 </span>
-                <span className="font-semibold tabular-nums">{money(item.job.fare)}</span>
                 <ChevronDown className={"w-3 text-label-3 " + (open && item.index === 0 ? "rotate-180" : "")} />
               </span>
               {open && item.index === 0 ? (
                 <div className="border-t border-separator/60 px-3.5 py-2">
                   {item.job.drives.map(drive => (
-                    <p key={drive.time} className="flex justify-between py-1 text-subhead">
-                      <span>{drive.time} · {drive.kind}</span>
-                      <span className="text-label-2 tabular-nums">{facts(drive)}</span>
+                    <p key={drive.time} className="flex items-baseline justify-between gap-3 py-1">
+                      <span className="min-w-0">
+                        <span className="block truncate text-subhead">{drive.kind}</span>
+                        <span className="block text-footnote text-label-2 tabular-nums">{drive.time}</span>
+                      </span>
+                      <span className="shrink-0 text-footnote text-label-2 tabular-nums">{facts(drive)}</span>
                     </p>
                   ))}
                   <p className="flex justify-between py-1 text-subhead"><span>Paid</span><span className="text-label-2 tabular-nums">{money(item.job.fare)}</span></p>
@@ -306,7 +310,7 @@ function TimelineToday({ open = false }: { open?: boolean }) {
           </li>
         ) : (
           <li key={item.time} className="relative mb-2 flex items-center gap-3">
-            <span className="w-16 shrink-0 text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
+            <span className="w-14 shrink-0 text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
             <span className="relative z-10 size-3 shrink-0 rounded-full border-2 border-dashed border-tint bg-bg" />
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-dashed border-separator px-3.5 py-2">
               <span className="min-w-0 flex-1">
