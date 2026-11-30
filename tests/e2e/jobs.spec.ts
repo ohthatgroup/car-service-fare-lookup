@@ -138,6 +138,40 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
     .toMatchObject({ business_date: "2026-11-26", source: "manual_car_trip", category: "business_other", distance_mi: 5, duration_minutes: 12, job_id: null });
 });
 
+test("matching says what went wrong where it happened, and every kind chip is a 44 pt tap", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T20:00:00Z"));
+  const ledger = dayLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.route("**/api/aximote**", route => route.fulfill({ status: 502, json: { error: "Aximote didn’t answer" } }));
+  await page.goto("/today");
+
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
+  const day = page.getByRole("dialog", { name: "Thu, Nov 26" });
+  // The day has drives, and Aximote's failure still shows above them.
+  await expect(day.getByRole("list", { name: "Timeline" })).toBeVisible();
+  await expect(day.getByRole("alert")).toBeVisible();
+
+  await day.getByRole("button", { name: /^Match the 8:30/ }).click();
+  const match = page.getByRole("dialog", { name: "Match drive" });
+  await match.getByRole("button", { name: "Choose" }).click();
+  const drive = page.getByRole("dialog", { name: /^8:30.*drive$/ });
+  for (const chip of await drive.getByRole("button", { pressed: false }).filter({ hasNotText: "→" }).all()) {
+    const box = await chip.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  // A save that fails says so in the sheet that was saving.
+  await page.route("**/rest/v1/fl2_segments**", route => route.request().method() === "PATCH"
+    ? route.fulfill({ status: 500, json: { message: "The drive didn’t save" } })
+    : route.fallback());
+  await drive.getByRole("button", { name: "Borough Park → JFK" }).click();
+  await drive.getByRole("button", { name: "Save" }).click();
+  await expect(drive.getByRole("alert")).toBeVisible();
+  await expect(drive).toBeVisible();
+});
+
 test("the owner closes out a day against Aximote, then checks transactions, the month, all time and rental payments", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-26T22:00:00Z"));
   const ledger = dayLedger();

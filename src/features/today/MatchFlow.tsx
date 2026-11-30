@@ -69,6 +69,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
         <Stat label="Worked" value={shortHours(day.hours)} />
         <Stat label="Per hour" value={day.hours > 0 ? money(round(day.takeHome / day.hours)) : "—"} />
       </section>
+      {sync.isError && items.length ? <p role="alert" className="mb-3 px-4 text-footnote text-red">{sync.error.message}</p> : null}
       {!items.length ? (
         <p role={sync.isError ? "alert" : undefined} className="px-4 py-6 text-center text-label-2">
           {sync.isError ? sync.error.message : sync.isLoading ? "Loading…" : "No drives"}
@@ -240,7 +241,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
           </button>
         ) : <span className="block h-2" />}
       </section>
-      {changing ? <ChangeSheet key={drive.id} drive={drive} jobs={jobs} initial={suggested} saving={saving} onClose={() => setChanging(false)} onSave={choice => void confirm(choice)} /> : null}
+      {changing ? <ChangeSheet key={drive.id} drive={drive} jobs={jobs} initial={suggested} saving={saving} problem={problem} onClose={() => setChanging(false)} onSave={choice => void confirm(choice)} /> : null}
     </Sheet>
   );
 }
@@ -248,8 +249,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
 const KINDS = Object.entries(DRIVE_KINDS) as [DriveKind, string][];
 
 /** Another job, or none, and the kind of drive; Save matches it. */
-function ChangeSheet({ drive, jobs, initial, saving, onClose, onSave }: {
-  drive: DriveRow; jobs: JobRow[]; initial: Choice; saving: boolean; onClose: () => void; onSave: (choice: Choice) => void;
+function ChangeSheet({ drive, jobs, initial, saving, problem, onClose, onSave }: {
+  drive: DriveRow; jobs: JobRow[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void; onSave: (choice: Choice) => void;
 }) {
   const [choice, setChoice] = useState<Choice>(initial);
   const personal = choice.kind === "personal";
@@ -270,15 +271,17 @@ function ChangeSheet({ drive, jobs, initial, saving, onClose, onSave }: {
         })}
       </Section>
       <Section header="Kind">
-        <div className="flex flex-wrap gap-2 p-3">
+        {/* Each chip's button is 44 pt tall; the pill inside keeps its size. */}
+        <div className="flex flex-wrap gap-x-2 px-3 py-1">
           {KINDS.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={choice.kind === value} onClick={() => setChoice(current => ({ jobId: current.jobId, kind: value }))}
-              className={"inline-flex min-h-9 items-center rounded-full px-3.5 text-subhead active:opacity-70 " + (choice.kind === value ? "bg-tint text-white" : "bg-fill")}>
-              {label}
+              className="inline-flex min-h-tap items-center active:opacity-70">
+              <span className={"inline-flex min-h-9 items-center rounded-full px-3.5 text-subhead " + (choice.kind === value ? "bg-tint text-white" : "bg-fill")}>{label}</span>
             </button>
           ))}
         </div>
       </Section>
+      {problem ? <p role="alert" className="px-4 text-footnote text-red">{problem}</p> : null}
     </Sheet>
   );
 }
