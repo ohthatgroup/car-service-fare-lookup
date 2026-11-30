@@ -67,7 +67,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   // 4. Match the day's saved drives to the new job, one at a time, and land back on Today with nothing left to match.
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
-  await page.getByRole("dialog", { name: "Thu, Nov 26" }).getByRole("button", { name: /^Match the/ }).first().click();
+  await page.getByRole("dialog", { name: "Thu, Nov 26" }).getByRole("button", { name: "Match 2 drives" }).click();
   const match = page.getByRole("dialog", { name: "Match drive" });
   await expect(match).toContainText("Drive to pickup");
   await match.getByRole("button", { name: "Confirm" }).click();

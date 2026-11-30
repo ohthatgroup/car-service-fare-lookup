@@ -7,6 +7,7 @@ import { closeoutState } from "./closeout";
 import { CloseoutSheet } from "./CloseoutSheet";
 import { DriveEditSheet } from "./DriveEditSheet";
 import { DayTimelineSheet, DriveMatchSheet, MatchDrivesRow, type Focus } from "./MatchFlow";
+import { dayIsOver } from "./match";
 import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from "./EditSheets";
 import { JobSheet, route as jobRoute } from "./JobSheet";
 import { normalize, type Layer, type Open } from "./layers";
@@ -18,17 +19,11 @@ import { useWorkWeek } from "./zmanim";
 import { CollectCard, MoneyPair, RentalCard, TakeHome } from "./cards";
 
 export type TodayView = "day" | "week" | "rental" | "all";
-export type TodaySearch = { v?: TodayView; d?: string; loop?: Ending };
+export type TodaySearch = { v?: TodayView; d?: string };
 /** What a tap on Today opens. */
 export type Target = Layer;
 
-/**
- * Where matching drives ends. "home": each Confirm brings the next drive, and the last goes back to Today.
- * "day": each Confirm goes back to the day's timeline, the drive in its job. "close": as "home", then the day's close-out.
- * Previews can show each with ?loop=day|home|close; the app itself uses "home".
- */
-export type Ending = "day" | "home" | "close";
-type Flow = { ending: Ending; focus: Focus; setFocus: (focus: Focus) => void; closeAll: () => void };
+type Flow = { focus: Focus; setFocus: (focus: Focus) => void; closeAll: () => void };
 
 /** Take-home for the day, the work week, the rental period or all time, always shown, with what's estimated said plainly. */
 export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearch: (next: TodaySearch) => void }) {
@@ -37,10 +32,8 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   const today = todayNY();
   const [adding, setAdding] = useState(false);
   const [layers, setLayers] = useState<(Layer & { key: number })[]>([]);
-  // Kept from the address it opened with, so a change of day or period doesn't change it.
-  const [ending] = useState<Ending>(() => (__DESIGN_LAB__ && search.loop) || "home");
   const [focus, setFocus] = useState<Focus>(null);
-  const flow: Flow = { ending, focus, setFocus, closeAll: () => { setFocus(null); setLayers([]); } };
+  const flow: Flow = { focus, setFocus, closeAll: () => { setFocus(null); setLayers([]); } };
   const data = ledger.data ? withPending(ledger.data, outbox.entries) : null;
   const date = search.d ?? today;
   const userId = ledger.userId;
@@ -103,20 +96,25 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen,
     case "drives":
       return (
         <DayTimelineSheet date={layer.date} ledger={ledger} userId={userId} focus={flow.focus} onOpen={onOpen}
-          onClose={() => { flow.setFocus(null); onClose(); }} onMatch={driveId => onOpen({ kind: "match", date: layer.date, driveId })} />
+          onClose={() => { flow.setFocus(null); onClose(); }}
+          onMatch={driveId => onOpen({ kind: "match", date: layer.date, driveId, all: false })}
+          onMatchAll={() => onOpen({ kind: "match", date: layer.date, driveId: null, all: true })} />
       );
     case "match":
       return (
-        <DriveMatchSheet date={layer.date} driveId={layer.driveId} ledger={ledger} userId={userId} advance={flow.ending !== "day"} onClose={onClose}
+        <DriveMatchSheet date={layer.date} driveId={layer.driveId} ledger={ledger} userId={userId} advance={layer.all} onClose={onClose}
           onDone={(left, jobId, driveId) => {
-            if (flow.ending === "day") {
+            // Where matching ends depends on where it stands: the day's last drive after its work is done leads on to
+            // closing the day; a run through them all goes back to Today; one drive goes back to the day, into its job.
+            if (!left && dayIsOver(layer.date, ledger)) {
+              flow.closeAll();
+              onOpen({ kind: "closeout", date: layer.date });
+            } else if (layer.all) {
+              flow.closeAll();
+            } else {
               flow.setFocus({ jobId, driveId });
               onClose();
-              return;
             }
-            // The last drive is matched: back to Today, where the row now says so; or on to closing the day.
-            flow.closeAll();
-            if (flow.ending === "close" && !left) onOpen({ kind: "closeout", date: layer.date });
           }} />
       );
     case "closeout":

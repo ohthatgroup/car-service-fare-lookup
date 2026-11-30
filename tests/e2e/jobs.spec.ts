@@ -115,9 +115,10 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   await drive.getByRole("button", { name: "Borough Park → JFK" }).click();
   await page.screenshot(shot("53-drive"));
   await drive.getByRole("button", { name: "Save" }).click();
-  // Nothing is left to match, so it's back to Today.
+  // One drive opened on its own goes back to the day, into its job.
   await expect(match).toBeHidden();
-  await expect(page.getByRole("button", { name: "Drives, all matched" })).toBeVisible();
+  await expect(day.getByRole("button", { name: /^Match the/ })).toHaveCount(0);
+  await expect(day.getByRole("button", { name: /^Borough Park → JFK/ })).toHaveAttribute("aria-expanded", "true");
   expect(ledger.writes.find(write => write.table === "fl2_segments" && write.method === "PATCH")?.row).toEqual({ category: "pickup", job_id: "j1" });
   const actuals = ledger.writes.find(write => write.table === "fl2_save_actuals")?.row as { p_job: string; p_drives: string[]; p_driving: number };
   expect(actuals.p_job).toBe("j1");
@@ -125,7 +126,6 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   expect(actuals.p_driving).toBe(60);
 
   // A drive Aximote missed, entered by hand.
-  await page.getByRole("button", { name: "Drives, all matched" }).click();
   await day.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Add a drive" }).click();
   const added = page.getByRole("dialog", { name: "Add a drive" });

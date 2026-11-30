@@ -36,10 +36,11 @@ export type Focus = { jobId: string | null; driveId: string } | null;
 
 /**
  * The day as it happened: each job at its time with its drives folded under it, and the drives still to match
- * where they happened, dashed. Opening it saves any new drive from Aximote first.
+ * where they happened, dashed. One button matches them all, one after another; a dashed drive opens on its own.
+ * Opening it saves any new drive from Aximote first.
  */
-export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen, onMatch }: {
-  date: string; ledger: Ledger; userId: string; focus: Focus; onClose: () => void; onOpen: Open; onMatch: (driveId: string) => void;
+export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen, onMatch, onMatchAll }: {
+  date: string; ledger: Ledger; userId: string; focus: Focus; onClose: () => void; onOpen: Open; onMatch: (driveId: string) => void; onMatchAll: () => void;
 }) {
   const queryClient = useQueryClient();
   // Saves against a ledger fresh from the server, so a drive saved a moment ago isn't sent twice.
@@ -59,6 +60,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
   const toggle = (id: string) => setToggled(current => ({ ...current, [id]: !isOpen(id) }));
   const items = dayTimeline(date, ledger);
   const day = dayTotals(date, ledger);
+  const pending = toMatch(date, ledger).length;
   return (
     <Sheet open onClose={onClose} title={dayLabel(date)} closeLabel="Close"
       trailing={<MoreMenu below items={[{ label: "Add a drive", onSelect: () => onOpen({ kind: "drive", drive: null, date }) }]} />}>
@@ -88,7 +90,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
                   <span className="block truncate text-subhead">{where(item.drive) || "Drive"}</span>
                   <span className="block text-footnote text-label-2 tabular-nums">{driveFacts(item.drive)}</span>
                 </span>
-                <span className="shrink-0 rounded-full bg-tint/12 px-3 py-1.5 text-subhead font-semibold text-tint">Match</span>
+                <ChevronRight className="size-3.5 shrink-0 text-label-3" />
               </button>
             </li>
           ) : (
@@ -106,6 +108,13 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
           ))}
         </ol>
       )}
+      {pending ? (
+        <div className="material-bar sticky bottom-0 -mx-4 mt-3 px-4 pt-3 pb-1">
+          <button type="button" onClick={onMatchAll} className="flex min-h-12 w-full items-center justify-center rounded-full bg-tint font-semibold text-white active:opacity-80">
+            {pending === 1 ? "Match 1 drive" : "Match " + pending + " drives"}
+          </button>
+        </div>
+      ) : null}
     </Sheet>
   );
 }
@@ -171,7 +180,7 @@ function JobItem({ job, drives, at, ledger, open, fresh, onToggle, onDrive, onJo
  * another job or kind and saves. With `advance`, the next drive follows in place until none are left.
  */
 export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClose, onDone }: {
-  date: string; driveId: string; ledger: Ledger; userId: string; advance: boolean; onClose: () => void;
+  date: string; driveId: string | null; ledger: Ledger; userId: string; advance: boolean; onClose: () => void;
   /** After a save that ends this sheet: how many drives are left, and where the saved one went. */
   onDone: (left: number, jobId: string | null, driveId: string) => void;
 }) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Ledger, type DriveRow, type JobRow } from "../../src/features/ledger";
-import { dayTimeline } from "../../src/features/today/match";
+import { dayIsOver, dayTimeline } from "../../src/features/today/match";
 
 const drive = (id: string, over: Partial<DriveRow> = {}): DriveRow => ({
   id, job_id: null, business_date: "2026-11-30", started_at: null, ended_at: null, category: "unclassified", source: "aximote", source_key: "api:v:" + id,
@@ -54,5 +54,19 @@ describe("shortHours", () => {
   it("writes hours and minutes the short way", async () => {
     const { shortHours } = await import("../../src/features/today/format");
     expect([2.25, 0.25, 1, 0].map(shortHours)).toEqual(["2h 15m", "15m", "1h", "0m"]);
+  });
+});
+
+describe("dayIsOver", () => {
+  const at = (iso: string) => new Date(iso);
+  it("counts an earlier day as over, and a later one as not", () => {
+    expect(dayIsOver("2026-11-29", ledger([], []), at("2026-11-30T15:00:00Z"))).toBe(true);
+    expect(dayIsOver("2026-12-01", ledger([], []), at("2026-11-30T15:00:00Z"))).toBe(false);
+  });
+  it("counts today as over from 8 PM in New York, unless a job is still scheduled", () => {
+    // 7:59 PM and 8:00 PM in New York on the 30th.
+    expect(dayIsOver("2026-11-30", ledger([], []), at("2026-12-01T00:59:00Z"))).toBe(false);
+    expect(dayIsOver("2026-11-30", ledger([], []), at("2026-12-01T01:00:00Z"))).toBe(true);
+    expect(dayIsOver("2026-11-30", ledger([], [job("late", { status: "scheduled" })]), at("2026-12-01T02:00:00Z"))).toBe(false);
   });
 });

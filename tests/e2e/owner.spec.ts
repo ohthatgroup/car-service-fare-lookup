@@ -256,12 +256,13 @@ test("new drives from Aximote save on their own, then match to the job they ende
   await page.getByRole("button", { name: "Match drives, 3" }).click();
   const day = page.getByRole("dialog", { name: "Thu, Nov 26" });
   await expect(day.getByRole("button", { name: /^Match the/ })).toHaveCount(3);
+  await expect(day.getByRole("button", { name: "Match 3 drives" })).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot(shot("14-drives"));
   await page.screenshot(review("14b-drives-to-match"));
 
-  // One drive at a time, with the job it ended before already picked: the pickup, then the passenger.
-  await day.getByRole("button", { name: /^Match the 8:00/ }).click();
+  // All of them, one at a time, with the job each ended before already picked: the pickup, then the passenger.
+  await day.getByRole("button", { name: "Match 3 drives" }).click();
   const match = page.getByRole("dialog", { name: "Match drive" });
   await expect(match).toContainText("1 of 3");
   await expect(match).toContainText("Borough Park → JFK");
