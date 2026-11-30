@@ -127,6 +127,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(parts).toContainText("92 mi × $2.35");
       await expect(parts).toContainText("$216.20");
       await expect(parts).toContainText("Round trip × 1.5");
+      await expect(parts).toContainText("−$0.13");
       await snap(page, "12c-shared-breakdown-formula");
     });
 

@@ -20,6 +20,7 @@ describe("formulaParts", () => {
         { label: "4.8 mi × $4.63", amount: 22.22 },
         { label: "42 min × $0.42", amount: 17.64 },
         { label: "Tolls", amount: 9 },
+        { label: "Rounding", amount: 1.14 },
       ],
     });
   });
@@ -30,8 +31,16 @@ describe("formulaParts", () => {
       parts: [
         { label: "Base", amount: 59.14 },
         { label: "51 mi × $2.35", amount: 119.85 },
+        { label: "Rounding", amount: 1.01 },
       ],
     });
+  });
+
+  it("rounds down as a negative part, so the parts add up to the price", () => {
+    // $59.14 + 2.35 × 92 + $14.79 = $290.13, so $290.
+    const formula = formulaParts(92, 100, 14.79, 290);
+    expect(formula?.parts.at(-1)).toEqual({ label: "Rounding", amount: -0.13 });
+    expect(formula?.parts.reduce((sum, part) => sum + part.amount, 0)).toBeCloseTo(290, 2);
   });
 
   it("shows nothing when the parts don't reach the price the sheet holds", () => {

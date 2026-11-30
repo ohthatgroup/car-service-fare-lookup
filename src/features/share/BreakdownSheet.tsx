@@ -31,7 +31,7 @@ export function BreakdownSheet({ fare, open, onClose }: { fare: PublicFare; open
     <Sheet open={open} onClose={onClose} title="Breakdown" closeLabel="Close">
       {formula ? (
         <Section header={SOURCE.formula}>
-          {formula.parts.map(part => <Row key={part.label} label={part.label} detail={money(part.amount)} />)}
+          {formula.parts.map(part => <Row key={part.label} label={part.label} detail={(part.amount < 0 ? "−" : "") + money(Math.abs(part.amount))} />)}
           <Row label="One way" detail={money(formula.price)} />
           {roundTrip != null ? <Row label="Round trip × 1.5" detail={money(roundTrip)} /> : null}
           <Row label="Miles and minutes" detail="Google Maps" />
@@ -48,7 +48,7 @@ export function BreakdownSheet({ fare, open, onClose }: { fare: PublicFare; open
       ) : null}
       {added.length || rest != null ? (
         <Section>
-          {added.map(line => <Row key={line.label} label={line.label} detail={money(line.amount)} />)}
+          {added.map((line, index) => <Row key={index + line.label} label={line.label} detail={money(line.amount)} />)}
           {rest != null ? <Row label="Added" detail={money(rest)} /> : null}
         </Section>
       ) : null}

@@ -24,7 +24,7 @@ const figure = (value: number) => String(Math.round(value * 10) / 10);
 
 /**
  * The same formula, part by part, as a rider reads it: miles and minutes (or the base and miles), tolls,
- * then the one-way price rounded to $5. Returns null when the parts don't reach the price the sheet holds,
+ * and the rounding to $5, so the parts add up to the one-way price. Returns null when the parts don't reach the price the sheet holds,
  * as after a community vote changed it, so a breakdown never shows sums that don't add up.
  */
 export function formulaParts(miles: number, minutes: number, tolls: number, oneWay: number): { parts: FormulaPart[]; price: number } | null {
@@ -40,6 +40,8 @@ export function formulaParts(miles: number, minutes: number, tolls: number, oneW
       { label: figure(miles) + " mi × $" + FORMULA.outOfTown.perMile.toFixed(2), amount: cents(FORMULA.outOfTown.perMile * miles) },
     ];
   if (tolls > 0) parts.push({ label: "Tolls", amount: cents(tolls) });
+  const rounding = cents(price - parts.reduce((sum, part) => sum + part.amount, 0));
+  if (rounding !== 0) parts.push({ label: "Rounding", amount: rounding });
   return { parts, price };
 }
 
