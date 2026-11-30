@@ -5,7 +5,8 @@ import { CatalogData } from "./types";
 
 export async function fetchCatalog(): Promise<CatalogData> {
   const [fares, grid, rules] = await Promise.all([
-    supabase.from("fares").select("id,from_place,category,to_place,price,round_trip,note,origin")
+    // Every column, so the formula's miles, minutes and tolls come along where a fare has them.
+    supabase.from("fares").select("*")
       .order("from_place").order("to_place"),
     supabase.from("grid_cells").select("base,row_index,row_label,col_index,col_label,price")
       .order("base").order("row_index").order("col_index"),

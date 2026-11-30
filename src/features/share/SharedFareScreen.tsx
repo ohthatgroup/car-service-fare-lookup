@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
 import { Info, Row, Screen, Section, Wordmark } from "../../ui";
-import { AboutSheet } from "../quote/AboutSheet";
+import { BreakdownSheet } from "./BreakdownSheet";
 import type { PublicFare } from "./publicFare";
 import { useSharedFare } from "./query";
 
@@ -15,15 +15,15 @@ type Props = {
 export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
   const lookup = useSharedFare(inline ? undefined : code);
   const fare = inline ?? lookup.data;
-  const [about, setAbout] = useState(false);
+  const [breakdown, setBreakdown] = useState(false);
   return (
     <Screen
       title={<Wordmark />}
-      trailing={
-        <button type="button" onClick={() => setAbout(true)} aria-label="About these prices" className="glass grid size-tap place-items-center rounded-full text-tint">
+      trailing={fare ? (
+        <button type="button" onClick={() => setBreakdown(true)} aria-label="Price breakdown" className="glass grid size-tap place-items-center rounded-full text-tint">
           <Info className="size-6" />
         </button>
-      }
+      ) : undefined}
     >
       {fare ? (
         <>
@@ -40,7 +40,7 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
       ) : (
         <p className="px-4 text-subhead text-label-2" role="status">Loading fare…</p>
       )}
-      <AboutSheet rider open={about} onClose={() => setAbout(false)} />
+      {fare ? <BreakdownSheet fare={fare} open={breakdown} onClose={() => setBreakdown(false)} /> : null}
     </Screen>
   );
 }

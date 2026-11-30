@@ -105,18 +105,29 @@ for (const theme of ["light", "dark"] as const) {
     test("shared fare", async ({ page }) => {
       const saved = await mockDatabase(page);
       const code = "0123456789abcdef0123456789abcdef";
-      saved.set(code, { from: "Borough Park", to: "JFK", round: true, amount: "$145", lines: [{ label: "Base fare", amount: 130 }, { label: "Mini van", amount: 15 }], vehicle: { name: "Suburban LT", photo: null } });
+      saved.set(code, { from: "Borough Park", to: "JFK", round: true, amount: "$145", lines: [{ label: "Base fare", amount: 130 }, { label: "Mini van", amount: 15 }], vehicle: { name: "Suburban LT", photo: null }, basis: { source: "sheet" } });
       await page.goto("/?view=shared&code=" + code);
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
       await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
       await snap(page, "12-shared");
-      // Where the price comes from, the formula shown in full.
-      await page.getByRole("button", { name: "About these prices" }).click();
-      const about = page.getByRole("dialog", { name: "About these prices" });
-      await expect(about).toContainText("$4.63/mi + $0.42/min");
-      await expect(about).not.toContainText("Open votes");
-      await snap(page, "12b-shared-about");
-      await snap(page, "12c-shared-about-full", true);
+      // This fare's own breakdown: a sheet price.
+      await page.getByRole("button", { name: "Price breakdown" }).click();
+      const sheet = page.getByRole("dialog", { name: "Breakdown" });
+      await expect(sheet).toContainText("Price sheet");
+      await expect(sheet).toContainText("Mini van");
+      await snap(page, "12b-shared-breakdown-sheet");
+
+      // A formula price, part by part (test data).
+      const formula = "fedcba9876543210fedcba9876543210";
+      saved.set(formula, { from: "Monroe", to: "Greenpoint", round: true, amount: "$460", lines: [{ label: "Base fare", amount: 435 }, { label: "Mini van", amount: 25 }], basis: { source: "formula", oneWay: 290, miles: 92, minutes: 100, tolls: 14.79 } });
+      await page.goto("/?view=shared&code=" + formula);
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$460");
+      await page.getByRole("button", { name: "Price breakdown" }).click();
+      const parts = page.getByRole("dialog", { name: "Breakdown" });
+      await expect(parts).toContainText("92 mi × $2.35");
+      await expect(parts).toContainText("$216.20");
+      await expect(parts).toContainText("Round trip × 1.5");
+      await snap(page, "12c-shared-breakdown-formula");
     });
 
     test("owner adjusts the price", async ({ page }) => {
