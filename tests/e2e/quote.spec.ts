@@ -33,6 +33,13 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
   await page.screenshot(shot("05-price-options"));
 });
 
+test("a price worked out by the formula says so", async ({ mocked: page }) => {
+  await page.goto("/?f=Monroe&t=Greenpoint");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$290");
+  await expect(price).toContainText("One way · formula");
+});
+
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
   await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round&mv=1");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");

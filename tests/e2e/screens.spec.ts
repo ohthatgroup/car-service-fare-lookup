@@ -65,6 +65,11 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await snap(page, "04-price");
       await snap(page, "04-price-full", true);
+      await page.goto("/?f=Monroe&t=Greenpoint");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("One way · formula");
+      await snap(page, "04c-formula-price");
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await page.getByRole("switch", { name: "Round trip" }).check();
       await page.getByRole("switch", { name: /Mini van/ }).check();
       await snap(page, "05-price-options");
