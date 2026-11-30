@@ -277,10 +277,10 @@ function TimelineToday({ open = false }: { open?: boolean }) {
         <Stat label="An hour" value={money(DAY.perHour)} />
       </section>
       <ol className="relative">
-        <span aria-hidden="true" className="absolute top-3 bottom-3 left-[calc(4.625rem-0.5px)] w-px bg-separator" />
+        <span aria-hidden="true" className="absolute top-3 bottom-3 left-[calc(4.875rem-0.5px)] w-px bg-separator" />
         {items.map(item => item.kind === "job" ? (
           <li key={item.time} className="relative mb-2 flex gap-3">
-            <span className="w-14 shrink-0 pt-3 text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
+            <span className="w-[3.75rem] shrink-0 pt-3 whitespace-nowrap text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
             <span className="relative z-10 mt-4 size-3 shrink-0 rounded-full border-2 border-bg bg-tint" />
             <div className="min-w-0 flex-1 rounded-2xl bg-surface">
               <span className="flex items-center gap-2 px-3.5 py-2.5">
@@ -310,7 +310,7 @@ function TimelineToday({ open = false }: { open?: boolean }) {
           </li>
         ) : (
           <li key={item.time} className="relative mb-2 flex items-center gap-3">
-            <span className="w-14 shrink-0 text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
+            <span className="w-[3.75rem] shrink-0 whitespace-nowrap text-right text-footnote text-label-2 tabular-nums">{item.time}</span>
             <span className="relative z-10 size-3 shrink-0 rounded-full border-2 border-dashed border-tint bg-bg" />
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-dashed border-separator px-3.5 py-2">
               <span className="min-w-0 flex-1">
