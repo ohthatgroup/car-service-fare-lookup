@@ -6,7 +6,8 @@ import { AddSheet, EntrySheet } from "./AddSheet";
 import { closeoutState } from "./closeout";
 import { CloseoutSheet } from "./CloseoutSheet";
 import { DriveEditSheet } from "./DriveEditSheet";
-import { DrivesSheet } from "./DrivesSheet";
+import { DayTimelineSheet, DriveMatchSheet, MatchDrivesRow, type Focus } from "./MatchFlow";
+import { dayIsOver } from "./match";
 import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from "./EditSheets";
 import { JobSheet, route as jobRoute } from "./JobSheet";
 import { normalize, type Layer, type Open } from "./layers";
@@ -22,6 +23,8 @@ export type TodaySearch = { v?: TodayView; d?: string };
 /** What a tap on Today opens. */
 export type Target = Layer;
 
+type Flow = { focus: Focus; setFocus: (focus: Focus) => void; closeAll: () => void };
+
 /** Take-home for the day, the work week, the rental period or all time, always shown, with what's estimated said plainly. */
 export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearch: (next: TodaySearch) => void }) {
   const ledger = useLedger();
@@ -29,6 +32,8 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   const today = todayNY();
   const [adding, setAdding] = useState(false);
   const [layers, setLayers] = useState<(Layer & { key: number })[]>([]);
+  const [focus, setFocus] = useState<Focus>(null);
+  const flow: Flow = { focus, setFocus, closeAll: () => { setFocus(null); setLayers([]); } };
   const data = ledger.data ? withPending(ledger.data, outbox.entries) : null;
   const date = search.d ?? today;
   const userId = ledger.userId;
@@ -52,7 +57,7 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
             onDrives={() => open({ kind: "drives", date })} onOtherCosts={() => open({ kind: "dayCost", cost: "other", date })} />
           {layers.map(layer => (
             <LayerSheet key={layer.key} layer={layer} ledger={data} userId={userId} today={today} pendingIds={outbox.entries.map(entry => entry.id)}
-              onClose={() => close(layer.key)} onOpen={open} />
+              onClose={() => close(layer.key)} onOpen={open} flow={flow} />
           ))}
         </>
       ) : null}
@@ -60,8 +65,8 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   );
 }
 
-function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen }: {
-  layer: Layer; ledger: Ledger; userId: string; today: string; pendingIds: string[]; onClose: () => void; onOpen: Open;
+function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen, flow }: {
+  layer: Layer; ledger: Ledger; userId: string; today: string; pendingIds: string[]; onClose: () => void; onOpen: Open; flow: Flow;
 }) {
   switch (layer.kind) {
     case "job": {
@@ -89,7 +94,29 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen 
     case "drive":
       return <DriveEditSheet drive={layer.drive} date={layer.date} ledger={ledger} userId={userId} onClose={onClose} />;
     case "drives":
-      return <DrivesSheet open onClose={onClose} date={layer.date} ledger={ledger} userId={userId} />;
+      return (
+        <DayTimelineSheet date={layer.date} ledger={ledger} userId={userId} focus={flow.focus} onOpen={onOpen}
+          onClose={() => { flow.setFocus(null); onClose(); }}
+          onMatch={driveId => onOpen({ kind: "match", date: layer.date, driveId, all: false })}
+          onMatchAll={() => onOpen({ kind: "match", date: layer.date, driveId: null, all: true })} />
+      );
+    case "match":
+      return (
+        <DriveMatchSheet date={layer.date} driveId={layer.driveId} ledger={ledger} userId={userId} advance={layer.all} onClose={onClose}
+          onDone={(left, jobId, driveId) => {
+            // Where matching ends depends on where it stands: the day's last drive after its work is done leads on to
+            // closing the day; a run through them all goes back to Today; one drive goes back to the day, into its job.
+            if (!left && dayIsOver(layer.date, ledger)) {
+              flow.closeAll();
+              onOpen({ kind: "closeout", date: layer.date });
+            } else if (layer.all) {
+              flow.closeAll();
+            } else {
+              flow.setFocus({ jobId, driveId });
+              onClose();
+            }
+          }} />
+      );
     case "closeout":
       return <CloseoutSheet date={layer.date} ledger={ledger} userId={userId} onClose={onClose} onOpen={onOpen} />;
     case "transactions":
@@ -154,12 +181,17 @@ function DayView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         onPrev={() => onDate(dateOffset(date, -1))} onNext={date < today ? () => onDate(dateOffset(date, 1)) : undefined} />
       <TakeHome
         takeHome={day.takeHome}
-        note={missingLabel(day.missing, day.unmatched.length, day.drives.length > 0)}
+        // Drives to match have their own row under the result, so the note leaves them out.
+        note={missingLabel(day.missing.filter(part => part !== "drives"), 0, day.drives.length > 0)}
+        estimated={day.missing.length > 0}
         gross={day.gross}
         costs={day.operatingCost}
         car={day.carCost}
         hours={day.hours}
         planned={ledger.settings.dailyHours ?? null}
+        row={onOpen && (day.unmatched.length || day.drives.length)
+          ? <MatchDrivesRow count={day.unmatched.length} closed={closeoutState(date, ledger).state === "closed"} onOpen={() => onOpen({ kind: "drives", date })} />
+          : undefined}
       />
       <Collect due={due} onOpen={onOpen} />
       <Jobs ledger={ledger} jobs={day.jobs} showDates={false} onOpen={onOpen} />

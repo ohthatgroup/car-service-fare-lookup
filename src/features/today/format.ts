@@ -32,6 +32,17 @@ export function missingLabel(missing: readonly Missing[], unmatched: number, fue
 
 const clockTime = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
 
+/** "2h 15m", "45m": hours worked where space is tight, as Screen Time writes them. */
+export function shortHours(hours: number): string {
+  const minutes = Math.round(hours * 60);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? (m ? h + "h " + m + "m" : h + "h") : m + "m";
+}
+
+/** "8:05 AM" in New York for an instant. */
+export const clockLabel = (at: string) => clockTime.format(new Date(at));
+
 /** "8:05 AM · Borough Park → JFK": when a drive started and where it went. */
 export const driveTitle = (drive: Pick<DriveRow, "origin" | "destination" | "started_at">) =>
   [drive.started_at ? clockTime.format(new Date(drive.started_at)) : null, [drive.origin, drive.destination].filter(Boolean).join(" → ") || null].filter(Boolean).join(" · ") || "Drive";

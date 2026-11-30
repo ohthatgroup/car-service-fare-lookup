@@ -106,14 +106,19 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
 
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
-  const drives = page.getByRole("dialog", { name: "Drives" });
+  const day = page.getByRole("dialog", { name: "Thu, Nov 26" });
   // The pickup drive was saved without a job: give it to Borough Park → JFK.
-  await drives.getByRole("button", { name: /Brooklyn → Brooklyn/ }).click();
-  const drive = page.getByRole("dialog", { name: "Drive", exact: true });
-  await drive.getByLabel("Job").selectOption({ label: "Borough Park → JFK" });
+  await day.getByRole("button", { name: /^Match the 8:30/ }).click();
+  const match = page.getByRole("dialog", { name: "Match drive" });
+  await match.getByRole("button", { name: "Choose" }).click();
+  const drive = page.getByRole("dialog", { name: /^8:30.*drive$/ });
+  await drive.getByRole("button", { name: "Borough Park → JFK" }).click();
   await page.screenshot(shot("53-drive"));
   await drive.getByRole("button", { name: "Save" }).click();
-  await expect(drive).toBeHidden();
+  // One drive opened on its own goes back to the day, into its job.
+  await expect(match).toBeHidden();
+  await expect(day.getByRole("button", { name: /^Match the/ })).toHaveCount(0);
+  await expect(day.getByRole("button", { name: /^Borough Park → JFK/ })).toHaveAttribute("aria-expanded", "true");
   expect(ledger.writes.find(write => write.table === "fl2_segments" && write.method === "PATCH")?.row).toEqual({ category: "pickup", job_id: "j1" });
   const actuals = ledger.writes.find(write => write.table === "fl2_save_actuals")?.row as { p_job: string; p_drives: string[]; p_driving: number };
   expect(actuals.p_job).toBe("j1");
@@ -121,7 +126,7 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   expect(actuals.p_driving).toBe(60);
 
   // A drive Aximote missed, entered by hand.
-  await drives.getByRole("button", { name: "More" }).click();
+  await day.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Add a drive" }).click();
   const added = page.getByRole("dialog", { name: "Add a drive" });
   await added.getByLabel("Miles").fill("5");
@@ -131,6 +136,40 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   await expect(added).toBeHidden();
   expect(ledger.writes.find(write => write.table === "fl2_segments" && write.method === "POST")?.row)
     .toMatchObject({ business_date: "2026-11-26", source: "manual_car_trip", category: "business_other", distance_mi: 5, duration_minutes: 12, job_id: null });
+});
+
+test("matching says what went wrong where it happened, and every kind chip is a 44 pt tap", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-26T20:00:00Z"));
+  const ledger = dayLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/www.hebcal.com/**", route => route.abort());
+  await page.route("**/api/aximote**", route => route.fulfill({ status: 502, json: { error: "Aximote didn’t answer" } }));
+  await page.goto("/today");
+
+  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
+  const day = page.getByRole("dialog", { name: "Thu, Nov 26" });
+  // The day has drives, and Aximote's failure still shows above them.
+  await expect(day.getByRole("list", { name: "Timeline" })).toBeVisible();
+  await expect(day.getByRole("alert")).toBeVisible();
+
+  await day.getByRole("button", { name: /^Match the 8:30/ }).click();
+  const match = page.getByRole("dialog", { name: "Match drive" });
+  await match.getByRole("button", { name: "Choose" }).click();
+  const drive = page.getByRole("dialog", { name: /^8:30.*drive$/ });
+  for (const kind of ["Drive to pickup", "With passenger", "Waiting", "Drive back empty", "Other work driving", "Personal"]) {
+    const box = await drive.getByRole("button", { name: kind, exact: true }).boundingBox();
+    expect(box?.height ?? 0, kind).toBeGreaterThanOrEqual(44);
+  }
+  // A save that fails says so in the sheet that was saving.
+  await page.route("**/rest/v1/fl2_segments**", route => route.request().method() === "PATCH"
+    ? route.fulfill({ status: 500, json: { message: "The drive didn’t save" } })
+    : route.fallback());
+  await drive.getByRole("button", { name: "Borough Park → JFK" }).click();
+  await drive.getByRole("button", { name: "Save" }).click();
+  await expect(drive.getByRole("alert")).toBeVisible();
+  await expect(drive).toBeVisible();
 });
 
 test("the owner closes out a day against Aximote, then checks transactions, the month, all time and rental payments", async ({ page }) => {

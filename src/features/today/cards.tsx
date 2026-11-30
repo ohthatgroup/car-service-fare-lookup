@@ -7,6 +7,7 @@ import { hoursLabel } from "./format";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+/** Why take-home is an estimate. */
 function Pills({ note }: { note: string | null }) {
   if (!note) return null;
   return (
@@ -64,14 +65,14 @@ function SplitBar({ takeHome, car, costs }: { takeHome: number; car: number; cos
   );
 }
 
-/** The result, then where the fares went, then time against the plan. */
-export function TakeHome({ takeHome, note, gross, costs, car, hours, planned, extra }: {
-  takeHome: number; note: string | null; gross: number; costs: number; car: number; hours: number; planned: number | null; extra?: ReactNode;
+/** The result, then where the fares went, then time against the plan. A row under the result can lead on from it. */
+export function TakeHome({ takeHome, note, estimated = !!note, gross, costs, car, hours, planned, extra, row }: {
+  takeHome: number; note: string | null; estimated?: boolean; gross: number; costs: number; car: number; hours: number; planned: number | null; extra?: ReactNode; row?: ReactNode;
 }) {
   return (
     <>
       <section className="mb-3 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Take-home">
-        <p className="text-subhead text-label-2">{note ? "Estimated take-home" : "Take-home"}</p>
+        <p className="text-subhead text-label-2">{estimated ? "Estimated take-home" : "Take-home"}</p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <span className="font-rounded text-[3rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</span>
           <span className="text-subhead text-label-2 tabular-nums">of {money(round(gross))}</span>
@@ -79,6 +80,7 @@ export function TakeHome({ takeHome, note, gross, costs, car, hours, planned, ex
         <Pills note={note} />
         <SplitBar takeHome={takeHome} car={car} costs={costs} />
       </section>
+      {row}
       <section className={(extra ? "mb-3" : "mb-7") + " flex items-center gap-4 rounded-card bg-surface px-5 py-4"} aria-label="Time">
         <Ring value={hours} of={planned} />
         <dl className="grid flex-1 grid-cols-2 gap-3">

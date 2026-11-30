@@ -6,6 +6,7 @@ import type { Catalog, FareMatch } from "../fares";
 import { airportFee, extrasLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
 import { useOwnRate, type RateDraft } from "./ownRate";
+import type { PublicFare } from "../share";
 import { PriceHero } from "./PriceHero";
 import { PricePair, type PricePick } from "./PricePair";
 import { RateSheet } from "./RateSheet";
@@ -34,7 +35,8 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const listPrice = plainPrice(round ? match.fare.round_trip : match.fare.price);
   const ownPrice = adjust.customPrice?.trip === (round ? "round" : "oneway") && adjust.customPrice.price > 0;
   const minivanAdd = miniVanAddition(plainPrice(match.fare.price), rule, trip);
-  const community = match.fare.origin !== "sheet";
+  const community = match.fare.origin === "community";
+  const formula = match.fare.origin === "formula";
 
   // The owner's own rate, beside the sheet price. Stays with this route until the stops change.
   const [pick, setPick] = useState<PricePick>("sheet");
@@ -57,8 +59,12 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
     amount = money(rate.total);
   }
   const shareLines = lines.filter(line => line.label !== "List price");
+  // Where the base price came from, for the rider's breakdown.
+  const basis: PublicFare["basis"] = useRate ? { source: "rate" } : ownPrice ? { source: "custom" } : community ? { source: "community", price: listPrice }
+    : formula ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
+    : { source: "sheet", price: listPrice };
   const caption = (round ? "Round trip" : "One way")
-    + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : " · fare sheet");
+    + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : formula ? " · formula" : " · fare sheet");
   // For the owner: what the price in use leaves per hour after gas, car recovery and time, shown once it's adjusted.
   const total = useRate && rate ? rate.total : quote.complex ? null : quote.total;
   const costs = own.status === "ready" && total != null ? own.at(total) : null;
@@ -97,10 +103,10 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         />
       ) : null}
       <QuoteActions
-        fare={{ from, to, round, amount, lines: adjust.shareBreakdown ? shareLines : [] }}
+        fare={{ from, to, round, amount, lines: adjust.shareBreakdown ? shareLines : [], basis }}
         trip={useRate ? rateKey : round ? "round" : "oneway"}
         listPrice={useRate && own.status === "ready" ? own.result.fare : listPrice}
-        listLabel={useRate ? "Your rate" : community ? "Community price" : "Fare sheet price"}
+        listLabel={useRate ? "Your rate" : community ? "Community price" : formula ? "Formula price" : "Fare sheet price"}
         perHour={costs?.effectivePerHour}
         hasBreakdown={shareLines.length > 1}
         adjust={adjust}

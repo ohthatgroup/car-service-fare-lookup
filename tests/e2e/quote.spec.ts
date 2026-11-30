@@ -4,7 +4,7 @@ const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, full
 
 test("a driver quotes Borough Park to JFK in three taps and adds trip options", async ({ mocked: page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
   await page.screenshot(shot("01-quote-empty"));
 
   await page.getByRole("button", { name: /Pickup/ }).click();
@@ -31,6 +31,13 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
   await expect(page).toHaveURL(/trip=round/);
   await expect(page).toHaveURL(/mv=1/);
   await page.screenshot(shot("05-price-options"));
+});
+
+test("a price worked out by the formula says so", async ({ mocked: page }) => {
+  await page.goto("/?f=Monroe&t=Greenpoint");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$290");
+  await expect(price).toContainText("One way · formula");
 });
 
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {

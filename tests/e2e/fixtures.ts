@@ -1,6 +1,12 @@
 import { test as base, type Page } from "@playwright/test";
 import catalog from "../fixtures/catalog.json";
 
+/** One price worked out by the formula, beside the sheet's (kept out of catalog.json, which the parity tests share). */
+const fares = [
+  ...catalog.fares,
+  { id: 16, from_place: "Monroe", category: "Brooklyn", to_place: "Greenpoint", price: "$290.00", round_trip: "$435.00", note: null, origin: "formula", miles: 92, minutes: 100, tolls: 14.79 },
+];
+
 /**
  * Answers the app's database calls from the fixture catalog. Fares shared during the test are kept in
  * `saved`, keyed by code, and the shared-fare lookup reads them back.
@@ -42,9 +48,24 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       }
       const body = request.postDataJSON() as unknown;
       ledger.writes.push({ table, row: body, method: request.method() });
-      const rows = Array.isArray(body) ? body : [body];
+      let rows = Array.isArray(body) ? body : [body];
+      // An upsert that ignores duplicates leaves out rows the table already has on its unique key, as the database does.
+      const conflict = new URL(request.url()).searchParams.get("on_conflict");
+      if (conflict && (request.headers()["prefer"] ?? "").includes("resolution=ignore-duplicates")) {
+        // Fixture rows leave out user_id, so it's the one key column a stored row may lack and still match.
+        const columns = conflict.split(",");
+        const stored = (ledger.tables[table] ?? []) as Record<string, unknown>[];
+        const same = (old: Record<string, unknown>, row: Record<string, unknown>) => columns.every(column =>
+          column in old ? String(old[column]) === String(row[column]) : column === "user_id");
+        rows = rows.filter(row => !stored.some(old => same(old, row as Record<string, unknown>)));
+      }
       let answer: unknown[] = [];
-      if (request.method() === "PATCH") {
+      if (table === "fl2_save_actuals") {
+        // The job takes its drives and working time, as the database function does.
+        const call = body as { p_job: string; p_driving: number; p_waiting: number; p_drives: string[] };
+        const job = (ledger.tables.fl2_jobs ?? []).find(row => (row as { id?: string }).id === call.p_job);
+        if (job) Object.assign(job, { driving_minutes: call.p_driving, waiting_minutes: call.p_waiting, working_minutes: call.p_driving + call.p_waiting, drive_ids: call.p_drives, review_state: "confirmed" });
+      } else if (request.method() === "PATCH") {
         // An update changes the stored rows and answers with them, as PostgREST does with return=representation.
         const stored = (ledger.tables[table] ?? []).filter(matches);
         answer = stored.map(row => Object.assign(row as object, body as object));
@@ -69,7 +90,7 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       await route.fulfill({ json: saved.get(p_code) ?? null });
       return;
     }
-    const body = path.endsWith("/fares") ? catalog.fares : path.endsWith("/grid_cells") ? catalog.grid : path.endsWith("/base_rules") ? catalog.rules : [];
+    const body = path.endsWith("/fares") ? fares : path.endsWith("/grid_cells") ? catalog.grid : path.endsWith("/base_rules") ? catalog.rules : [];
     await route.fulfill({ json: body });
   });
   return saved;

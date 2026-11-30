@@ -10,6 +10,20 @@ export const PublicFare = z.object({
     .array(z.object({ label: z.string().max(100), amount: z.number().finite() }))
     .max(16)
     .nullish(),
+  /** Where the base price came from, so the rider's breakdown can show how it was made. */
+  basis: z
+    .object({
+      source: z.enum(["sheet", "formula", "community", "zone", "rate", "custom"]),
+      /** The listed price for this trip (one way or round), before add-ons. */
+      price: z.number().finite().nullish(),
+      /** The formula's one way, miles, minutes and tolls. */
+      oneWay: z.number().finite().nullish(),
+      miles: z.number().finite().nullish(),
+      minutes: z.number().finite().nullish(),
+      tolls: z.number().finite().nullish(),
+    })
+    .nullish()
+    .catch(null),
   vehicle: z
     .object({
       name: z.string().max(80).nullish(),
