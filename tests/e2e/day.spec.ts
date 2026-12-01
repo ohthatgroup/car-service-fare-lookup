@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, more, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, ownerAximote, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * A driver's whole day in one run, as Shimmy would use it: quote and share, log the job with no signal and see it send,
@@ -34,7 +34,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
     community.push({ path: "fl_undo_community", body: route.request().postDataJSON() });
     await route.fulfill({ status: 204, body: "" });
   });
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+  await ownerAximote(page, route => route.fulfill({ json: { trips: [
     { source_key: "api:v1:p", started_at: "2026-11-26T15:00:00Z", ended_at: "2026-11-26T15:20:00Z", distance_mi: 4, duration_minutes: 20, fuel_gallons: 0.3, origin: "Brooklyn", destination: "Brooklyn" },
     { source_key: "api:v1:q", started_at: "2026-11-26T15:25:00Z", ended_at: "2026-11-26T16:10:00Z", distance_mi: 19, duration_minutes: 45, fuel_gallons: 1.5, origin: "Brooklyn", destination: "Jamaica" },
   ] } }));

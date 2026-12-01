@@ -42,12 +42,22 @@ afterEach(() => {
 });
 
 describe("Aximote proxy", () => {
-  it("uses the deployment's key for the owner", async () => {
+  it("uses the deployment's key for the owner until they save their own", async () => {
     vi.stubEnv("aximote_key", "owner-key-from-deployment");
     const calls = network(OWNER, null);
-    expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: true } });
+    expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: true, saved: false } });
     await call("GET");
     expect(calls.filter(c => c.url.includes("aximote.com")).every(c => c.auth === "Bearer owner-key-from-deployment")).toBe(true);
+  });
+
+  it("uses the owner's saved key over the deployment's", async () => {
+    vi.stubEnv("aximote_key", "owner-key-from-deployment");
+    const calls = network(OWNER, "owner-saved-key-0123456789");
+    expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: true, saved: true } });
+    expect((await call("GET")).status).toBe(200);
+    const aximote = calls.filter(c => c.url.includes("aximote.com"));
+    expect(aximote.length).toBeGreaterThan(0);
+    expect(aximote.every(c => c.auth === "Bearer owner-saved-key-0123456789")).toBe(true);
   });
 
   it("uses another driver's own key, read as them, and never the deployment's", async () => {
@@ -61,7 +71,7 @@ describe("Aximote proxy", () => {
   it("asks a driver with no key to connect one", async () => {
     vi.stubEnv("aximote_key", "owner-key-from-deployment");
     network(DRIVER, null);
-    expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: false } });
+    expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: false, saved: false } });
     expect(await call("GET")).toEqual({ status: 404, json: { error: "Connect Aximote in Settings." } });
   });
 

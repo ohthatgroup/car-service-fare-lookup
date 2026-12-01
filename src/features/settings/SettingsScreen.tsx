@@ -60,11 +60,9 @@ export function SettingsScreen() {
         ))}
         <Row label="Add rental period" tint onClick={() => show("rental", null)} />
       </Section>
-      {owner ? null : (
-        <Section header="Drives">
-          <Row label="Aximote" detail={aximote.checked ? (aximote.connected ? "Connected" : "Connect") : undefined} onClick={() => show("aximote")} />
-        </Section>
-      )}
+      <Section header="Drives">
+        <Row label="Aximote" detail={aximote.checked ? (aximote.saved ? "Connected" : "Connect") : undefined} onClick={() => show("aximote")} />
+      </Section>
       <Section header="Sharing and search">
         <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />
         <Row label="Your names for places" detail={Object.keys(settings.aliases ?? {}).length || undefined} onClick={() => show("aliases")} />
@@ -75,7 +73,7 @@ export function SettingsScreen() {
       {open?.sheet === "zones" ? <ZonesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={aliasEdits => void saved({ aliasEdits })} /> : null}
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}
-      {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} connected={aximote.connected} /> : null}
+      {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} saved={aximote.saved} /> : null}
       {open?.sheet === "rental" ? <RentalSheet key={open.key} open onClose={close} rental={open.rental ?? null} ledger={data} userId={ledger.userId} today={today} /> : null}
     </Screen>
   );

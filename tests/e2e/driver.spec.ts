@@ -51,7 +51,7 @@ test("another driver gets their own Today and Settings, and connects their own A
   await expect(aximote).toContainText("Connected");
 });
 
-test("the owner keeps community changes and their own Aximote, with no connect row", async ({ page }) => {
+test("the owner keeps community changes, and connects their own Aximote key like any driver", async ({ page }) => {
   const ledger: Ledger = {
     tables: {
       calc_configs: [{ config: { gasPrice: 3.5, mpg: 12.6 }, updated_at: "2026-11-20T10:00:00Z" }], calc_trips: [],
@@ -62,8 +62,28 @@ test("the owner keeps community changes and their own Aximote, with no connect r
   };
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [] } }));
+  // Drives still come in through the deployment's key; nothing is saved in Settings yet.
+  let saved = false;
+  await page.route("**/api/aximote**", async route => {
+    const request = route.request();
+    if (request.method() === "POST") {
+      saved = true;
+      await route.fulfill({ json: { connected: true } });
+    } else if (new URL(request.url()).searchParams.has("status")) {
+      await route.fulfill({ json: { connected: true, saved } });
+    } else {
+      await route.fulfill({ json: { trips: [] } });
+    }
+  });
   await page.goto("/settings");
   await expect(page.getByText("Community changes")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Aximote/ })).toHaveCount(0);
+  const aximote = page.getByRole("button", { name: /^Aximote/ });
+  await expect(aximote).toContainText("Connect");
+  await expect(aximote).not.toContainText("Connected");
+  await aximote.click();
+  const sheet = page.getByRole("dialog", { name: "Aximote" });
+  await sheet.getByLabel("API key").fill("synthetic-owner-key-0123456789");
+  await sheet.getByRole("button", { name: "Connect" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(aximote).toContainText("Connected");
 });

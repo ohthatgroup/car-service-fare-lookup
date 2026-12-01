@@ -56,9 +56,11 @@ module.exports = async function handler(req,res){
       if(!removed.ok) return res.status(502).json({error:"Couldn’t disconnect. Try again."});
       return res.status(200).json({connected:false});
     }
-    // The owner's drives come with the deployment's own key; every other driver's with the key they connected.
-    const key = user.id === OWNER && process.env.aximote_key ? process.env.aximote_key : await savedKey(authorization, user.id);
-    if(req.query?.status != null) return res.status(200).json({connected:!!key});
+    // Every driver's drives come with the key they saved in Settings. Until the owner saves theirs,
+    // the owner's still come with the deployment's own key.
+    const saved = await savedKey(authorization, user.id);
+    const key = saved ?? (user.id === OWNER && process.env.aximote_key ? process.env.aximote_key : null);
+    if(req.query?.status != null) return res.status(200).json({connected:!!key,saved:!!saved});
     if(!key) return res.status(404).json({error:"Connect Aximote in Settings."});
     const {format,tripId,since,until} = req.query || {};
     if(format != null || tripId != null){
