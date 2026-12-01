@@ -22,7 +22,8 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
       className="sheet"
       tabIndex={-1}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // React passes a sheet's close on to the sheets it sits in, so each answers only its own.
+      onClose={event => { if (event.target === event.currentTarget) onClose(); }}
       onClick={event => { if (event.target === ref.current) onClose(); }}
     >
       {/* One scroll area, so the list slides under the frosted header as on iOS. */}

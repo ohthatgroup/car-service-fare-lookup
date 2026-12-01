@@ -1,16 +1,17 @@
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Section, Sheet } from "../../ui";
-import type { DriveRow, JobRow, Ledger } from "../ledger";
-import { fetchTrips, useAximote, useRoute } from "./aximote";
+import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Plus, Section, Sheet } from "../../ui";
+import { edits, jobEntry, withPending, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { fetchTrips, useAximote } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
 import { clockLabel, dayLabel, driveFacts, shortHours } from "./format";
 import { route } from "./JobSheet";
 import type { Open } from "./layers";
-import { RouteMap } from "./RouteMap";
-import { tripIdOf } from "./route";
+import { DriveRoute } from "./DriveRoute";
 import { dayTimeline, saveMatches } from "./match";
+import type { JobDraft } from "./newJob";
+import { NewJobSheet } from "./NewJobSheet";
 import { choiceComplete, saveTrips, toMatch, type Choice } from "./sync";
 import { dayTotals } from "./totals";
 
@@ -202,11 +203,21 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   const job = jobs.find(other => other.id === suggested.jobId);
   const ready = choiceComplete(suggested);
 
-  const confirm = async (choice: Choice) => {
+  const confirm = async (choice: Choice, draft: JobDraft | null = null) => {
     setSaving(true);
     setProblem(null);
+    let sent = false;
     try {
-      await saveMatches([{ drive, choice }], date, ledger, userId);
+      let day = ledger;
+      if (draft && choice.kind !== "personal" && choice.jobId === draft.id) {
+        // A job made while matching goes to the server first, so the drive can join it. Sent again on a retry, it's kept once.
+        const created = jobEntry({ userId, pickup: draft.pickup, destination: draft.destination, fare: draft.fare, date: drive.business_date || date,
+          paid: draft.paid, workingMinutes: drive.duration_minutes }, ledger.rentals, draft.id);
+        await edits.addNow(created);
+        sent = true;
+        day = withPending(ledger, [created]);
+      }
+      await saveMatches([{ drive, choice }], date, day, userId);
       await queryClient.invalidateQueries({ queryKey: ["ledger"] });
       const left = pending.filter(other => other.drive.id !== drive.id);
       setDone(current => [...current, drive.id]);
@@ -215,6 +226,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
       else onDone(left.length, choice.kind === "personal" ? null : choice.jobId, drive.id);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Saving didn’t work. Try again.");
+      // A job that reached the server before the match failed is a job now, listed as one, no longer a draft to edit.
+      if (sent) await queryClient.invalidateQueries({ queryKey: ["ledger"] });
     } finally {
       setSaving(false);
     }
@@ -229,7 +242,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         </p>
         <p className="text-subhead text-label-2 tabular-nums">{driveFacts(drive)}</p>
         {where(drive) ? <p className="truncate text-subhead">{where(drive)}</p> : null}
-        {tripIdOf(drive) ? <DriveRoute key={drive.id} drive={drive} userId={userId} /> : null}
+        <DriveRoute key={drive.id} drive={drive} userId={userId} />
         <div className="mt-3 rounded-2xl bg-fill px-4 py-3">
           <p className="truncate text-headline font-semibold">{suggested.kind === "personal" ? "No job" : job ? route(job) : "No job"}</p>
           <p className="text-subhead text-label-2">{kindLabel(suggested.kind) ?? "Not sure"}</p>
@@ -245,44 +258,44 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
           </button>
         ) : <span className="block h-2" />}
       </section>
-      {changing ? <ChangeSheet key={drive.id} drive={drive} jobs={jobs} initial={suggested} saving={saving} problem={problem} onClose={() => setChanging(false)} onSave={choice => void confirm(choice)} /> : null}
-    </Sheet>
-  );
-}
-
-/** The drive's route, small; a tap opens it full size. Nothing shows where Aximote has no route for it. */
-function DriveRoute({ drive, userId }: { drive: DriveRow; userId: string }) {
-  const route = useRoute(drive, userId);
-  const [full, setFull] = useState(false);
-  if (route.isError || (route.data && route.data.length < 2)) return null;
-  return (
-    <>
-      <button type="button" aria-label="Route" disabled={!route.data} onClick={() => setFull(true)}
-        className="mt-3 block h-36 w-full overflow-hidden rounded-2xl bg-fill active:opacity-80">
-        {route.data ? <RouteMap points={route.data} className="pointer-events-none size-full" /> : null}
-      </button>
-      {full && route.data ? (
-        <Sheet open onClose={() => setFull(false)} title={drive.started_at ? clockLabel(drive.started_at) + " drive" : "Drive"} closeLabel="Close">
-          <RouteMap points={route.data} interactive className="h-[70dvh] w-full overflow-hidden rounded-2xl" />
-        </Sheet>
+      {changing ? (
+        <ChangeSheet key={drive.id} drive={drive} userId={userId} jobs={jobs} initial={suggested} saving={saving} problem={problem}
+          onClose={() => setChanging(false)} onSave={(choice, draft) => void confirm(choice, draft)} />
       ) : null}
-    </>
+    </Sheet>
   );
 }
 
 const KINDS = Object.entries(DRIVE_KINDS) as [DriveKind, string][];
 
-/** Another job, or none, and the kind of drive; Save matches it. */
-function ChangeSheet({ drive, jobs, initial, saving, problem, onClose, onSave }: {
-  drive: DriveRow; jobs: JobRow[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void; onSave: (choice: Choice) => void;
+/** Another job, a new one, or none, and the kind of drive; Save matches it. */
+function ChangeSheet({ drive, userId, jobs, initial, saving, problem, onClose, onSave }: {
+  drive: DriveRow; userId: string; jobs: JobRow[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void;
+  onSave: (choice: Choice, draft: JobDraft | null) => void;
 }) {
   const [choice, setChoice] = useState<Choice>(initial);
+  const [draft, setDraft] = useState<JobDraft | null>(null);
+  const [adding, setAdding] = useState(false);
   const personal = choice.kind === "personal";
+  // Once on the server, the new job is listed with the others and can't be edited here.
+  const sent = !!draft && jobs.some(job => job.id === draft.id);
+  const options = [
+    ...jobs.map(job => ({ id: job.id as string | null, label: route(job) })),
+    ...(draft && !sent ? [{ id: draft.id as string | null, label: route(draft) }] : []),
+    { id: null, label: "No job" },
+  ];
+  const add = (made: JobDraft) => {
+    setDraft(made);
+    // A drive on a new job is most likely the ride itself.
+    setChoice(current => ({ jobId: made.id, kind: current.kind ?? "passenger" }));
+    setAdding(false);
+  };
   return (
     <Sheet open onClose={onClose} title={drive.started_at ? clockLabel(drive.started_at) + " drive" : "Drive"}
-      trailing={<button type="button" disabled={!choiceComplete(choice) || saving} onClick={() => onSave(choice)} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Save</button>}>
+      trailing={<button type="button" disabled={!choiceComplete(choice) || saving} onClick={() => onSave(choice, draft && choice.jobId === draft.id ? draft : null)} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Save</button>}>
+      <DriveRoute drive={drive} userId={userId} className="mb-7" />
       <Section header="Job">
-        {[...jobs.map(job => ({ id: job.id as string | null, label: route(job) })), { id: null, label: "No job" }].map(option => {
+        {options.map(option => {
           const picked = personal ? option.id === null : choice.jobId === option.id;
           return (
             <button key={option.id ?? "none"} type="button" aria-pressed={picked} disabled={personal}
@@ -293,6 +306,11 @@ function ChangeSheet({ drive, jobs, initial, saving, problem, onClose, onSave }:
             </button>
           );
         })}
+        <button type="button" disabled={personal} onClick={() => setAdding(true)}
+          className="flex min-h-tap w-full items-center gap-3 px-4 py-2.5 text-left text-tint active:bg-fill disabled:text-label-3">
+          <Plus className="size-4 shrink-0" />
+          <span className="flex-1">{draft && !sent ? "Edit new job" : "New job"}</span>
+        </button>
       </Section>
       <Section header="Kind">
         {/* Each chip's button is 44 pt tall; the pill inside keeps its size. */}
@@ -306,6 +324,7 @@ function ChangeSheet({ drive, jobs, initial, saving, problem, onClose, onSave }:
         </div>
       </Section>
       {problem ? <p role="alert" className="px-4 text-footnote text-red">{problem}</p> : null}
+      {adding ? <NewJobSheet drive={drive} userId={userId} draft={sent ? null : draft} onClose={() => setAdding(false)} onAdd={add} /> : null}
     </Sheet>
   );
 }
