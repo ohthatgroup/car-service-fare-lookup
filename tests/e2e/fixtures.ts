@@ -139,6 +139,22 @@ export async function ownerAximote(page: Page, answer: (route: Route) => Promise
     new URL(route.request().url()).searchParams.has("status") ? route.fulfill({ json: { connected: true, saved } }) : answer(route));
 }
 
+/** A made-up GPX track along the given points (latitude, longitude), as Aximote's route export sends one. */
+export function gpxTrack(points: [number, number][]): string {
+  const at = Date.parse("2026-11-26T13:00:00Z");
+  const steps: string[] = [];
+  points.forEach(([lat, lon], index) => {
+    const next = points[index + 1];
+    const parts = next ? 8 : 1;
+    for (let part = 0; part < parts; part++) {
+      const t = part / parts;
+      const [la, lo] = next ? [lat + (next[0] - lat) * t, lon + (next[1] - lon) * t] : [lat, lon];
+      steps.push('<trkpt lat="' + la.toFixed(5) + '" lon="' + lo.toFixed(5) + '"><time>' + new Date(at + steps.length * 20_000).toISOString() + "</time></trkpt>");
+    }
+  });
+  return '<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' + steps.join("") + "</trkseg></trk></gpx>";
+}
+
 /** Records what the share sheet was given instead of opening it. */
 export async function captureShareSheet(page: Page) {
   await page.addInitScript(() => {

@@ -3,11 +3,13 @@ import { useState } from "react";
 import { money } from "../../lib/money";
 import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Section, Sheet } from "../../ui";
 import type { DriveRow, JobRow, Ledger } from "../ledger";
-import { fetchTrips, useAximote } from "./aximote";
+import { fetchTrips, useAximote, useRoute } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
 import { clockLabel, dayLabel, driveFacts, shortHours } from "./format";
 import { route } from "./JobSheet";
 import type { Open } from "./layers";
+import { RouteMap } from "./RouteMap";
+import { tripIdOf } from "./route";
 import { dayTimeline, saveMatches } from "./match";
 import { choiceComplete, saveTrips, toMatch, type Choice } from "./sync";
 import { dayTotals } from "./totals";
@@ -227,6 +229,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         </p>
         <p className="text-subhead text-label-2 tabular-nums">{driveFacts(drive)}</p>
         {where(drive) ? <p className="truncate text-subhead">{where(drive)}</p> : null}
+        {tripIdOf(drive) ? <DriveRoute key={drive.id} drive={drive} userId={userId} /> : null}
         <div className="mt-3 rounded-2xl bg-fill px-4 py-3">
           <p className="truncate text-headline font-semibold">{suggested.kind === "personal" ? "No job" : job ? route(job) : "No job"}</p>
           <p className="text-subhead text-label-2">{kindLabel(suggested.kind) ?? "Not sure"}</p>
@@ -244,6 +247,26 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
       </section>
       {changing ? <ChangeSheet key={drive.id} drive={drive} jobs={jobs} initial={suggested} saving={saving} problem={problem} onClose={() => setChanging(false)} onSave={choice => void confirm(choice)} /> : null}
     </Sheet>
+  );
+}
+
+/** The drive's route, small; a tap opens it full size. Nothing shows where Aximote has no route for it. */
+function DriveRoute({ drive, userId }: { drive: DriveRow; userId: string }) {
+  const route = useRoute(drive, userId);
+  const [full, setFull] = useState(false);
+  if (route.isError || (route.data && route.data.length < 2)) return null;
+  return (
+    <>
+      <button type="button" aria-label="Route" disabled={!route.data} onClick={() => setFull(true)}
+        className="mt-3 block h-36 w-full overflow-hidden rounded-2xl bg-fill active:opacity-80">
+        {route.data ? <RouteMap points={route.data} className="pointer-events-none size-full" /> : null}
+      </button>
+      {full && route.data ? (
+        <Sheet open onClose={() => setFull(false)} title={drive.started_at ? clockLabel(drive.started_at) + " drive" : "Drive"} closeLabel="Close">
+          <RouteMap points={route.data} interactive className="h-[70dvh] w-full overflow-hidden rounded-2xl" />
+        </Sheet>
+      ) : null}
+    </>
   );
 }
 

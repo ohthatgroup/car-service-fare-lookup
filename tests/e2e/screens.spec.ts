@@ -1,6 +1,6 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { DRIVER_ID, emptyLedger, expect, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
+import { DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -481,12 +481,25 @@ for (const theme of ["light", "dark"] as const) {
         await mockDatabase(page, new Map(), day);
         await signInAsOwner(page);
         await page.route("**/www.hebcal.com/**", route => route.abort());
-        await ownerAximote(page, route => route.fulfill({ json: { trips: [
+        // Made-up routes around Brooklyn and Queens, as Aximote's route export sends them.
+        const routes: Record<string, [number, number][]> = {
+          m1: [[40.6345, -73.996], [40.639, -73.9905], [40.633, -73.984], [40.629, -73.99], [40.6345, -73.996]],
+          m2: [[40.6345, -73.996], [40.625, -73.979], [40.614, -73.96], [40.604, -73.92], [40.605, -73.88], [40.625, -73.83], [40.647, -73.79], [40.6413, -73.7781]],
+          m3: [[40.6413, -73.7781], [40.66, -73.81], [40.68, -73.87], [40.695, -73.93], [40.7081, -73.9571]],
+          m4: [[40.7081, -73.9571], [40.69, -73.975], [40.665, -73.985], [40.6345, -73.996]],
+        };
+        await ownerAximote(page, route => {
+          const trip = new URL(route.request().url()).searchParams.get("tripId");
+          if (trip) return route.fulfill({ body: gpxTrack(routes[trip] ?? []), contentType: "application/gpx+xml" });
+          return route.fulfill({ json: { trips: [
           { source_key: "api:v1:m1", started_at: "2026-11-26T12:40:00Z", ended_at: "2026-11-26T12:55:00Z", distance_mi: 3.2, duration_minutes: 15, fuel_gallons: 0.25, origin: "Borough Park", destination: "Borough Park" },
           { source_key: "api:v1:m2", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
           { source_key: "api:v1:m3", started_at: "2026-11-26T14:30:00Z", ended_at: "2026-11-26T15:20:00Z", distance_mi: 16.1, duration_minutes: 50, fuel_gallons: 1.3, origin: "JFK", destination: "Williamsburg" },
           { source_key: "api:v1:m4", started_at: "2026-11-26T16:00:00Z", ended_at: "2026-11-26T16:25:00Z", distance_mi: 6.3, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" },
-        ] } }));
+          ] } });
+        });
+        // The route is drawn: the street map once it settles, or the route's shape where no map can be drawn.
+        const routeDrawn = (scope: Locator) => expect(scope.locator('[data-ready="true"], svg[aria-label="Route"]').first()).toBeVisible({ timeout: 20_000 });
         const name = (step: string) => "60-" + state + "-" + step;
         await page.goto("/today?d=2026-11-26");
         const row = page.getByRole("button", { name: "Match drives, 4" });
@@ -501,6 +514,7 @@ for (const theme of ["light", "dark"] as const) {
           // One drive, opened on its own, goes back to the day, into its job.
           await timeline.getByRole("button", { name: /^Match the 8:00/ }).click();
           await expect(match.getByRole("button", { name: "Confirm" })).toBeVisible();
+          await routeDrawn(match);
           await snap(page, name("3-drive"));
           await match.getByRole("button", { name: "Confirm" }).click();
           await expect(match).toBeHidden();
@@ -511,14 +525,26 @@ for (const theme of ["light", "dark"] as const) {
         // All of them, one after another.
         await timeline.getByRole("button", { name: "Match 4 drives" }).click();
         await expect(match).toContainText("1 of 4");
+        await routeDrawn(match);
         await snap(page, name("3-drive"));
+        if (state === "all") {
+          // The route, full size, then back to matching.
+          await match.getByRole("button", { name: "Route" }).click();
+          const full = page.getByRole("dialog", { name: /drive$/ });
+          await routeDrawn(full);
+          await snap(page, name("3b-route"));
+          await full.getByRole("button", { name: "Close" }).click();
+          await expect(full).toBeHidden();
+        }
         await match.getByRole("button", { name: "Confirm" }).click();
         await expect(match).toContainText("2 of 4");
+        await routeDrawn(match);
         await snap(page, name("4-next-drive"));
         await match.getByRole("button", { name: "Confirm" }).click();
         await expect(match).toContainText("3 of 4");
         await match.getByRole("button", { name: "Confirm" }).click();
         await expect(match).toContainText("4 of 4");
+        await routeDrawn(match);
         await snap(page, name("5-last-drive"));
         // The drive after the last job has no guess: choose the job and the kind.
         await match.getByRole("button", { name: "Choose" }).click();
