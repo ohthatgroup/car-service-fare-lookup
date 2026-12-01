@@ -5,6 +5,20 @@ import { calcFare, calcRates, round2, type CalcResult } from "../pricing";
 /** What the driver typed for this route; any field left out falls back to the last job on the route. */
 export type RateDraft = Partial<RateInputs> & { waitHours?: number; tolls?: number; parking?: number; returnTolls?: number; pricing?: "trip" | "hourly" };
 
+/**
+ * A route's Google Maps miles and minutes (stored with the price list) as the rate's starting point: doubled on a
+ * round trip, and the same road the other way for the drive back empty. Its tolls are stored out and back, as the
+ * price list's formula counts them, so they come in once, whole: never doubled, and not again on the drive back.
+ */
+export function mapsDraft(listed: { miles?: number | null; minutes?: number | null; tolls?: number | null }, round: boolean, hub: boolean): RateDraft | null {
+  if (listed.miles == null || listed.minutes == null) return null;
+  const tolls = listed.tolls ?? 0;
+  const hours = listed.minutes / 60;
+  if (round) return { miles: listed.miles * 2, hours: hours * 2, tolls };
+  if (hub) return { miles: listed.miles, hours, tolls };
+  return { miles: listed.miles, hours, tolls, returnMiles: listed.miles, returnHours: hours };
+}
+
 export type OwnRate =
   | { status: "hidden" }
   | { status: "loading" }
@@ -57,15 +71,7 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
   // With no past job on the route, the route's Google Maps miles and minutes (stored with the price list) fill in;
   // the drive back empty is the same road the other way.
   const listed = past ? null : catalog.findFare(from, to)?.fare;
-  // Google's tolls for the road (one way) come too: both ways on a round trip, and on the drive back empty.
-  const tolls = listed?.tolls ?? 0;
-  const maps: RateDraft | null = listed?.miles != null && listed.minutes != null
-    ? round
-      ? { miles: listed.miles * 2, hours: (listed.minutes / 60) * 2, tolls: tolls * 2 }
-      : hub
-        ? { miles: listed.miles, hours: listed.minutes / 60, tolls }
-        : { miles: listed.miles, hours: listed.minutes / 60, tolls, returnMiles: listed.miles, returnHours: listed.minutes / 60, returnTolls: tolls }
-    : null;
+  const maps = listed ? mapsDraft(listed, round, hub) : null;
   const inputs: RateDraft = { ...(pastInputs ?? maps), ...draft };
   const rates = calcRates(settings, rental);
   // By the hour, as the old calculator's Hourly mode: job time at the hourly rate (gas for the usual miles an hour included).

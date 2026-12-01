@@ -134,8 +134,10 @@ export function DurationField({ label, value, onChange }: { label: ReactNode; va
     onChange(total);
   };
   const tidy = () => setShown(current => ({ ...current, parts: splitMinutes(current.value) }));
-  const input = (part: keyof Duration, name: string, width: string) => (
+  // Each part is a full 44 pt target, and tapping its unit focuses it too.
+  const input = (part: keyof Duration, name: string) => (
     <input
+      id={id + "-" + part}
       type="text"
       inputMode="decimal"
       autoComplete="off"
@@ -145,16 +147,16 @@ export function DurationField({ label, value, onChange }: { label: ReactNode; va
       value={shown.parts[part]}
       onChange={event => type({ ...shown.parts, [part]: cleanNumber(event.target.value) })}
       onBlur={tidy}
-      className={width + " bg-transparent text-right tabular-nums outline-none placeholder:text-label-3"}
+      className="min-h-tap w-11 bg-transparent text-right tabular-nums outline-none placeholder:text-label-3"
     />
   );
   return (
     <div role="group" aria-labelledby={id} className="flex min-h-tap items-center gap-1.5 px-4">
       <span id={id} className="flex-1">{label}</span>
-      {input("hours", "Hours", "w-8")}
-      <span className="w-6 text-label-2" aria-hidden="true">hr</span>
-      {input("minutes", "Minutes", "w-9")}
-      <span className="w-8 text-label-2" aria-hidden="true">min</span>
+      {input("hours", "Hours")}
+      <label htmlFor={id + "-hours"} className="flex min-h-tap w-6 items-center text-label-2" aria-hidden="true">hr</label>
+      {input("minutes", "Minutes")}
+      <label htmlFor={id + "-minutes"} className="flex min-h-tap w-8 items-center text-label-2" aria-hidden="true">min</label>
     </div>
   );
 }
