@@ -10,13 +10,13 @@ const TABS = [
 ] as const;
 
 /**
- * The owner's tab bar: a floating glass capsule at the bottom, as in iOS 26. Everyone else has one
- * screen and no tab bar. Its height is published as --tab-bar so bottom bars sit above it.
+ * A signed-in driver's tab bar: a floating glass capsule at the bottom, as in iOS 26. Someone signed out
+ * has one screen and no tab bar. Its height is published as --tab-bar so bottom bars sit above it.
  */
 export function OwnerTabBar() {
   const account = useAccount();
   const path = useLocation({ select: location => location.pathname });
-  const shown = account.status === "signedIn" && account.owner && (path === "/" || path === "/today" || path === "/settings");
+  const shown = account.status === "signedIn" && (path === "/" || path === "/today" || path === "/settings");
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);

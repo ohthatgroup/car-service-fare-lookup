@@ -3,16 +3,33 @@
 import type { ReactNode } from "react";
 import { money } from "../../lib/money";
 import { ChevronRight } from "../../ui";
+import type { Flag } from "./fixes";
 import { hoursLabel } from "./format";
+import type { Layer } from "./layers";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** Why take-home is an estimate. */
-function Pills({ note }: { note: string | null }) {
-  if (!note) return null;
+/** Why take-home is an estimate: each reason is a button to the sheet that fixes it. */
+function Flags({ flags, onFix }: { flags: readonly Flag[]; onFix?: (fix: Layer) => void }) {
+  if (!flags.length) return null;
   return (
-    <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Estimated because">
-      {note.split(" · ").map(part => <li key={part} className="rounded-full bg-fill px-2.5 py-0.5 text-footnote text-label-2">{part}</li>)}
+    <ul className="mt-1.5 -mb-1.5 flex flex-wrap gap-x-1.5" aria-label="Estimated because">
+      {flags.map(flag => (
+        <li key={flag.key}>
+          {flag.fix && onFix ? (
+            // The pill keeps its size; the button around it is a full 44 pt tap.
+            <button type="button" onClick={() => flag.fix && onFix(flag.fix)} className="inline-flex min-h-tap items-center active:opacity-70">
+              <span className="inline-flex items-center gap-1 rounded-full bg-fill py-0.5 pr-2 pl-2.5 text-footnote text-tint">
+                {flag.label}<ChevronRight className="size-2.5" />
+              </span>
+            </button>
+          ) : (
+            <span className="inline-flex min-h-tap items-center">
+              <span className="rounded-full bg-fill px-2.5 py-0.5 text-footnote text-label-2">{flag.label}</span>
+            </span>
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -66,8 +83,9 @@ function SplitBar({ takeHome, car, costs }: { takeHome: number; car: number; cos
 }
 
 /** The result, then where the fares went, then time against the plan. A row under the result can lead on from it. */
-export function TakeHome({ takeHome, note, estimated = !!note, gross, costs, car, hours, planned, extra, row }: {
-  takeHome: number; note: string | null; estimated?: boolean; gross: number; costs: number; car: number; hours: number; planned: number | null; extra?: ReactNode; row?: ReactNode;
+export function TakeHome({ takeHome, flags, onFix, estimated = flags.length > 0, gross, costs, car, hours, planned, extra, row }: {
+  takeHome: number; flags: readonly Flag[]; onFix?: (fix: Layer) => void; estimated?: boolean; gross: number; costs: number; car: number; hours: number;
+  planned: number | null; extra?: ReactNode; row?: ReactNode;
 }) {
   return (
     <>
@@ -77,7 +95,7 @@ export function TakeHome({ takeHome, note, estimated = !!note, gross, costs, car
           <span className="font-rounded text-[3rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</span>
           <span className="text-subhead text-label-2 tabular-nums">of {money(round(gross))}</span>
         </p>
-        <Pills note={note} />
+        <Flags flags={flags} onFix={onFix} />
         <SplitBar takeHome={takeHome} car={car} costs={costs} />
       </section>
       {row}

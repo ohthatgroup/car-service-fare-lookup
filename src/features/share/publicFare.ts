@@ -1,15 +1,37 @@
 import { z } from "zod";
 
+export type FareLine = { label: string; amount: number };
+/** A shared fare keeps at most this many lines, each label at most LABEL_MAX characters. */
+export const LINES_MAX = 16;
+const LABEL_MAX = 100;
+const PLACE_MAX = 250;
+
+/**
+ * The lines as a link can carry them: labels cut to length, and past the limit the rest added up as one
+ * "Other charges" line, so the parts still reach the total. Used when a fare is saved and when it is read.
+ */
+export function fitLines(lines: readonly FareLine[]): FareLine[] {
+  const fitted = lines.map(line => ({ label: line.label.slice(0, LABEL_MAX), amount: line.amount }));
+  if (fitted.length <= LINES_MAX) return fitted;
+  const kept = fitted.slice(0, LINES_MAX - 1);
+  const rest = fitted.slice(LINES_MAX - 1).reduce((sum, line) => sum + line.amount, 0);
+  return [...kept, { label: "Other charges", amount: Math.round(rest * 100) / 100 }];
+}
+
+const place = z.string().transform(text => text.slice(0, PLACE_MAX));
+
 /** What a shared fare link shows the rider. Stored in shares.public_fare; read back with fl_get_public_fare. */
 export const PublicFare = z.object({
-  from: z.string().max(250).nullish(),
-  to: z.string().max(250).nullish(),
+  from: place.nullish(),
+  to: place.nullish(),
   round: z.boolean().nullish(),
   amount: z.string().min(1).max(40),
   lines: z
-    .array(z.object({ label: z.string().max(100), amount: z.number().finite() }))
-    .max(16)
+    .array(z.object({ label: z.string(), amount: z.number().finite() }))
+    .transform(fitLines)
     .nullish(),
+  /** Whether the driver lists the lines on the fare itself; the breakdown behind (i) always names them. Older links that carry lines list them. */
+  showLines: z.boolean().nullish(),
   /** Where the base price came from, so the rider's breakdown can show how it was made. */
   basis: z
     .object({
@@ -56,4 +78,19 @@ export function offlineFareLink(origin: string, fare: PublicFare): string {
   if (fare.round) params.set("trip", "round");
   params.set("a", fare.amount);
   return origin + "/q?" + params.toString();
+}
+
+/** Older links call the larger-vehicle option "Mini van"; it shows under today's name. */
+export function lineLabel(label: string): string {
+  return label === "Mini van" ? "Minivan / SUV (8 passenger)" : label;
+}
+
+/** A fare as it is saved for a link: the route and lines cut to what a link can carry, so the rider can always open it. */
+export function fitForSharing(fare: PublicFare): PublicFare {
+  return {
+    ...fare,
+    from: fare.from?.slice(0, PLACE_MAX) ?? fare.from,
+    to: fare.to?.slice(0, PLACE_MAX) ?? fare.to,
+    lines: fare.lines ? fitLines(fare.lines) : fare.lines,
+  };
 }

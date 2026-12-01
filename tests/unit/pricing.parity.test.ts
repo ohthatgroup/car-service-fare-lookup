@@ -2,13 +2,16 @@
 // old app's own answers for tests/fixtures/catalog.json (see generate-legacy-pricing.cjs).
 import { describe, expect, test } from "vitest";
 import { buildCatalog, CatalogData } from "../../src/features/fares";
-import { calcFare, miniVanAddition, sheetOptions, sheetQuote, type CalcConfig, type Extras } from "../../src/features/pricing";
+import { calcFare, MINIVAN, miniVanAddition, sheetOptions, sheetQuote, type CalcConfig, type Extras } from "../../src/features/pricing";
 import { money, plainPrice, printedMoney } from "../../src/lib/money";
 import catalogJson from "../fixtures/catalog.json";
 import legacy from "../fixtures/legacy-pricing.json";
 
 const catalog = buildCatalog(CatalogData.parse(catalogJson));
 const ruleFor = (base: string) => catalog.rulesByBase.get(base);
+/** The old app's "Mini van" line goes by its new name; its amount is unchanged. */
+const renamed = <T extends { lines: { label: string; amount: number }[] }>(result: T): T =>
+  ({ ...result, lines: result.lines.map(line => (line.label === "Mini van" ? { ...line, label: MINIVAN } : line)) });
 
 describe("sheet quotes match the old app", () => {
   test.each(legacy.quotes.map(q => [`fare ${q.input.fareId} ${q.input.trip}${q.input.reversed ? " reversed" : ""}`, q] as const))(
@@ -26,7 +29,7 @@ describe("sheet quotes match the old app", () => {
         ruleFor(fare.from_place),
       );
       expect(quote.complex ? { total: null, lines: [], complex: true, printed: quote.printed } : quote)
-        .toEqual(result.complex ? result : { ...result });
+        .toEqual(result.complex ? result : renamed(result));
     },
   );
 });

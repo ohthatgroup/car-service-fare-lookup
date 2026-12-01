@@ -1,4 +1,4 @@
-import { expect, mockDatabase, period, signInAsOwner, test, type Ledger } from "./fixtures";
+import { expect, mockDatabase, period, ownerAximote, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -101,7 +101,7 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [] } }));
+  await ownerAximote(page, route => route.fulfill({ json: { trips: [] } }));
   await page.goto("/today");
 
   await page.getByRole("button", { name: "Add" }).click();
@@ -144,7 +144,7 @@ test("matching says what went wrong where it happened, and every kind chip is a 
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  await page.route("**/api/aximote**", route => route.fulfill({ status: 502, json: { error: "Aximote didn’t answer" } }));
+  await ownerAximote(page, route => route.fulfill({ status: 502, json: { error: "Aximote didn’t answer" } }));
   await page.goto("/today");
 
   await page.getByRole("button", { name: "Add" }).click();
@@ -182,7 +182,7 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
   // Aximote's own record of the day: the same two drives the ledger has.
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+  await ownerAximote(page, route => route.fulfill({ json: { trips: [
     { source_key: "api:v1:a", started_at: "2026-11-26T13:30:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 3.1, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
     { source_key: "api:v1:b", started_at: "2026-11-26T14:00:00Z", ended_at: "2026-11-26T14:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
   ] } }));

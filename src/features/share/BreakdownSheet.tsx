@@ -2,7 +2,7 @@ import { PRICE_SHEET_PDF } from "../../lib/config";
 import { money, plainPrice } from "../../lib/money";
 import { Row, Section, Sheet } from "../../ui";
 import { formulaParts, formulaRoundTrip } from "../fares";
-import type { PublicFare } from "./publicFare";
+import { lineLabel, type PublicFare } from "./publicFare";
 
 const SOURCE = { sheet: "Price sheet", formula: "Formula", community: "Community price", zone: "Zone fare", rate: "Driver's rate", custom: "Driver's price" } as const;
 const BASE_LABELS = new Set(["Base fare", "Zone fare"]);
@@ -48,8 +48,8 @@ export function BreakdownSheet({ fare, open, onClose }: { fare: PublicFare; open
       ) : null}
       {added.length || rest != null ? (
         <Section>
-          {added.map((line, index) => <Row key={index + line.label} label={line.label} detail={money(line.amount)} />)}
-          {rest != null ? <Row label="Added" detail={money(rest)} /> : null}
+          {added.map((line, index) => <Row key={index + line.label} label={lineLabel(line.label)} detail={money(line.amount)} />)}
+          {rest != null ? <Row label="Add-ons" detail={money(rest)} /> : null}
         </Section>
       ) : null}
       <Section>

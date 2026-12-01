@@ -1,6 +1,5 @@
 import { hoursLabel } from "../../lib/time";
 import type { DriveRow } from "../ledger";
-import type { Missing } from "./totals";
 
 export { hoursLabel };
 
@@ -13,21 +12,6 @@ export function dayLabel(date: string, options: Intl.DateTimeFormatOptions = { w
 export function rangeLabel(start: string, end: string): string {
   const sameMonth = start.slice(0, 7) === end.slice(0, 7);
   return dayLabel(start, { month: "short", day: "numeric" }) + " – " + (sameMonth ? dayLabel(end, { day: "numeric" }) : dayLabel(end, { month: "short", day: "numeric" }));
-}
-
-/** Why take-home is an estimate, in a few words each. */
-export function missingLabel(missing: readonly Missing[], unmatched: number, fuelFromAximote: boolean): string | null {
-  const words = missing.map(part => {
-    switch (part) {
-      case "fares": return "Fare missing";
-      case "hours": return "Working time missing";
-      case "rental": return "No rental period";
-      case "fuel": return fuelFromAximote ? "Gas estimated" : "No gas";
-      case "drives": return unmatched === 1 ? "1 drive to match" : unmatched + " drives to match";
-      case "times": return "Start time missing";
-    }
-  });
-  return words.length ? words.join(" · ") : null;
 }
 
 const clockTime = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
