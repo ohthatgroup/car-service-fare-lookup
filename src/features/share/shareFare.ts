@@ -1,11 +1,13 @@
 import { supabase } from "../../lib/supabase";
-import { fareLinkFor, fitForSharing, newFareCode, offlineFareLink, type PublicFare } from "./publicFare";
+import { fareLinkFor, fitForSharing, newFareCode, offlineFareLink, shareTextFor, type PublicFare } from "./publicFare";
 
 export type ShareResult = "shared" | "copied" | "cancelled";
 
 /**
  * One tap: the link is made on the phone, the share sheet opens at once, and the fare is saved alongside.
- * Safari only opens the share sheet straight from a tap, so nothing is awaited before navigator.share.
+ * The share carries the fare as text too — price and car — so the rider reads it in the
+ * message itself, not just as a link. Safari only opens the share sheet straight from a tap, so nothing
+ * is awaited before navigator.share, and the text is built up front for the same reason.
  * With no signal, the link carries the route and price itself instead of a saved code.
  */
 export async function shareFare(shared: PublicFare, origin = window.location.origin): Promise<ShareResult> {
@@ -13,10 +15,11 @@ export async function shareFare(shared: PublicFare, origin = window.location.ori
   const online = navigator.onLine;
   const code = newFareCode();
   const url = online ? fareLinkFor(origin, code) : offlineFareLink(origin, fare);
+  const text = shareTextFor(fare);
   const saved = online ? saveFare(code, fare) : Promise.resolve();
 
   if (navigator.share) {
-    const opened = navigator.share({ url }).then(
+    const opened = navigator.share({ text, url }).then(
       () => "shared" as const,
       (error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return "cancelled" as const;
@@ -27,7 +30,7 @@ export async function shareFare(shared: PublicFare, origin = window.location.ori
     return result;
   }
   await saved;
-  await navigator.clipboard.writeText(url);
+  await navigator.clipboard.writeText(text + "\n" + url);
   return "copied";
 }
 

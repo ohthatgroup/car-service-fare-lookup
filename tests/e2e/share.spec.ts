@@ -27,9 +27,12 @@ test("a driver adjusts the price, adds waiting and a toll, and shares it in one 
 
   await page.getByRole("button", { name: "Share" }).click();
   await expect.poll(sharedUrls).toHaveLength(1);
-  const [url] = await sharedUrls();
+  const [share] = await sharedUrls();
+  const url = share?.url;
   const code = /\/s\/v([a-f0-9]{32})$/.exec(url ?? "")?.[1];
   expect(code).toBeTruthy();
+  // The share carries the fare as text too — just the price and the car.
+  expect(share?.text).toBe("$157");
   // The driver's own price is shared as theirs, with no sheet price behind it. Its add-ons go with it, named,
   // though the driver didn't list them on the link.
   expect(saved.get(code ?? "")).toEqual({

@@ -70,7 +70,7 @@ export function QuoteActions({ fare, trip, listPrice, listLabel, perHour, hasBre
             />
             <button type="button" onClick={share} className="glass-tint flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full font-semibold transition-transform active:scale-[0.97]">
               <ShareIcon className="size-5" />
-              {status === "copied" ? "Link copied" : "Share"}
+              {status === "copied" ? "Copied" : "Share"}
             </button>
           </div>
         </div>

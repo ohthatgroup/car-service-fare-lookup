@@ -158,11 +158,15 @@ export function gpxTrack(points: [number, number][]): string {
 /** Records what the share sheet was given instead of opening it. */
 export async function captureShareSheet(page: Page) {
   await page.addInitScript(() => {
-    const shared: string[] = [];
+    const shared: { url?: string; text?: string }[] = [];
     Object.assign(window, { __shared: shared });
-    Object.defineProperty(navigator, "share", { configurable: true, value: async (data: { url: string }) => void shared.push(data.url) });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: { url?: string; text?: string }) => void shared.push(data),
+    });
   });
-  return async () => page.evaluate(() => (window as unknown as { __shared: string[] }).__shared);
+  return async () =>
+    page.evaluate(() => (window as unknown as { __shared: { url?: string; text?: string }[] }).__shared);
 }
 
 export const test = base.extend<{ mocked: Page }>({
