@@ -7,7 +7,7 @@ import { useCatalog } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
 import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
-import { useAximote } from "../today/aximote";
+import { useAximote } from "../today";
 import { dateOffset } from "../today/totals";
 import { AximoteSheet } from "./AximoteSheet";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";

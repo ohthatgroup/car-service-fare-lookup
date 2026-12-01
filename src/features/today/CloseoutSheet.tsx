@@ -35,7 +35,7 @@ function asText(key: Metric, value: number | null | undefined): string {
 export function CloseoutSheet({ date, ledger, userId, onClose, onOpen }: { date: string; ledger: Ledger; userId: string; onClose: () => void; onOpen: Open }) {
   const edit = useLedgerEdit();
   const aximote = useAximote();
-  const trips = useQuery({ queryKey: ["aximote", date], queryFn: () => fetchTrips(date), enabled: aximote.connected, staleTime: 60_000, retry: false });
+  const trips = useQuery({ queryKey: ["aximote", userId, date], queryFn: () => fetchTrips(date), enabled: aximote.connected, staleTime: 60_000, retry: false });
   const [typed, setTyped] = useState<Partial<Record<Metric, string>>>({});
   const state = closeoutState(date, ledger);
   const closed = state.state === "closed";

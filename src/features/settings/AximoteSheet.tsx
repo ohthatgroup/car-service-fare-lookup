@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Row, Section, Sheet } from "../../ui";
-import { useAximoteConnection } from "../today/aximote";
+import { useAximoteConnection } from "../today";
 
 /** Connects the driver's own Aximote, so their drives come in by themselves. The key is checked with Aximote before it is kept. */
 export function AximoteSheet({ open, onClose, connected }: { open: boolean; onClose: () => void; connected: boolean }) {

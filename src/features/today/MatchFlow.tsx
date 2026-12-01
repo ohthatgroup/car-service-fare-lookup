@@ -47,7 +47,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
   const refreshing = useIsFetching({ queryKey: ["ledger"] }) > 0;
   const aximote = useAximote();
   const sync = useQuery({
-    queryKey: ["drive-sync", date],
+    queryKey: ["drive-sync", userId, date],
     queryFn: async () => {
       const added = await saveTrips(await fetchTrips(date), date, ledger, userId);
       if (added) await queryClient.invalidateQueries({ queryKey: ["ledger"] });
