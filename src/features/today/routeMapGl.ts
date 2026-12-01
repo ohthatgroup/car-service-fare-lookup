@@ -27,10 +27,16 @@ export function drawRoute(container: HTMLElement, points: LngLat[], { interactiv
   });
   let loaded = false;
   map.on("error", () => { if (!loaded) onError(); });
+  // The credit for the streets stays as its small (i), which opens it, rather than a line across the map.
+  const fold = () => container.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
   // Marks the map as drawn, streets and route, for the iPhone tests' screenshots.
-  map.once("idle", () => { container.dataset.ready = "true"; });
+  map.once("idle", () => {
+    fold();
+    container.dataset.ready = "true";
+  });
   map.on("load", () => {
     loaded = true;
+    fold();
     map.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: points } } });
     const round = { "line-join": "round", "line-cap": "round" } as const;
     map.addLayer({ id: "route-casing", type: "line", source: "route", layout: round, paint: { "line-color": "#ffffff", "line-width": interactive ? 9 : 7 } });
