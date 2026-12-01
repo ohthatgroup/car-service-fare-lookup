@@ -25,7 +25,7 @@ test("another driver gets their own Today and Settings, and connects their own A
       connected = true;
       await route.fulfill({ json: { connected: true } });
     } else if (new URL(request.url()).searchParams.has("status")) {
-      await route.fulfill({ json: { connected } });
+      await route.fulfill({ json: { connected, saved: connected } });
     } else {
       await route.fulfill({ json: { trips: [] } });
     }
