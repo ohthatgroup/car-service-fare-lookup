@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
+import { DRIVER_ID, emptyLedger, expect, mockDatabase, more, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -53,6 +53,37 @@ for (const theme of ["light", "dark"] as const) {
       ] } }));
     };
 
+    test("another driver's own account", async ({ page }) => {
+      // Signed out: the invite in About these prices.
+      await mockDatabase(page);
+      await page.goto("/");
+      await page.getByRole("button", { name: "About these prices" }).click();
+      await expect(page.getByRole("region", { name: "Your own account" })).toBeVisible();
+      await snap(page, "40-signed-out-account-card");
+    });
+
+    test("another driver signed in", async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
+      await mockDatabase(page, new Map(), emptyLedger());
+      await signInAs(page, DRIVER_ID, "other.driver@example.com");
+      await page.route("**/www.hebcal.com/**", route => route.abort());
+      await page.route("**/api/aximote**", route => route.fulfill({ json: { connected: false } }));
+      await page.goto("/today");
+      await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+      await snap(page, "41-driver-today");
+      await page.getByRole("link", { name: "Settings" }).click();
+      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
+      await snap(page, "42-driver-settings", true);
+      await page.getByRole("button", { name: /^Aximote/ }).click();
+      await expect(page.getByRole("dialog", { name: "Aximote" })).toBeVisible();
+      await snap(page, "43-driver-connect-aximote");
+      await page.getByRole("dialog", { name: "Aximote" }).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("link", { name: "Quote" }).click();
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+      await snap(page, "44-driver-quote");
+    });
+
     test("public screens", async ({ mocked: page }) => {
       await page.goto("/");
       await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
@@ -73,7 +104,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await page.getByRole("switch", { name: "Round trip" }).check();
-      await page.getByRole("switch", { name: /Mini van/ }).check();
+      await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
       await snap(page, "05-price-options");
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
@@ -116,7 +147,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Price breakdown" }).click();
       const sheet = page.getByRole("dialog", { name: "Breakdown" });
       await expect(sheet).toContainText("Price sheet");
-      await expect(sheet).toContainText("Mini van");
+      // An older link's "Mini van" shows under today's name.
+      await expect(sheet).toContainText("Minivan / SUV (8 passenger)");
       await snap(page, "12b-shared-breakdown-sheet");
 
       // A formula price, part by part (test data).
@@ -142,6 +174,17 @@ for (const theme of ["light", "dark"] as const) {
       await expect(found).toContainText("Price sheet");
       await expect(found.getByText("One way")).toBeVisible();
       await snap(page, "12d-shared-breakdown-older-link");
+
+      // An older link that didn't carry its add-ons: the $10 is what the price list adds for the larger vehicle.
+      const unnamed = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+      saved.set(unnamed, { from: "Borough Park", to: "JFK", round: false, amount: "$95", lines: [], basis: { source: "sheet", price: 85 } });
+      await page.goto("/?view=shared&code=" + unnamed);
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$95");
+      await page.getByRole("button", { name: "Price breakdown" }).click();
+      const named = page.getByRole("dialog", { name: "Breakdown" });
+      await expect(named).toContainText("Minivan / SUV (8 passenger)$10");
+      await expect(named).not.toContainText("Add-ons");
+      await snap(page, "12e-shared-breakdown-named-add-on");
     });
 
     test("owner adjusts the price", async ({ page }) => {

@@ -2,7 +2,7 @@ import { CONTACT_WHATSAPP, PRICE_SHEET_PDF, SOURCE_URL } from "../../lib/config"
 import { money } from "../../lib/money";
 import { Row, Section, Sheet } from "../../ui";
 import { useState } from "react";
-import { AccountSection } from "../account";
+import { SignInCard } from "../account";
 import { useProposals, VotesSheet } from "../community";
 import { FORMULA } from "../fares";
 
@@ -17,6 +17,7 @@ export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const count = proposals.data?.length ?? 0;
   return (
     <Sheet open={open} onClose={onClose} title="About these prices">
+      <SignInCard />
       <Section header="Where prices come from">
         <Row label="Price sheets" detail="PDF" onClick={() => go(PRICE_SHEET_PDF)} />
         <Row label="Other routes" detail="Formula" />
@@ -37,7 +38,6 @@ export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => vo
         <Row label="Open votes" detail={count ? String(count) : undefined} onClick={() => setVotes(true)} />
       </Section>
       <VotesSheet open={votes} onClose={() => setVotes(false)} />
-      <AccountSection />
       <Section header="About this app">
         <Row label="Made by" detail="Shimmy Landau" />
         <Row label="View on GitHub" onClick={() => go(SOURCE_URL)} />

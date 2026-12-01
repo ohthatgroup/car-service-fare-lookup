@@ -1,23 +1,28 @@
 import { useState } from "react";
 import { money, perMile } from "../../lib/money";
 import { Row, Screen, Section } from "../../ui";
-import { AccountSection } from "../account";
+import { AccountSection, useAccount } from "../account";
 import { CommunityChanges } from "../community";
 import { useCatalog } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
 import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
+import { useAximote } from "../today";
 import { dateOffset } from "../today/totals";
+import { AximoteSheet } from "./AximoteSheet";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";
 import { RatesSheet } from "./RatesSheet";
 import { RentalSheet } from "./RentalSheet";
 import { VehicleSheet } from "./VehicleSheet";
 
-type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental"; rental?: RentalRow | null; key: number } | null;
+type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote"; rental?: RentalRow | null; key: number } | null;
 
-/** The owner's settings: costs and plan, where they work, rental periods, the vehicle and their names for places. */
+/** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and their names for places. */
 export function SettingsScreen() {
   const ledger = useLedger();
+  const account = useAccount();
+  const owner = account.status === "signedIn" && account.owner;
+  const aximote = useAximote();
   const catalog = useCatalog();
   const save = useSaveSettings();
   const [open, setOpen] = useState<Open>(null);
@@ -43,7 +48,7 @@ export function SettingsScreen() {
     <Screen title="Settings">
       {note ? <p role="status" className="mb-3 rounded-2xl bg-surface px-4 py-2.5 text-footnote text-label-2">{note}</p> : null}
       <Section header="Your rate">
-        <Row label="Rates" subtitle={money(rates.passengerPerHr) + " an hour · " + perMile(rates.fuelPerMile) + " a mile"} onClick={() => show("rates")} />
+        <Row label="Rates" subtitle={rates.passengerPerHr || rates.fuelPerMile ? money(rates.passengerPerHr) + " an hour · " + perMile(rates.fuelPerMile) + " a mile" : "Not set"} onClick={() => show("rates")} />
         <Row label="Where you work" subtitle={[sheetZones ? "Every fare-sheet place" : null, ...zones].filter(Boolean).join(", ") || "None"} onClick={() => show("zones")} />
       </Section>
       <Section header="Rental periods">
@@ -55,16 +60,22 @@ export function SettingsScreen() {
         ))}
         <Row label="Add rental period" tint onClick={() => show("rental", null)} />
       </Section>
+      {owner ? null : (
+        <Section header="Drives">
+          <Row label="Aximote" detail={aximote.checked ? (aximote.connected ? "Connected" : "Connect") : undefined} onClick={() => show("aximote")} />
+        </Section>
+      )}
       <Section header="Sharing and search">
         <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />
         <Row label="Your names for places" detail={Object.keys(settings.aliases ?? {}).length || undefined} onClick={() => show("aliases")} />
       </Section>
-      <CommunityChanges />
+      {owner ? <CommunityChanges /> : null}
       <AccountSection />
       {open?.sheet === "rates" ? <RatesSheet key={open.key} open onClose={close} settings={settings} rental={activeRental} onSave={saved} /> : null}
       {open?.sheet === "zones" ? <ZonesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={aliasEdits => void saved({ aliasEdits })} /> : null}
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}
+      {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} connected={aximote.connected} /> : null}
       {open?.sheet === "rental" ? <RentalSheet key={open.key} open onClose={close} rental={open.rental ?? null} ledger={data} userId={ledger.userId} today={today} /> : null}
     </Screen>
   );

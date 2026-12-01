@@ -21,6 +21,8 @@ export type SheetSelection = {
 };
 
 export type QuoteLine = { label: string; amount: number };
+/** The larger-vehicle option, as quotes, links and the breakdown name it. */
+export const MINIVAN = "Minivan / SUV (8 passenger)";
 /** A priced quote, or a printed price that can't be added to (a range such as "$20-$24"). */
 export type SheetQuote =
   | { complex: false; total: number; lines: QuoteLine[] }
@@ -109,7 +111,7 @@ export function sheetQuote(selection: SheetSelection, rule: BaseRule | undefined
     // Round trips size the mini van addition from the printed one-way price; one way from the price quoted.
     const add = miniVanAddition(round ? oneWay : base, rule, trip);
     if (add != null) {
-      lines.push({ label: "Mini van", amount: add });
+      lines.push({ label: MINIVAN, amount: add });
       total += add;
     }
   }

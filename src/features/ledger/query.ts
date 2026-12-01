@@ -76,12 +76,13 @@ export async function fetchLedger(userId: string): Promise<Ledger> {
 }
 
 /**
- * The owner's costs, rental periods and past jobs, for "your rate". Kept on the phone like the fare
- * sheet (see app/queryClient.ts), so your rate still shows with no signal. Nobody else loads it.
+ * The signed-in driver's own costs, rental periods and past jobs, for "your rate" and Today. Kept on the
+ * phone like the fare sheet (see app/queryClient.ts), so your rate still shows with no signal. Each driver
+ * reads only their own rows; the database's row rules keep the rest out.
  */
 export function useLedger() {
   const account = useAccount();
-  const userId = account.status === "signedIn" && account.owner ? account.userId : null;
+  const userId = account.status === "signedIn" ? account.userId : null;
   const query = useQuery({
     queryKey: ["ledger", userId],
     queryFn: () => fetchLedger(userId as string),

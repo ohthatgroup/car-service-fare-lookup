@@ -220,8 +220,14 @@ module.exports = async (req, res) => {
   }
 
   const title = (route + (amount ? " — " + amount : "")).trim() || "Car Service Fare Lookup";
-  const ogImg = origin + "/ogimg?a=" + encodeURIComponent(amount || "Fare Lookup") +
-    "&r=" + encodeURIComponent(route) + (extrasTxt ? "&x=" + encodeURIComponent(extrasTxt) : "");
+  /* A shared fare's preview reads the fare by its code (its vehicle photo and extras too); the route and
+     amount ride along for when the database can't be reached. */
+  const ogQuery = new URLSearchParams();
+  if(appParams.view === "shared" && appParams.code) ogQuery.set("code", appParams.code);
+  ogQuery.set("a", amount || "Fare Lookup");
+  ogQuery.set("r", route);
+  if(extrasTxt) ogQuery.set("x", extrasTxt);
+  const ogImg = origin + "/ogimg?" + ogQuery.toString();
   const [from,to] = route.split(" → ");
   const legacyFare = {from:from?.slice(0,250),to:to?.slice(0,250),amount:amount.slice(0,40),
     round:appParams.trip === "round"};
