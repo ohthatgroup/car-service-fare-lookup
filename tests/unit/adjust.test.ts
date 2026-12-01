@@ -30,3 +30,51 @@ describe("waiting counted as time", () => {
     expect(waitHoursOf(NO_EXTRAS)).toBe(0);
   });
 });
+
+describe("stops as an add-on", () => {
+  test("$20 a stop times 2 adds $40", () => {
+    const quote = rateQuote(90, null, "rate-oneway", { ...NO_EXTRAS, stops: { amount: "20", count: 2 } });
+    expect(quote.total).toBe(130);
+    expect(quote.lines).toEqual([{ label: "Base fare", amount: 90 }, { label: "Stops (2 × $20)", amount: 40 }]);
+  });
+
+  test("a blank price per stop adds nothing", () => {
+    expect(rateQuote(90, null, "rate-oneway", { ...NO_EXTRAS, stops: { amount: "", count: 2 } }).total).toBe(90);
+  });
+
+  test("one stop is a single charge", () => {
+    const quote = rateQuote(90, null, "rate-oneway", { ...NO_EXTRAS, stops: { amount: "20", count: 1 } });
+    expect(quote.total).toBe(110);
+    expect(quote.lines[1]).toEqual({ label: "Stops (1 × $20)", amount: 20 });
+  });
+});
+
+describe("tolls as an add-on", () => {
+  test("a $12 toll adds a Tolls line", () => {
+    const quote = rateQuote(90, null, "rate-oneway", { ...NO_EXTRAS, tolls: "12" });
+    expect(quote.total).toBe(102);
+    expect(quote.lines).toEqual([{ label: "Base fare", amount: 90 }, { label: "Tolls", amount: 12 }]);
+  });
+
+  test("a blank toll adds nothing", () => {
+    expect(rateQuote(90, null, "rate-oneway", { ...NO_EXTRAS, tolls: "" }).total).toBe(90);
+  });
+
+  test("tolls sit with the other add-ons: wait, tolls, stops, then custom charges", () => {
+    const quote = rateQuote(90, null, "rate-oneway", {
+      ...NO_EXTRAS,
+      wait: { amount: "45", unit: "hour", hours: 1 },
+      tolls: "12",
+      stops: { amount: "20", count: 2 },
+      addons: [{ name: "Car seat", amount: "10" }],
+    });
+    expect(quote.total).toBe(90 + 45 + 12 + 40 + 10);
+    expect(quote.lines.map(line => line.label)).toEqual([
+      "Base fare",
+      "Wait (1 hr × $45/hr)",
+      "Tolls",
+      "Stops (2 × $20)",
+      "Car seat",
+    ]);
+  });
+});

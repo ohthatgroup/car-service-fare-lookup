@@ -27,6 +27,8 @@ export type CalcTrip = {
   returnHours?: Amount;
   returnTolls?: Amount;
   adjustedFare?: Amount;
+  /** Price per hour for this trip only, overriding the passenger rate from settings; blank means the default. */
+  passengerPerHr?: Amount;
 };
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -71,6 +73,10 @@ export function calcRates(cfg: CalcConfig, rental: Rental | null = null) {
 export function calcFare(trip: CalcTrip, cfg: CalcConfig, rental: Rental | null, endsAtHub: boolean) {
   const rates = calcRates(cfg, rental);
   const hourly = trip.pricing === "hourly";
+  // A per-trip price per hour overrides the passenger rate for time and waiting only; the empty drive
+  // back stays at the car's cost, and the default in settings never changes.
+  const passengerPerHr = amount(trip.passengerPerHr) > 0 ? amount(trip.passengerPerHr) : rates.passengerPerHr;
+  const hourlyFee = rates.hourlyMiles == null ? null : round2(passengerPerHr + rates.hourlyMiles * rates.fuelPerMile);
   const hours = amount(trip.hours);
   const miles = hourly ? hours * (rates.hourlyMiles ?? 0) : amount(trip.miles);
   const waitHours = amount(trip.waitHours);
@@ -80,14 +86,14 @@ export function calcFare(trip: CalcTrip, cfg: CalcConfig, rental: Rental | null,
   const returnMiles = hubNear ? 0 : amount(trip.returnMiles);
   const returnHours = hubNear ? 0 : amount(trip.returnHours);
   const returnTolls = hubNear ? 0 : amount(trip.returnTolls);
-  const timeCharge = hours * rates.passengerPerHr;
-  const waitCharge = waitHours * rates.passengerPerHr;
+  const timeCharge = hours * passengerPerHr;
+  const waitCharge = waitHours * passengerPerHr;
   const fuelCharge = miles * rates.fuelPerMile;
   const tollsParking = tolls + parking;
   const returnCharge = hubNear ? 0 : returnMiles * rates.fuelPerMile + returnHours * rates.vehiclePerHr + returnTolls;
   const total = timeCharge + waitCharge + fuelCharge + tollsParking + returnCharge;
   const suggestedFare = hourly
-    ? round2(hours * (rates.hourlyFee ?? 0) + waitCharge + tollsParking + returnCharge)
+    ? round2(hours * (hourlyFee ?? 0) + waitCharge + tollsParking + returnCharge)
     : roundToNearest5(total);
   const fare = trip.adjustedFare != null && trip.adjustedFare !== "" ? Number(trip.adjustedFare) : suggestedFare;
   const fuelCost = round2((miles + returnMiles) * rates.fuelPerMile);

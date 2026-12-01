@@ -30,15 +30,17 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
     return match ? printedMoney(match.fare.price) : undefined;
   };
 
+  const search = (
+    <SearchField
+      label={which === "pickup" ? "Search pickups" : "Search drop-offs"}
+      placeholder="Search"
+      value={query}
+      onChange={setQuery}
+      onEnter={() => { const first = hits[0]?.place ?? (typed || undefined); if (first) pick(first); }}
+    />
+  );
   return (
-    <Sheet open={open} onClose={close} title={which === "pickup" ? "Pickup" : "Drop-off"}>
-      <SearchField
-        label={which === "pickup" ? "Search pickups" : "Search drop-offs"}
-        placeholder="Search"
-        value={query}
-        onChange={setQuery}
-        onEnter={() => { const first = hits[0]?.place ?? (typed || undefined); if (first) pick(first); }}
-      />
+    <Sheet open={open} onClose={close} title={which === "pickup" ? "Pickup" : "Drop-off"} fullscreen headerExtra={search}>
       {typed ? (
         <Section>
           {hits.slice(0, 40).map(hit => (
@@ -71,15 +73,14 @@ function PickupSuggestions({ catalog, other, browseAll, onBrowseAll, onPick }: {
       ) : null}
       <Section header="Fare sheet bases">
         {bases.map(place => <Row key={place} label={place} onClick={() => onPick(place)} />)}
+        {browseAll ? null : <Row label="Browse all stops" tint onClick={onBrowseAll} />}
       </Section>
       {browseAll ? (
         <Section header="All stops">
           {[...catalog.places].filter(place => place !== other && !bases.includes(place)).sort((a, b) => a.localeCompare(b))
             .map(place => <Row key={place} label={place} onClick={() => onPick(place)} />)}
         </Section>
-      ) : (
-        <Section><Row label="Browse all stops" tint onClick={onBrowseAll} /></Section>
-      )}
+      ) : null}
     </>
   );
 }

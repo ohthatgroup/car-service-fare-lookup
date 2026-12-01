@@ -12,9 +12,13 @@ test("a driver adjusts the price, adds waiting and a toll, and shares it in one 
   await more(page, "Adjust price");
   const sheet = page.getByRole("dialog", { name: "Adjust price" });
   await sheet.getByLabel("One way").fill("90");
+  await sheet.getByRole("button", { name: /^Extra charges/ }).click();
+  const options = page.getByRole("dialog", { name: "Extra charges" });
+  await options.getByRole("button", { name: /^Waiting/ }).click();
   await sheet.getByLabel("Rate per hour").fill("40");
   await sheet.getByRole("button", { name: "More hours" }).click();
-  await sheet.getByRole("button", { name: "Add a charge" }).click();
+  await sheet.getByRole("button", { name: /^Extra charges/ }).click();
+  await options.getByRole("button", { name: /^Custom/ }).click();
   await sheet.getByLabel("Charge 1 name").fill("Toll");
   await sheet.getByLabel("Charge 1 amount").fill("7");
   await expect(sheet).toContainText("$157");

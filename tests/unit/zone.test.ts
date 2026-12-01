@@ -17,7 +17,7 @@ test("the zone grid keeps sheet order and prices", () => {
 
 test("a zone quote adds a custom price and extras like a sheet quote", () => {
   expect(zoneQuote("$25.20", null, NO_EXTRAS)).toEqual({ complex: false, total: 25.2, lines: [{ label: "Zone fare", amount: 25.2 }] });
-  expect(zoneQuote("$28.00", { trip: "zone", price: 30 }, { wait: { amount: "45", unit: "hour", hours: 1 }, addons: [] })).toEqual({
+  expect(zoneQuote("$28.00", { trip: "zone", price: 30 }, { wait: { amount: "45", unit: "hour", hours: 1 }, addons: [], stops: { amount: "", count: 1 }, tolls: "" } )).toEqual({
     complex: false,
     total: 75,
     lines: [

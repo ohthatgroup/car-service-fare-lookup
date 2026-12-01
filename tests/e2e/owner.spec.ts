@@ -85,9 +85,10 @@ test("on a route the sheet doesn't list, the owner's own price replaces their ra
   await more(page, "Adjust price");
   const sheet = page.getByRole("dialog", { name: "Adjust price" });
   await sheet.getByLabel("One way").fill("400");
-  await sheet.getByRole("button", { name: "Add a charge" }).click();
-  await sheet.getByLabel("Charge 1 name").fill("Toll");
-  await sheet.getByLabel("Charge 1 amount").fill("7");
+  await sheet.getByRole("button", { name: /^Extra charges/ }).click();
+  const options = page.getByRole("dialog", { name: "Extra charges" });
+  await options.getByRole("button", { name: /^Toll/ }).click();
+  await sheet.getByLabel("Tolls").fill("7");
   await expect(sheet).toContainText("$407");
   await sheet.getByRole("button", { name: "Done" }).click();
 
@@ -127,6 +128,7 @@ test("a route with Google Maps miles and time starts the rate from them", async 
   const time = sheet.getByRole("group", { name: "Drive time" }).first();
   await expect(time.getByLabel("Hours")).toHaveValue("1");
   await expect(time.getByLabel("Minutes")).toHaveValue("40");
+  // The first Tolls field is the extra, in With the passenger; the second is the empty return leg's.
   await expect(sheet.getByLabel("Tolls").first()).toHaveValue("14.79");
 });
 

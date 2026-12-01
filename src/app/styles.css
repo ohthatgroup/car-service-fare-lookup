@@ -124,6 +124,18 @@
   .sheet { margin: auto; border-radius: var(--radius-sheet); }
 }
 
+/* Full-screen drawer: the search takes over the whole screen, so the results sit at the top, above the keyboard. */
+.sheet.sheet-fullscreen {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sheet.sheet-fullscreen .material-bar { padding-top: calc(env(safe-area-inset-top) + 0.75rem); }
+
 /* Translucent bars, as on iOS. */
 .material-bar {
   background: color-mix(in srgb, var(--sys-bg) 78%, transparent);

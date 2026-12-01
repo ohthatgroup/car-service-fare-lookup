@@ -25,7 +25,7 @@ describe("sheet quotes match the old app", () => {
       const quote = sheetQuote(
         { match, trip, minivan: input.minivan, airport: input.airport,
           customPrice: input.customPrice as { trip: "oneway" | "round"; price: number } | null,
-          extras: { wait: input.wait, addons: input.addons } as Extras },
+          extras: { wait: input.wait, addons: input.addons, stops: { amount: "", count: 1 }, tolls: "" } as Extras },
         ruleFor(fare.from_place),
       );
       expect(quote.complex ? { total: null, lines: [], complex: true, printed: quote.printed } : quote)

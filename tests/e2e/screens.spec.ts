@@ -204,7 +204,9 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/?f=Borough%20Park&t=JFK");
       await more(page, "Adjust price");
       await sheet.getByLabel("One way").fill("100");
-      await sheet.getByRole("button", { name: "Add a charge" }).click();
+      await sheet.getByRole("button", { name: /^Extra charges/ }).click();
+      const options = page.getByRole("dialog", { name: "Extra charges" });
+      await options.getByRole("button", { name: /^Custom/ }).click();
       await sheet.getByLabel("Charge 1 name").fill("Toll");
       await sheet.getByLabel("Charge 1 amount").fill("7");
       await sheet.getByRole("button", { name: "Done" }).click();

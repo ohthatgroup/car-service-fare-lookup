@@ -4,12 +4,14 @@ import type { BaseRule, FareMatch } from "../fares";
 export type TripType = "oneway" | "round";
 export type Wait = { amount: string; unit: "hour" | "once"; hours: number };
 export type Addon = { name: string; amount: string };
+/** Stops on the way: a price per stop, blank until set, times how many. */
+export type Stops = { amount: string; count: number };
 /** Which price a custom price replaces: the sheet's one way or round trip, a zone fare, or the owner's rate for either trip. */
 export type PriceKey = TripType | "zone" | "rate-oneway" | "rate-round";
 export type CustomPrice = { trip: PriceKey; price: number };
 
-export type Extras = { wait: Wait; addons: Addon[] };
-export const NO_EXTRAS: Extras = { wait: { amount: "", unit: "hour", hours: 1 }, addons: [] };
+export type Extras = { wait: Wait; addons: Addon[]; stops: Stops; tolls: string };
+export const NO_EXTRAS: Extras = { wait: { amount: "", unit: "hour", hours: 1 }, addons: [], stops: { amount: "", count: 1 }, tolls: "" };
 
 export type SheetSelection = {
   match: FareMatch;
@@ -61,6 +63,13 @@ export function extrasLines(extras: Extras): QuoteLine[] {
       const hours = Math.max(1, Number(extras.wait.hours) || 1);
       lines.push({ label: "Wait (" + hours + " hr × " + money(waitAmount) + "/hr)", amount: waitAmount * hours });
     }
+  }
+  const tollAmount = parseFloat(extras.tolls);
+  if (tollAmount > 0) lines.push({ label: "Tolls", amount: tollAmount });
+  const stopAmount = parseFloat(extras.stops.amount);
+  const stopCount = Math.max(0, Math.floor(Number(extras.stops.count) || 0));
+  if (stopAmount > 0 && stopCount > 0) {
+    lines.push({ label: "Stops (" + stopCount + " × " + money(stopAmount) + ")", amount: Math.round(stopAmount * stopCount * 100) / 100 });
   }
   for (const addon of extras.addons) {
     const amount = parseFloat(addon.amount);

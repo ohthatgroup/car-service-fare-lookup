@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Close } from "./icons";
 
-type SheetProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; trailing?: ReactNode; closeLabel?: string };
+type SheetProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; trailing?: ReactNode; closeLabel?: string; fullscreen?: boolean; headerExtra?: ReactNode };
 
 /** A bottom sheet built on the native modal dialog: focus is trapped, Escape and the backdrop close it. */
-export function Sheet({ open, onClose, title, children, trailing, closeLabel = "Cancel" }: SheetProps) {
+export function Sheet({ open, onClose, title, children, trailing, closeLabel = "Cancel", fullscreen, headerExtra }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -19,7 +19,7 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={"sheet" + (fullscreen ? " sheet-fullscreen" : "")}
       tabIndex={-1}
       aria-labelledby={titleId}
       // React passes a sheet's close on to the sheets it sits in, so each answers only its own.
@@ -37,6 +37,7 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
             <h2 id={titleId} className="flex-1 truncate text-center text-headline font-semibold">{title}</h2>
             <span className="flex min-w-10 items-center justify-end">{trailing}</span>
           </div>
+          {headerExtra ? <div className="pt-3">{headerExtra}</div> : null}
         </div>
         <div className="px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1rem)]">{children}</div>
       </div>

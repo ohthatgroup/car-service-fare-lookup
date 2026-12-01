@@ -3,7 +3,7 @@ import { prefillFromJobs, rentalOn, todayNY, useLedger, type Ledger, type RateIn
 import { calcFare, calcRates, round2, type CalcResult } from "../pricing";
 
 /** What the driver typed for this route; any field left out falls back to the last job on the route. */
-export type RateDraft = Partial<RateInputs> & { waitHours?: number; tolls?: number; parking?: number; returnTolls?: number; pricing?: "trip" | "hourly" };
+export type RateDraft = Partial<RateInputs> & { waitHours?: number; tolls?: number; parking?: number; returnTolls?: number; pricing?: "trip" | "hourly"; passengerPerHr?: number };
 
 /**
  * A route's Google Maps miles and minutes (stored with the price list) as the rate's starting point: doubled on a
@@ -83,6 +83,7 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
     pricing: hourly ? ("hourly" as const) : ("trip" as const),
     miles: inputs.miles, hours: inputs.hours, waitHours: inputs.waitHours, tolls: inputs.tolls, parking: inputs.parking,
     returnMiles: inputs.returnMiles, returnHours: inputs.returnHours, returnTolls: inputs.returnTolls,
+    passengerPerHr: inputs.passengerPerHr,
   };
   const result = calcFare(trip, settings, rental, hub);
   const waited = { ...trip, waitHours: (Number(trip.waitHours) || 0) + waitHours };
