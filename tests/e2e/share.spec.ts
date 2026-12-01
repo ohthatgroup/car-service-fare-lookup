@@ -30,8 +30,23 @@ test("a driver adjusts the price, adds waiting and a toll, and shares it in one 
   const [url] = await sharedUrls();
   const code = /\/s\/v([a-f0-9]{32})$/.exec(url ?? "")?.[1];
   expect(code).toBeTruthy();
-  // The driver's own price is shared as theirs, with no sheet price behind it.
-  expect(saved.get(code ?? "")).toEqual({ from: "Borough Park", to: "JFK", round: false, amount: "$157", lines: [], basis: { source: "custom" } });
+  // The driver's own price is shared as theirs, with no sheet price behind it. Its add-ons go with it, named,
+  // though the driver didn't list them on the link.
+  expect(saved.get(code ?? "")).toEqual({
+    from: "Borough Park", to: "JFK", round: false, amount: "$157", showLines: false, basis: { source: "custom" },
+    lines: [{ label: "Base fare", amount: 90 }, { label: "Wait (1.5 hr × $40/hr)", amount: 60 }, { label: "Toll", amount: 7 }],
+  });
+
+  // The rider sees the total; the breakdown names each add-on.
+  await page.goto("/?view=shared&code=" + (code ?? ""));
+  const shared = page.getByRole("region", { name: "Price" });
+  await expect(shared).toContainText("$157");
+  await expect(shared).not.toContainText("Toll");
+  await page.getByRole("button", { name: "Price breakdown" }).click();
+  const breakdown = page.getByRole("dialog", { name: "Breakdown" });
+  await expect(breakdown).toContainText("Wait (1.5 hr × $40/hr)$60");
+  await expect(breakdown).toContainText("Toll$7");
+  await expect(breakdown).toContainText("Total$157");
 });
 
 test("the rider's link shows the fare and offers their own quote", async ({ page }) => {
@@ -42,7 +57,7 @@ test("the rider's link shows the fare and offers their own quote", async ({ page
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$145");
   await expect(price).toContainText("Round trip");
-  await expect(price).toContainText("Mini van");
+  await expect(price).toContainText("Minivan / SUV (8 passenger)");
   await page.screenshot(shot("11-shared-fare"));
 
   await page.getByRole("button", { name: "Get your own quote" }).click();

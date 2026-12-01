@@ -10,6 +10,8 @@ export const PublicFare = z.object({
     .array(z.object({ label: z.string().max(100), amount: z.number().finite() }))
     .max(16)
     .nullish(),
+  /** Whether the driver lists the lines on the fare itself; the breakdown behind (i) always names them. Older links that carry lines list them. */
+  showLines: z.boolean().nullish(),
   /** Where the base price came from, so the rider's breakdown can show how it was made. */
   basis: z
     .object({
@@ -56,4 +58,9 @@ export function offlineFareLink(origin: string, fare: PublicFare): string {
   if (fare.round) params.set("trip", "round");
   params.set("a", fare.amount);
   return origin + "/q?" + params.toString();
+}
+
+/** Older links call the larger-vehicle option "Mini van"; it shows under today's name. */
+export function lineLabel(label: string): string {
+  return label === "Mini van" ? "Minivan / SUV (8 passenger)" : label;
 }

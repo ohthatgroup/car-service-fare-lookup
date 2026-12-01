@@ -64,7 +64,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
       ) : null}
       {fare != null ? (
         <QuoteActions
-          fare={{ from, to, round: false, amount: money(fare), lines: adjust.shareBreakdown ? lines : [], basis: { source: "rate" } }}
+          fare={{ from, to, round: false, amount: money(fare), lines, showLines: adjust.shareBreakdown, basis: { source: "rate" } }}
           trip="rate-oneway"
           listPrice={own.status === "ready" ? own.result.fare : null}
           listLabel="Your rate"
