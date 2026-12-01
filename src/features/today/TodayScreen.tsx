@@ -316,7 +316,7 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
         row={<PeriodMatchRow days={totals.days} onOpen={onOpen} />}
         extra={
           <Row label="Gas receipts" detail={money(totals.receipts)}
-            subtitle={"Estimate " + money(Math.round(totals.fuelEstimate * 100) / 100)} />
+            subtitle={"Aximote " + money(Math.round(totals.aximoteFuel * 100) / 100)} />
         }
       />
       <RentalMoney rental={rental} ledger={ledger} recovered={totals.carCost} onOpen={onOpen} />
