@@ -530,7 +530,7 @@ for (const theme of ["light", "dark"] as const) {
         if (state === "all") {
           // The route, full size, then back to matching.
           await match.getByRole("button", { name: "Route" }).click();
-          const full = page.getByRole("dialog", { name: /drive$/ });
+          const full = page.getByRole("dialog", { name: /^\d{1,2}:\d{2}.* drive$/ });
           await routeDrawn(full);
           await snap(page, name("3b-route"));
           await full.getByRole("button", { name: "Close" }).click();

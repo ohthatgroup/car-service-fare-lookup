@@ -4,7 +4,8 @@ import type { LngLat } from "./route";
 function webgl(): boolean {
   try {
     const canvas = document.createElement("canvas");
-    return !!(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+    // The map library draws with WebGL 2 only.
+    return !!canvas.getContext("webgl2");
   } catch {
     return false;
   }
@@ -21,7 +22,7 @@ export function RouteMap({ points, interactive = false, className = "" }: { poin
     let remove: (() => void) | undefined;
     import("./routeMapGl").then(({ drawRoute }) => {
       if (!gone) remove = drawRoute(container, points, { interactive, onError: () => setFailed(true) });
-    }, () => setFailed(true));
+    }).catch(() => setFailed(true));
     return () => {
       gone = true;
       remove?.();
