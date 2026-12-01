@@ -1,4 +1,4 @@
-import { test as base, type Page } from "@playwright/test";
+import { test as base, type Page, type Route } from "@playwright/test";
 import catalog from "../fixtures/catalog.json";
 
 /** One price worked out by the formula, beside the sheet's (kept out of catalog.json, which the parity tests share). */
@@ -96,6 +96,12 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
   return saved;
 }
 
+/** A new driver's ledger: nothing saved yet. */
+export function emptyLedger(): Ledger {
+  const names = ["calc_configs", "calc_trips", "fl2_rentals", "fl2_jobs", "fl2_segments", "fl2_expenses", "fl2_fuel_purchases", "fl2_fuel_allocations", "fl2_payments", "fl2_reconciliations"];
+  return { tables: Object.fromEntries(names.map(name => [name, []])), writes: [] };
+}
+
 /** The owner's ledger as the database would answer it, and every row the app writes. */
 export type Ledger = {
   tables: Record<string, unknown[]>;
@@ -105,16 +111,32 @@ export type Ledger = {
 };
 
 export const OWNER_ID = "5ef9a6f2-14c6-4325-a934-e98e20110fa7";
+/** Another driver with an account of their own (made up). */
+export const DRIVER_ID = "0b6d1f3e-2c4a-4e8b-9f10-7a5c3d2e1b0a";
 
 /** Starts the app signed in as the owner: a saved Supabase session, as after Google sign-in. */
 export async function signInAsOwner(page: Page) {
+  await signInAs(page, OWNER_ID, "driver@example.com");
+}
+
+/** Starts the app signed in as any account: a saved Supabase session, as after Google sign-in. */
+export async function signInAs(page: Page, id: string, email: string) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
-  const user = { id: OWNER_ID, aud: "authenticated", role: "authenticated", email: "driver@example.com", app_metadata: { provider: "google" }, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" };
-  const token = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({ sub: OWNER_ID, email: user.email, role: "authenticated", aud: "authenticated", exp }) + ".signature";
+  const user = { id, aud: "authenticated", role: "authenticated", email, app_metadata: { provider: "google" }, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" };
+  const token = encode({ alg: "HS256", typ: "JWT" }) + "." + encode({ sub: id, email: user.email, role: "authenticated", aud: "authenticated", exp }) + ".signature";
   const session = { access_token: token, refresh_token: "refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user };
   await page.addInitScript(value => localStorage.setItem("sb-axmamofelrnewhbtkwlu-auth-token", value), JSON.stringify(session));
   await page.route("**/auth/v1/**", route => route.fulfill({ json: route.request().url().includes("/user") ? user : session }));
+}
+
+/**
+ * The Aximote proxy for the owner: their drives come in (through the deployment's key, or the one they
+ * saved in Settings), and every other request is answered by `answer`.
+ */
+export async function ownerAximote(page: Page, answer: (route: Route) => Promise<void> | void, saved = false) {
+  await page.route("**/api/aximote**", route =>
+    new URL(route.request().url()).searchParams.has("status") ? route.fulfill({ json: { connected: true, saved } }) : answer(route));
 }
 
 /** Records what the share sheet was given instead of opening it. */

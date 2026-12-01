@@ -65,7 +65,7 @@ function Lab() {
         </LabRow>
       </Section>
       <Section header="Try it" footer="Press and hold, then let go.">
-        <SwitchRow label="Mini van" detail="+$20" checked={live} onChange={setLive} />
+        <SwitchRow label="Minivan / SUV (8 passenger)" detail="+$20" checked={live} onChange={setLive} />
       </Section>
     </Screen>
   );

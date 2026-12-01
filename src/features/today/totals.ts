@@ -83,8 +83,12 @@ export function dayTotals(date: string, ledger: Ledger) {
   const fuel = ledger.allocations.filter(row => driveIds.has(row.segment_id));
   const estimated = drives.filter(drive => !fuel.some(row => row.segment_id === drive.id));
   const fuelCost = manualFuel ? manualFuel.amount : sum(fuel, row => row.allocated_cost) + sum(estimated, row => row.reported_fuel_cost);
+  // Aximote's own figure for the day's drives, whatever was typed or split from receipts: what receipts are checked against.
+  const aximoteFuel = sum(drives, drive => drive.reported_fuel_cost);
+  // Gas is known once every drive has a figure: Aximote's for the drive, or a receipt split across it. Gas typed for the day replaces both.
+  // A day's receipts can't be matched to its drives (a fill-up lasts days), so they check Aximote per rental period instead.
   const fuelConfirmed = manualFuel ? manualFuel.review_state === "confirmed"
-    : drives.length > 0 && drives.every(drive => fuel.some(row => row.segment_id === drive.id)) && fuel.every(row => row.method !== "estimated");
+    : drives.length > 0 && drives.every(drive => drive.reported_fuel_cost != null || fuel.some(row => row.segment_id === drive.id));
   const gross = sum(jobs, job => job.fare);
   const entries = workEntries(jobs, ledger.drives, ledger.rentals);
   const hours = sum(entries, entry => Math.max(0, entry.minutes)) / 60;
@@ -106,7 +110,7 @@ export function dayTotals(date: string, ledger: Ledger) {
   if (recordedWork && !fuelConfirmed) missing.push("fuel");
   if (unmatched.length) missing.push("drives");
   return {
-    date, jobs, drives, expenses, fuel, manualFuel, fuelCost, fuelConfirmed, operatingCost, gross, hours, completeTime, completeFare,
+    date, jobs, drives, expenses, fuel, manualFuel, fuelCost, aximoteFuel, fuelConfirmed, operatingCost, gross, hours, completeTime, completeFare,
     rentalKnown, recordedWork, unmatched, carCost, carEntries: entries,
     /** Always given: fares in, less gas, tolls, other costs and the car (by the hour worked, or by the day). */
     takeHome: gross - operatingCost - carCost,
@@ -166,12 +170,13 @@ export function periodTotals({ ledger, uncertain, period }: ReturnType<typeof pe
   const hours = sum(days, day => day.hours);
   const operating = sum(days, day => day.operatingCost);
   const fuelEstimate = sum(days, day => day.fuelCost);
+  const aximoteFuel = sum(days, day => day.aximoteFuel);
   // By the day, the car costs every rental day in the period, worked or not.
   const carCost = ledger.settings.carRecovery === "day" ? carCostByDay(period.start, period.end, ledger.rentals) : sum(days, day => day.carCost);
   const missing = [...new Set(days.flatMap(day => day.missing))];
   if (uncertain) missing.push("times");
   return {
-    jobs: completed, days, gross, hours, operating, fuelEstimate, carCost,
+    jobs: completed, days, gross, hours, operating, fuelEstimate, aximoteFuel, carCost,
     completeTime: !uncertain && completed.every(job => job.working_minutes != null),
     completeFare: completed.every(job => job.fare != null),
     rentalKnown: days.every(day => day.rentalKnown),

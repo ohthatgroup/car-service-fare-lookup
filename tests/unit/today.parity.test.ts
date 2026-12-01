@@ -11,6 +11,17 @@ const ledger = Ledger.parse({ settings: {}, rentals: fixture.rentals, jobs: fixt
 const ids = (rows: { id: string }[]) => rows.map(row => row.id).sort();
 const close = (value: number | null) => (value == null ? null : Math.round(value * 1e6) / 1e6);
 
+describe("gas", () => {
+  test("is known from Aximote's figure for each drive, and missing for a drive without one", () => {
+    const day = dayTotals("2026-11-24", ledger);
+    expect(day.missing).not.toContain("fuel");
+    const [drive] = day.drives;
+    if (!drive) throw new Error("fixture day has no drives");
+    const without = { ...ledger, allocations: [], drives: ledger.drives.map(row => (row.id === drive.id ? { ...row, reported_fuel_cost: null } : row)) };
+    expect(dayTotals("2026-11-24", without).missing).toContain("fuel");
+  });
+});
+
 describe("a day adds up as in the old app", () => {
   test.each(legacy.days.map(day => [day.date, day.result] as const))("%s", (date, old) => {
     const day = dayTotals(date, ledger);
@@ -18,8 +29,10 @@ describe("a day adds up as in the old app", () => {
       jobs: ids(day.jobs), drives: ids(day.drives), expenses: ids(day.expenses), fuelCost: close(day.fuelCost), fuelConfirmed: day.fuelConfirmed,
       operatingCost: close(day.operatingCost), gross: day.gross, hours: close(day.hours), completeTime: day.completeTime, completeFare: day.completeFare,
       rentalKnown: day.rentalKnown, recordedWork: day.recordedWork, rent: close(day.carCost), miles: close(day.miles),
-    }).toEqual({ ...old, fuelCost: close(old.fuelCost), operatingCost: close(old.operatingCost), hours: close(old.hours), rent: close(old.rent), miles: close(old.miles) });
-    // The one deliberate change: take-home is always given.
+    }).toEqual({ ...old, fuelCost: close(old.fuelCost), operatingCost: close(old.operatingCost), hours: close(old.hours), rent: close(old.rent), miles: close(old.miles),
+      // Changed on purpose: Aximote's gas for each drive counts as known (the old app called it confirmed only once a receipt was split across it).
+      fuelConfirmed: old.fuelConfirmed || (!day.manualFuel && day.drives.length > 0 && day.drives.every(drive => drive.reported_fuel_cost != null)) });
+    // Also on purpose: take-home is always given.
     expect(close(day.takeHome)).toBe(close(old.gross - old.operatingCost - old.rent));
   });
 });

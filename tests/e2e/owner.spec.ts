@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, period, ownerAximote, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 /** A small JPEG that CI prints for review, like the screen walk's. */
@@ -253,7 +253,7 @@ test("new drives from Aximote save on their own, then match to the job they ende
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+  await ownerAximote(page, route => route.fulfill({ json: { trips: [
     { source_key: "api:v1:a", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:15:00Z", distance_mi: 3, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
     { source_key: "api:v1:b", started_at: "2026-11-26T13:20:00Z", ended_at: "2026-11-26T14:00:00Z", distance_mi: 18, duration_minutes: 40, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
     { source_key: "api:v1:c", started_at: "2026-11-26T17:00:00Z", ended_at: "2026-11-26T17:30:00Z", distance_mi: 12, duration_minutes: 30, fuel_gallons: 1, origin: "Jamaica", destination: "Brooklyn" },

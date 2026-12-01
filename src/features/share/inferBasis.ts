@@ -1,5 +1,6 @@
 import { plainPrice } from "../../lib/money";
 import type { Catalog } from "../fares";
+import { airportFee, MINIVAN, miniVanAddition, type QuoteLine } from "../pricing";
 import type { PublicFare } from "./publicFare";
 
 type Basis = NonNullable<PublicFare["basis"]>;
@@ -43,4 +44,27 @@ function zoneOf(fare: PublicFare, catalog: Catalog): number | null | undefined {
   if (!grid || !cell) return undefined;
   const [row, col] = cell.split(" × ");
   return row && col ? plainPrice(grid.price(row, col)) : null;
+}
+
+/**
+ * A link shared without its lines still names what was added to the price: the larger vehicle or the airport
+ * pickup when the difference is exactly what the price list adds for them on this route, else the driver's add-ons.
+ */
+export function inferAddOns(fare: PublicFare, basis: Basis | null, catalog: Catalog | undefined): QuoteLine[] | null {
+  if (fare.lines?.length || !catalog || !basis || basis.price == null) return null;
+  const total = plainPrice(fare.amount);
+  if (total == null) return null;
+  const gap = Math.round((total - basis.price) * 100) / 100;
+  if (gap <= 0) return null;
+  const match = fare.from && fare.to && basis.source !== "zone" ? catalog.findFare(fare.from, fare.to) : null;
+  const rule = match ? catalog.rulesByBase.get(match.fare.from_place) : undefined;
+  const minivan = match ? miniVanAddition(plainPrice(match.fare.price), rule, fare.round ? "round" : "oneway") : null;
+  const airport = match && match.fare.category === "Airports" && match.reversed ? airportFee(rule) : null;
+  const options: QuoteLine[][] = [
+    ...(minivan != null ? [[{ label: MINIVAN, amount: minivan }]] : []),
+    ...(airport != null ? [[{ label: "Airport pickup", amount: airport }]] : []),
+    ...(minivan != null && airport != null ? [[{ label: "Airport pickup", amount: airport }, { label: MINIVAN, amount: minivan }]] : []),
+  ];
+  const named = options.find(lines => Math.abs(lines.reduce((sum, line) => sum + line.amount, 0) - gap) < 0.005);
+  return named ?? [{ label: "Driver's add-ons", amount: gap }];
 }

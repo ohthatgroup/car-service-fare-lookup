@@ -15,7 +15,12 @@ export type Layer =
   | { kind: "match"; date: string; driveId: string | null; all: boolean }
   | { kind: "closeout"; date: string }
   | { kind: "transactions"; title: string; start: string | null; end: string | null }
-  | { kind: "rentalPayments"; rentalId: string };
+  | { kind: "rentalPayments"; rentalId: string }
+  /** The jobs behind one flag, such as every job missing its fare. */
+  | { kind: "jobs"; title: string; ids: string[] }
+  /** The days behind one flag: drives to match, or gas to enter. */
+  | { kind: "days"; title: string; open: "fuel" | "drives"; days: { date: string; detail: string }[] }
+  | { kind: "rental" };
 
 export type Open = (layer: Layer) => void;
 
