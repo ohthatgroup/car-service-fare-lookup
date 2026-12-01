@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, period, ownerAximote, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 /** A small JPEG that CI prints for review, like the screen walk's. */
@@ -79,7 +79,7 @@ test("on a route the sheet doesn't list, the owner's own price replaces their ra
   await page.getByRole("button", { name: "Add miles and time" }).click();
   const rate = page.getByRole("dialog", { name: "Your rate" });
   await rate.getByLabel("Miles").first().fill("120");
-  await rate.getByLabel("Drive time").first().fill("150");
+  await rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes").fill("150");
   await rate.getByRole("button", { name: "Done" }).click();
 
   await more(page, "Adjust price");
@@ -106,12 +106,28 @@ test("on a route with no past job, the owner adds miles and time", async ({ page
   await page.getByRole("button", { name: /Add miles and time/ }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").fill("20");
-  await sheet.getByLabel("Drive time").fill("60");
+  await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Hours").fill("1");
   await sheet.getByRole("button", { name: "Done" }).click();
 
   // An hour at $55.50 and 20 miles of fuel, rounded to $5: $60. Picked once entered.
   await expect(page.getByRole("radio", { name: /Your rate\s*\$60/ })).toBeChecked();
   await expect(page.getByRole("region", { name: "Price" })).toContainText("One way · your rate");
+});
+
+test("a route with Google Maps miles and time starts the rate from them", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/?f=Monroe&t=Greenpoint");
+  await expect(page.getByRole("button", { name: /Add miles and time/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await expect(sheet.getByLabel("Miles").first()).toHaveValue("92");
+  // 100 minutes, as hours and minutes.
+  const time = sheet.getByRole("group", { name: "Drive time" }).first();
+  await expect(time.getByLabel("Hours")).toHaveValue("1");
+  await expect(time.getByLabel("Minutes")).toHaveValue("40");
+  await expect(sheet.getByLabel("Tolls").first()).toHaveValue("14.79");
 });
 
 test("signed out, there is no rate beside the sheet price", async ({ mocked: page }) => {
@@ -169,7 +185,8 @@ test("a route the sheet doesn't list still gets the owner's rate", async ({ page
   await page.getByRole("button", { name: "Add miles and time" }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").first().fill("120");
-  await sheet.getByLabel("Drive time").first().fill("150");
+  await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Hours").fill("2");
+  await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes").fill("30");
   await sheet.getByRole("button", { name: "Done" }).click();
 
   const price = page.getByRole("region", { name: "Price" });
@@ -236,7 +253,7 @@ test("new drives from Aximote save on their own, then match to the job they ende
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+  await ownerAximote(page, route => route.fulfill({ json: { trips: [
     { source_key: "api:v1:a", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:15:00Z", distance_mi: 3, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
     { source_key: "api:v1:b", started_at: "2026-11-26T13:20:00Z", ended_at: "2026-11-26T14:00:00Z", distance_mi: 18, duration_minutes: 40, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
     { source_key: "api:v1:c", started_at: "2026-11-26T17:00:00Z", ended_at: "2026-11-26T17:30:00Z", distance_mi: 12, duration_minutes: 30, fuel_gallons: 1, origin: "Jamaica", destination: "Brooklyn" },
@@ -374,7 +391,11 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   // $55.50 an hour plus 20 miles of gas at $0.278: $61.06 an hour.
   await sheet.getByLabel("Miles an hour").fill("20");
   await expect(sheet).toContainText("$61.06");
-  await sheet.getByLabel("Job time").fill("120");
+  // The last job on the route took 1 hr 30 min; 2 hours replaces both.
+  const jobTime = sheet.getByRole("group", { name: "Job time" });
+  await expect(jobTime.getByLabel("Minutes")).toHaveValue("30");
+  await jobTime.getByLabel("Hours").fill("2");
+  await jobTime.getByLabel("Minutes").fill("0");
   await page.screenshot(shot("13-owner-hourly"));
   await sheet.getByRole("button", { name: "Done" }).click();
   const price = page.getByRole("region", { name: "Price" });
@@ -382,3 +403,41 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   await expect(price).toContainText("by the hour");
   await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ hourlyMiles: 20 }) });
 });
+
+test("an alias added in Place aliases finds the place, and a removed one stops", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Place aliases" }).click();
+  const list = page.getByRole("dialog", { name: "Place aliases" });
+  await list.getByRole("searchbox", { name: "Search places" }).fill("kennedy");
+  await list.getByRole("button", { name: /^JFK/ }).click();
+  const place = page.getByRole("dialog", { name: "JFK" });
+  await expect(place.getByRole("button", { name: "Kennedy Airport" })).toBeVisible();
+
+  await place.getByRole("button", { name: "Add alias" }).click();
+  const added = page.getByRole("dialog", { name: "New alias" });
+  await added.getByLabel("Alias").fill("Idlewild");
+  await added.getByRole("button", { name: "Done" }).click();
+  await expect(added).toBeHidden();
+  await expect(place.getByRole("button", { name: "Idlewild" })).toBeVisible();
+
+  await place.getByRole("button", { name: "Kennedy Airport" }).click();
+  await page.getByRole("dialog", { name: "Alias", exact: true }).getByRole("button", { name: "Delete alias" }).click();
+  await expect(place.getByRole("button", { name: "Kennedy Airport" })).toHaveCount(0);
+
+  // Straight to the quote screen, as the tab bar does.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: "Quote" }).click();
+  await page.getByRole("button", { name: /Pickup/ }).click();
+  await page.getByRole("dialog", { name: "Pickup" }).getByRole("button", { name: "Borough Park" }).click();
+  const dropoff = page.getByRole("dialog", { name: "Drop-off" });
+  const search = dropoff.getByRole("searchbox");
+  await search.fill("Idlewild");
+  await expect(dropoff.getByRole("button", { name: /JFK/ })).toBeVisible();
+  await search.fill("Kennedy Airport");
+  await expect(dropoff.getByRole("button", { name: /JFK/ })).toHaveCount(0);
+});
+

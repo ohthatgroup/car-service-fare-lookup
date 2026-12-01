@@ -1,4 +1,4 @@
-import { expect, mockDatabase, period, signInAsOwner, test, type Ledger } from "./fixtures";
+import { expect, mockDatabase, period, ownerAximote, signInAsOwner, test, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -47,8 +47,10 @@ test("the owner fixes a logged job: fare, time, drives, a toll, a payment, and a
   const edit = page.getByRole("dialog", { name: "Edit job" });
   await edit.getByLabel("Fare").fill("95");
   await edit.getByText(/Brooklyn → Brooklyn/).click();
-  await expect(edit.getByLabel("Driving")).toHaveValue("60");
-  await edit.getByLabel("Waiting").fill("10");
+  const driving = edit.getByRole("group", { name: "Driving" });
+  await expect(driving.getByLabel("Hours")).toHaveValue("1");
+  await expect(driving.getByLabel("Minutes")).toHaveValue("0");
+  await edit.getByRole("group", { name: "Waiting" }).getByLabel("Minutes").fill("10");
   await expect(edit).toContainText("1 hr 10 min");
   await page.screenshot(shot("51-job-edit"));
   await edit.getByRole("button", { name: "Save" }).click();
@@ -101,7 +103,7 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [] } }));
+  await ownerAximote(page, route => route.fulfill({ json: { trips: [] } }));
   await page.goto("/today");
 
   await page.getByRole("button", { name: "Add" }).click();
@@ -130,7 +132,7 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   await page.getByRole("menuitem", { name: "Add a drive" }).click();
   const added = page.getByRole("dialog", { name: "Add a drive" });
   await added.getByLabel("Miles").fill("5");
-  await added.getByLabel("Time").fill("12");
+  await added.getByRole("group", { name: "Time" }).getByLabel("Minutes").fill("12");
   await added.getByLabel("Kind").selectOption({ label: "Other work driving" });
   await added.getByRole("button", { name: "Save" }).click();
   await expect(added).toBeHidden();
@@ -144,7 +146,7 @@ test("matching says what went wrong where it happened, and every kind chip is a 
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  await page.route("**/api/aximote**", route => route.fulfill({ status: 502, json: { error: "Aximote didn’t answer" } }));
+  await ownerAximote(page, route => route.fulfill({ status: 502, json: { error: "Aximote didn’t answer" } }));
   await page.goto("/today");
 
   await page.getByRole("button", { name: "Add" }).click();
@@ -182,7 +184,7 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
   // Aximote's own record of the day: the same two drives the ledger has.
-  await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+  await ownerAximote(page, route => route.fulfill({ json: { trips: [
     { source_key: "api:v1:a", started_at: "2026-11-26T13:30:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 3.1, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
     { source_key: "api:v1:b", started_at: "2026-11-26T14:00:00Z", ended_at: "2026-11-26T14:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
   ] } }));

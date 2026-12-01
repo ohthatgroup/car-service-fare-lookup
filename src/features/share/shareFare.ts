@@ -1,5 +1,5 @@
 import { supabase } from "../../lib/supabase";
-import { fareLinkFor, newFareCode, offlineFareLink, type PublicFare } from "./publicFare";
+import { fareLinkFor, fitForSharing, newFareCode, offlineFareLink, type PublicFare } from "./publicFare";
 
 export type ShareResult = "shared" | "copied" | "cancelled";
 
@@ -8,7 +8,8 @@ export type ShareResult = "shared" | "copied" | "cancelled";
  * Safari only opens the share sheet straight from a tap, so nothing is awaited before navigator.share.
  * With no signal, the link carries the route and price itself instead of a saved code.
  */
-export async function shareFare(fare: PublicFare, origin = window.location.origin): Promise<ShareResult> {
+export async function shareFare(shared: PublicFare, origin = window.location.origin): Promise<ShareResult> {
+  const fare = fitForSharing(shared);
   const online = navigator.onLine;
   const code = newFareCode();
   const url = online ? fareLinkFor(origin, code) : offlineFareLink(origin, fare);

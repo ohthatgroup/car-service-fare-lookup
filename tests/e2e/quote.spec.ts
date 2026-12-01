@@ -26,7 +26,7 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
 
   await page.getByRole("switch", { name: "Round trip" }).check();
   await expect(price).toContainText("$130");
-  await page.getByRole("switch", { name: /Mini van/ }).check();
+  await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
   await expect(price).toContainText("$145");
   await expect(page).toHaveURL(/trip=round/);
   await expect(page).toHaveURL(/mv=1/);
@@ -43,7 +43,7 @@ test("a price worked out by the formula says so", async ({ mocked: page }) => {
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
   await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round&mv=1");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
-  await expect(page.getByRole("switch", { name: /Mini van/ })).toBeChecked();
+  await expect(page.getByRole("switch", { name: /Minivan \/ SUV/ })).toBeChecked();
 });
 
 test("swapping the stops keeps the round trip", async ({ mocked: page }) => {

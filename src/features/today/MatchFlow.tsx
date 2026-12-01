@@ -3,7 +3,7 @@ import { useState } from "react";
 import { money } from "../../lib/money";
 import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Section, Sheet } from "../../ui";
 import type { DriveRow, JobRow, Ledger } from "../ledger";
-import { fetchTrips } from "./aximote";
+import { fetchTrips, useAximote } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
 import { clockLabel, dayLabel, driveFacts, shortHours } from "./format";
 import { route } from "./JobSheet";
@@ -45,14 +45,15 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
   const queryClient = useQueryClient();
   // Saves against a ledger fresh from the server, so a drive saved a moment ago isn't sent twice.
   const refreshing = useIsFetching({ queryKey: ["ledger"] }) > 0;
+  const aximote = useAximote();
   const sync = useQuery({
-    queryKey: ["drive-sync", date],
+    queryKey: ["drive-sync", userId, date],
     queryFn: async () => {
       const added = await saveTrips(await fetchTrips(date), date, ledger, userId);
       if (added) await queryClient.invalidateQueries({ queryKey: ["ledger"] });
       return added;
     },
-    enabled: !refreshing, staleTime: 60_000, retry: false,
+    enabled: aximote.connected && !refreshing, staleTime: 60_000, retry: false,
   });
   // Jobs opened or closed by hand; the job a drive was just matched to opens on its own, so it's seen landing there.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});

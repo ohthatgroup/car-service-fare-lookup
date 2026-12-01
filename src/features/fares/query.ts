@@ -21,9 +21,10 @@ export async function fetchCatalog(): Promise<CatalogData> {
  * The fare sheet. Cached on the phone (see app/queryClient.ts), so quotes work with no signal;
  * refreshed in the background whenever there is signal.
  */
-export function useCatalog() {
+export function useCatalog({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["catalog"],
+    enabled,
     queryFn: fetchCatalog,
     select: buildCatalog,
     staleTime: 10 * 60 * 1000,

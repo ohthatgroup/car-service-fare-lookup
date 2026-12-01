@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Row, Section } from "../../ui";
 import { signIn, signOut, useAccount } from "./session";
 
-/** Sign-in for the driver who owns the ledger. Everyone else keeps the price list as it is. */
+/** The signed-in driver's account in Settings, with sign-out. Someone signed out signs in from the card in About these prices. */
 export function AccountSection() {
   const account = useAccount();
   const queryClient = useQueryClient();
@@ -29,7 +29,10 @@ export function AccountSection() {
       <Row
         label="Sign out"
         danger
-        onClick={() => void signOut().finally(() => queryClient.removeQueries({ queryKey: ["ledger"] }))}
+        onClick={() => void signOut().finally(() => {
+          // What this driver kept on the phone goes with them.
+          for (const key of ["ledger", "aximote-status", "aximote", "drive-sync"]) queryClient.removeQueries({ queryKey: [key] });
+        })}
       />
     </Section>
   );

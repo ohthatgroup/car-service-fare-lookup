@@ -13,8 +13,13 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      // Registered by src/app/updates.ts, which also looks for new versions and reloads only when the app is free.
+      injectRegister: false,
       // The app shell and fonts work with no signal; data comes from the persisted query cache.
       workbox: {
+        // A new version takes over open pages at once; updates.ts reloads them when the driver isn't mid-task.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/s\//, /^\/q$/, /^\/ogimg/, /^\/privacy\.html$/],

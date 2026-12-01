@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
+import { DRIVER_ID, emptyLedger, expect, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -37,19 +37,52 @@ for (const theme of ["light", "dark"] as const) {
       // Small JPEGs at CSS pixels, so CI can print them into its log for review (artifact downloads aren't reachable everywhere).
       await page.screenshot({ path: `test-results/screens/review/${theme}-${name}.jpg`, fullPage, type: "jpeg", quality: 80, scale: "css" });
     };
-    const owner = async (page: Page, extra: Record<string, unknown> = {}) => {
+    const owner = async (page: Page, extra: Record<string, unknown> = {}, edit?: (data: Ledger) => void) => {
       await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
-      await mockDatabase(page, new Map(), ledger(extra));
+      const data = ledger(extra);
+      edit?.(data);
+      await mockDatabase(page, new Map(), data);
       await signInAsOwner(page);
       await page.route("**/www.hebcal.com/**", route => route.abort());
       // Aximote's day: the drives already saved from it, and one new one.
-      await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+      await ownerAximote(page, route => route.fulfill({ json: { trips: [
         { source_key: "api:v1:1", started_at: "2026-11-24T13:05:00Z", ended_at: "2026-11-24T13:50:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
         { source_key: "api:2", started_at: "2026-11-24T14:00:00Z", ended_at: "2026-11-24T14:20:00Z", distance_mi: 5, duration_minutes: 20, fuel_gallons: 0.4, origin: "JFK", destination: "JFK" },
         { source_key: "api:v1:7", started_at: "2026-11-24T20:00:00Z", ended_at: "2026-11-24T20:12:00Z", distance_mi: 4, duration_minutes: 12, fuel_gallons: 0.3, origin: null, destination: null },
         { source_key: "api:v1:x", started_at: "2026-11-24T19:00:00Z", ended_at: "2026-11-24T19:25:00Z", distance_mi: 6.2, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" },
       ] } }));
     };
+
+    test("another driver's own account", async ({ page }) => {
+      // Signed out: the invite in About these prices.
+      await mockDatabase(page);
+      await page.goto("/");
+      await page.getByRole("button", { name: "About these prices" }).click();
+      await expect(page.getByRole("region", { name: "Your own account" })).toBeVisible();
+      await snap(page, "40-signed-out-account-card");
+    });
+
+    test("another driver signed in", async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
+      await mockDatabase(page, new Map(), emptyLedger());
+      await signInAs(page, DRIVER_ID, "other.driver@example.com");
+      await page.route("**/www.hebcal.com/**", route => route.abort());
+      await page.route("**/api/aximote**", route => route.fulfill({ json: { connected: false } }));
+      await page.goto("/today");
+      await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+      await snap(page, "41-driver-today");
+      await page.getByRole("link", { name: "Settings" }).click();
+      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
+      await snap(page, "42-driver-settings", true);
+      await page.getByRole("button", { name: /^Aximote/ }).click();
+      await expect(page.getByRole("dialog", { name: "Aximote" })).toBeVisible();
+      await snap(page, "43-driver-connect-aximote");
+      await page.getByRole("dialog", { name: "Aximote" }).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("link", { name: "Quote" }).click();
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+      await snap(page, "44-driver-quote");
+    });
 
     test("public screens", async ({ mocked: page }) => {
       await page.goto("/");
@@ -71,7 +104,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await page.getByRole("switch", { name: "Round trip" }).check();
-      await page.getByRole("switch", { name: /Mini van/ }).check();
+      await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
       await snap(page, "05-price-options");
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
@@ -114,7 +147,8 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Price breakdown" }).click();
       const sheet = page.getByRole("dialog", { name: "Breakdown" });
       await expect(sheet).toContainText("Price sheet");
-      await expect(sheet).toContainText("Mini van");
+      // An older link's "Mini van" shows under today's name.
+      await expect(sheet).toContainText("Minivan / SUV (8 passenger)");
       await snap(page, "12b-shared-breakdown-sheet");
 
       // A formula price, part by part (test data).
@@ -129,6 +163,28 @@ for (const theme of ["light", "dark"] as const) {
       await expect(parts).toContainText("Round trip × 1.5");
       await expect(parts).toContainText("−$0.13");
       await snap(page, "12c-shared-breakdown-formula");
+
+      // A fare shared without its source (an older link): found the other way round on the price list.
+      const older = "00112233445566778899aabbccddeeff";
+      saved.set(older, { from: "JFK", to: "Monsey", round: false, amount: "$165", lines: [], vehicle: { name: "Suburban LT", photo: null } });
+      await page.goto("/?view=shared&code=" + older);
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$165");
+      await page.getByRole("button", { name: "Price breakdown" }).click();
+      const found = page.getByRole("dialog", { name: "Breakdown" });
+      await expect(found).toContainText("Price sheet");
+      await expect(found.getByText("One way")).toBeVisible();
+      await snap(page, "12d-shared-breakdown-older-link");
+
+      // An older link that didn't carry its add-ons: the $10 is what the price list adds for the larger vehicle.
+      const unnamed = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+      saved.set(unnamed, { from: "Borough Park", to: "JFK", round: false, amount: "$95", lines: [], basis: { source: "sheet", price: 85 } });
+      await page.goto("/?view=shared&code=" + unnamed);
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$95");
+      await page.getByRole("button", { name: "Price breakdown" }).click();
+      const named = page.getByRole("dialog", { name: "Breakdown" });
+      await expect(named).toContainText("Minivan / SUV (8 passenger)$10");
+      await expect(named).not.toContainText("Add-ons");
+      await snap(page, "12e-shared-breakdown-named-add-on");
     });
 
     test("owner adjusts the price", async ({ page }) => {
@@ -160,7 +216,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Add miles and time" }).click();
       const rate = page.getByRole("dialog", { name: "Your rate" });
       await rate.getByLabel("Miles").first().fill("120");
-      await rate.getByLabel("Drive time").first().fill("150");
+      await rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes").fill("150");
       await rate.getByRole("button", { name: "Done" }).click();
       await expect(rate).toBeHidden();
       await more(page, "Adjust price");
@@ -168,6 +224,69 @@ for (const theme of ["light", "dark"] as const) {
       await sheet.getByRole("button", { name: "Done" }).click();
       await expect(sheet).toBeHidden();
       await snap(page, "24d-adjust-unlisted-price");
+    });
+
+    test("owner place aliases", async ({ page }) => {
+      await owner(page);
+      await page.goto("/settings");
+      await page.getByRole("button", { name: "Place aliases" }).click();
+      const list = page.getByRole("dialog", { name: "Place aliases" });
+      await expect(list.getByRole("button", { name: /^Borough Park/ })).toBeVisible();
+      await snap(page, "27-place-aliases");
+      await list.getByRole("button", { name: /^Borough Park/ }).click();
+      const place = page.getByRole("dialog", { name: "Borough Park" });
+      await expect(place.getByRole("button", { name: "Boro", exact: true })).toBeVisible();
+      await snap(page, "27b-place-aliases-place");
+      await place.getByRole("button", { name: "Boro", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Alias", exact: true })).toBeVisible();
+      await snap(page, "27c-alias-edit");
+
+      // Search finds a place by any of its names, in the list and on the quote screen.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await list.getByRole("searchbox", { name: "Search places" }).fill("kennedy");
+      await expect(list.getByRole("button", { name: /^JFK/ })).toBeVisible();
+      await snap(page, "27d-search-by-alias");
+      await page.goto("/");
+      await page.getByRole("button", { name: /Pickup/ }).click();
+      const pickup = page.getByRole("dialog", { name: "Pickup" });
+      await pickup.getByRole("searchbox").fill("Boro");
+      await expect(pickup.getByRole("button", { name: /Borough Park/ }).first()).toBeVisible();
+      await snap(page, "27e-quote-finds-alias");
+    });
+
+    test("owner rate from Google Maps miles and time", async ({ page }) => {
+      await owner(page);
+      // No past job on the route: the rate starts from the miles and minutes stored with the price.
+      await page.goto("/?f=Monroe&t=Greenpoint");
+      await expect(page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate\s*\$/ })).toBeVisible();
+      await snap(page, "26-rate-from-maps");
+      await more(page, "Edit miles and time");
+      const rate = page.getByRole("dialog", { name: "Your rate" });
+      await expect(rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes")).toHaveValue("40");
+      await snap(page, "26b-rate-sheet-hours-minutes");
+
+      await rate.getByRole("button", { name: "Done" }).click();
+      await expect(rate).toBeHidden();
+      await more(page, "Log job");
+      const log = page.getByRole("dialog", { name: "Log job" });
+      await expect(log.getByRole("group", { name: "Working time" })).toBeVisible();
+      await snap(page, "26c-log-job-hours-minutes");
+    });
+
+    test("a drive with no gas figure", async ({ page }) => {
+      await owner(page, {}, data => {
+        data.tables.fl2_fuel_allocations = [];
+        const [drive] = data.tables.fl2_segments ?? [];
+        if (drive) (drive as { reported_fuel_cost: number | null }).reported_fuel_cost = null;
+      });
+      await page.goto("/today");
+      await period(page, "Rental period");
+      await expect(page.getByRole("list", { name: "Estimated because" }).getByRole("button", { name: "No gas" })).toBeVisible();
+      await snap(page, "32c-no-gas");
+      await page.getByRole("button", { name: "No gas" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await snap(page, "32c-fix-gas");
     });
 
     test("car recovery by the day", async ({ page }) => {
@@ -249,8 +368,25 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("menuitemradio", { name: "Week" }).click();
       await snap(page, "31-today-week");
       await period(page, "Rental period");
+      // Drives to match keep their own row in every period, and each flag on the result opens its fix.
+      const matchRow = page.getByRole("button", { name: /^Match drives, \d+$/ });
+      await expect(matchRow).toBeVisible();
+      await expect(page.getByRole("list", { name: "Estimated because" }).getByRole("button", { name: "Fare missing" })).toBeVisible();
       await snap(page, "32-today-rental");
       await snap(page, "32-today-rental-full", true);
+      await page.getByRole("button", { name: "Fare missing" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await snap(page, "32b-fix-fare");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      // Aximote's gas counts as known: no gas flag while every drive has a figure, and the receipts check it.
+      await expect(page.getByRole("button", { name: /^Gas estimated|^No gas/ })).toHaveCount(0);
+      await expect(page.getByText(/^Aximote \$/)).toBeVisible();
+      await matchRow.click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await snap(page, "32d-fix-drives");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       // The rental card in the middle of the screen, clear of the tab bar.
       await page.getByRole("button", { name: /recovered/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
       await snap(page, "32a-today-rental-card");
@@ -335,7 +471,7 @@ for (const theme of ["light", "dark"] as const) {
         await mockDatabase(page, new Map(), day);
         await signInAsOwner(page);
         await page.route("**/www.hebcal.com/**", route => route.abort());
-        await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+        await ownerAximote(page, route => route.fulfill({ json: { trips: [
           { source_key: "api:v1:m1", started_at: "2026-11-26T12:40:00Z", ended_at: "2026-11-26T12:55:00Z", distance_mi: 3.2, duration_minutes: 15, fuel_gallons: 0.25, origin: "Borough Park", destination: "Borough Park" },
           { source_key: "api:v1:m2", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
           { source_key: "api:v1:m3", started_at: "2026-11-26T14:30:00Z", ended_at: "2026-11-26T15:20:00Z", distance_mi: 16.1, duration_minutes: 50, fuel_gallons: 1.3, origin: "JFK", destination: "Williamsburg" },
@@ -399,9 +535,10 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       await page.goto("/settings");
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await snap(page, "40-settings");
       await snap(page, "40-settings-full", true);
-      for (const [row, dialog, name] of [[/^Rates/, "Rates", "41-rates"], [/^Where you work/, "Where you work", "42-zones"], [/^Vehicle/, "Vehicle", "43-vehicle"], [/^Add rental period/, "New rental period", "44-rental"]] as const) {
+      for (const [row, dialog, name] of [[/^Rates/, "Rates", "41-rates"], [/^Where you work/, "Where you work", "42-zones"], [/^Vehicle/, "Vehicle", "43-vehicle"], [/^Add rental period/, "New rental period", "44-rental"], [/^Aximote/, "Aximote", "45-owner-aximote"]] as const) {
         await page.goto("/settings");
         await page.getByRole("button", { name: row }).click();
         await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();

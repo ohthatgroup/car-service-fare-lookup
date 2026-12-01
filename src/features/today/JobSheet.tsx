@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { cleanMoney, cleanNumber, MoneyField, MoreMenu, NumberField, Row, Section, Sheet, SwitchRow, type MenuItem } from "../../ui";
+import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Sheet, SwitchRow, type MenuItem } from "../../ui";
 import { edits, todayNY, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
 import { dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
 import { hasElapsedTime, isCarTrip, jobDrives } from "./totals";
@@ -131,8 +131,8 @@ export function JobEditSheet({ job, ledger, hasPayment, onClose }: { job: JobRow
         {!hasPayment ? <SwitchRow label="Paid" checked={paid} onChange={setPaid} /> : null}
       </Section>
       <Section footer={edit.problem ?? undefined}>
-        <NumberField label="Driving" unit="min" value={driving} onChange={value => setDriving(cleanNumber(value))} />
-        <NumberField label="Waiting" unit="min" value={waiting} onChange={value => setWaiting(cleanNumber(value))} />
+        <DurationField label="Driving" value={driving} onChange={setDriving} />
+        <DurationField label="Waiting" value={waiting} onChange={setWaiting} />
         <Row label="Working time" detail={hoursLabel(total / 60)} />
       </Section>
       {choices.length ? (

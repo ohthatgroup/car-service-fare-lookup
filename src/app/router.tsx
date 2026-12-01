@@ -33,7 +33,7 @@ const todayRoute = createRoute({
     const search = todayRoute.useSearch();
     const navigate = useNavigate({ from: "/today" });
     if (account.status === "loading") return null;
-    if (account.status !== "signedIn" || !account.owner) return <Navigate to="/" replace />;
+    if (account.status !== "signedIn") return <Navigate to="/" replace />;
     return <TodayScreen search={search} onSearch={next => void navigate({ search: next, replace: true })} />;
   },
 });
@@ -79,7 +79,7 @@ const settingsRoute = createRoute({
   component: function SettingsRoute() {
     const account = useAccount();
     if (account.status === "loading") return null;
-    if (account.status !== "signedIn" || !account.owner) return <Navigate to="/" replace />;
+    if (account.status !== "signedIn") return <Navigate to="/" replace />;
     return <SettingsScreen />;
   },
 });

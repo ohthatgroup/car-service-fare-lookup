@@ -33,12 +33,12 @@ function send(userId: string, onSent: () => void) {
 
 /**
  * Jobs logged on the phone go out at once when there is signal, and otherwise when signal comes back or
- * the app is opened again. Only the signed-in owner's entries are sent.
+ * the app is opened again. Only the signed-in driver's own entries are sent.
  */
 export function useOutbox() {
   const account = useAccount();
   const queryClient = useQueryClient();
-  const userId = account.status === "signedIn" && account.owner ? account.userId : null;
+  const userId = account.status === "signedIn" ? account.userId : null;
   const raw = useSyncExternalStore(
     listener => {
       listeners.add(listener);

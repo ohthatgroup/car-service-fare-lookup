@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { MoneyField, NumberField, Row, Section, Segmented, Sheet } from "../../ui";
+import { DurationField, MoneyField, NumberField, Row, Section, Segmented, Sheet } from "../../ui";
 import { useSaveSettings } from "../ledger";
 import type { calcRates } from "../pricing";
 import type { RateDraft } from "./ownRate";
@@ -64,15 +64,15 @@ export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onCh
       ) : null}
       <Section header={round && !hourly ? "Both ways, with the passenger" : "With the passenger"}>
         {hourly ? null : <NumberField label="Miles" unit="mi" {...field("miles")} />}
-        <NumberField label={hourly ? "Job time" : "Drive time"} unit="min" {...field("minutes")} />
-        <NumberField label="Waiting" unit="min" {...field("wait")} />
+        <DurationField label={hourly ? "Job time" : "Drive time"} {...field("minutes")} />
+        <DurationField label="Waiting" {...field("wait")} />
         <MoneyField label="Tolls" {...field("tolls")} />
         <MoneyField label="Parking" {...field("parking")} />
       </Section>
       {endsAtHub ? null : (
         <Section header="Drive back, empty">
           <NumberField label="Miles" unit="mi" {...field("returnMiles")} />
-          <NumberField label="Drive time" unit="min" {...field("returnMinutes")} />
+          <DurationField label="Drive time" {...field("returnMinutes")} />
           <MoneyField label="Tolls" {...field("returnTolls")} />
         </Section>
       )}

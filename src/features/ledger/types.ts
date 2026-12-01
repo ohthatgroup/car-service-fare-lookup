@@ -19,6 +19,8 @@ export const CalcSettings = z
     operatingZones: z.array(z.string()).optional().catch(undefined),
     allFareSheetZones: z.boolean().optional().catch(undefined),
     aliases: z.record(z.string(), z.string()).optional().catch(undefined),
+    /** Built-in names for a place that the owner removed, by place. */
+    hiddenAliases: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
     customStops: z.array(z.string()).optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
