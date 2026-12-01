@@ -2,7 +2,9 @@ import { placeKey } from "./aliases";
 
 /** The owner's alias settings: names they added (name to place) and built-in names they removed (by place). */
 export type AliasSettings = { aliases?: Record<string, string>; hiddenAliases?: Record<string, string[]> };
-export type AliasPatch = { aliasEdits: Record<string, string | null>; hiddenAliases?: Record<string, string[]> };
+/** Hidden-name changes go by place and name (true: removed, false: back), so saving applies them to the latest copy. */
+export type HiddenEdits = Record<string, Record<string, boolean>>;
+export type AliasPatch = { aliasEdits: Record<string, string | null>; hiddenEdits?: HiddenEdits };
 export type PlaceAlias = { name: string; builtIn: boolean };
 
 type BuiltIn = { aliasesFor: (place: string) => string[] };
@@ -23,6 +25,30 @@ export function placeAliases(catalog: BuiltIn, place: string, settings: AliasSet
   return result;
 }
 
+/** A place's removed built-in names with changes applied: a name removed again isn't listed twice. */
+export function applyHidden(hidden: Record<string, string[]> | undefined, edits: HiddenEdits | undefined): Record<string, string[]> | undefined {
+  if (!edits) return hidden;
+  const next = new Map(Object.entries(hidden ?? {}));
+  for (const [place, changes] of Object.entries(edits)) {
+    let names = next.get(place) ?? [];
+    for (const [name, isHidden] of Object.entries(changes)) {
+      names = names.filter(existing => existing !== name);
+      if (isHidden) names = [...names, name];
+    }
+    if (names.length) next.set(place, names);
+    else next.delete(place);
+  }
+  return Object.fromEntries(next);
+}
+
+/** Two sets of hidden-name changes, the second winning where both touch the same name. */
+export function mergeHidden(first: HiddenEdits | undefined, second: HiddenEdits | undefined): HiddenEdits | undefined {
+  if (!first || !second) return second ?? first;
+  const next: HiddenEdits = { ...first };
+  for (const [place, changes] of Object.entries(second)) next[place] = { ...first[place], ...changes };
+  return next;
+}
+
 /** Settings with a patch applied, as saving does. */
 export function withPatch(settings: AliasSettings, patch: AliasPatch): AliasSettings {
   const aliases = new Map(Object.entries(settings.aliases ?? {}));
@@ -30,20 +56,13 @@ export function withPatch(settings: AliasSettings, patch: AliasPatch): AliasSett
     if (target == null) aliases.delete(name);
     else aliases.set(name, target);
   }
-  return { aliases: Object.fromEntries(aliases), hiddenAliases: patch.hiddenAliases ?? settings.hiddenAliases };
+  return { aliases: Object.fromEntries(aliases), hiddenAliases: applyHidden(settings.hiddenAliases, patch.hiddenEdits) };
 }
 
 function merge(first: AliasPatch, second: AliasPatch): AliasPatch {
-  const hiddenAliases = second.hiddenAliases ?? first.hiddenAliases;
-  // A patch without hidden names leaves the saved ones alone, so the key is left out rather than sent empty.
-  return { aliasEdits: { ...first.aliasEdits, ...second.aliasEdits }, ...(hiddenAliases ? { hiddenAliases } : {}) };
-}
-
-function hiddenWith(settings: AliasSettings, place: string, names: string[]): Record<string, string[]> {
-  const next = new Map(Object.entries(settings.hiddenAliases ?? {}));
-  if (names.length) next.set(place, names);
-  else next.delete(place);
-  return Object.fromEntries(next);
+  const hiddenEdits = mergeHidden(first.hiddenEdits, second.hiddenEdits);
+  // A patch without hidden-name changes leaves the saved ones alone, so the key is left out rather than sent empty.
+  return { aliasEdits: { ...first.aliasEdits, ...second.aliasEdits }, ...(hiddenEdits ? { hiddenEdits } : {}) };
 }
 
 /** Adds a name to a place. A built-in name that was removed comes back; any other name becomes the owner's own. */
@@ -53,9 +72,8 @@ export function addAlias(catalog: BuiltIn, place: string, name: string, settings
   if (!key || key === placeKey(place)) return null;
   const hidden = settings.hiddenAliases?.[place] ?? [];
   if (catalog.aliasesFor(place).some(alias => placeKey(alias) === key)) {
-    return hidden.some(alias => placeKey(alias) === key)
-      ? { aliasEdits: {}, hiddenAliases: hiddenWith(settings, place, hidden.filter(alias => placeKey(alias) !== key)) }
-      : null;
+    const removed = hidden.filter(alias => placeKey(alias) === key);
+    return removed.length ? { aliasEdits: {}, hiddenEdits: { [place]: Object.fromEntries(removed.map(alias => [alias, false])) } } : null;
   }
   // One name finds one place: the same name, however it is spelled, moves here.
   const aliasEdits: Record<string, string | null> = {};
@@ -74,7 +92,7 @@ export function removeAlias(catalog: BuiltIn, place: string, name: string, setti
   const builtIn = catalog.aliasesFor(place).some(alias => placeKey(alias) === key);
   const hidden = settings.hiddenAliases?.[place] ?? [];
   if (!builtIn || hidden.some(alias => placeKey(alias) === key)) return { aliasEdits };
-  return { aliasEdits, hiddenAliases: hiddenWith(settings, place, [...hidden, name]) };
+  return { aliasEdits, hiddenEdits: { [place]: { [name]: true } } };
 }
 
 /** Changes one of a place's names to another. */

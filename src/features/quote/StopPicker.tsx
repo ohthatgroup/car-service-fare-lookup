@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { printedMoney } from "../../lib/money";
 import { Row, SearchField, Section, Sheet } from "../../ui";
-import type { Catalog } from "../fares";
+import { searchPlaces, type Catalog } from "../fares";
 import { useLedger } from "../ledger";
 import { dropoffGroups } from "./dropoffs";
 import { readRecentRoutes } from "./recent";
-import { searchPlaces } from "./search";
 
 type Props = {
   which: "pickup" | "dropoff";

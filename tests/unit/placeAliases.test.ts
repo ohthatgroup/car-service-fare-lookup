@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AliasPatch } from "../../src/features/fares/placeAliases";
+import { patchSettings } from "../../src/features/ledger/deviceSettings";
 import { addAlias, placeAliases, removeAlias, renameAlias, withPatch, type AliasSettings } from "../../src/features/fares/placeAliases";
 
 // Built-in names, as the price list's short forms and old spellings.
@@ -24,7 +25,7 @@ describe("place aliases", () => {
     settings = withPatch(settings, removeAlias(builtIn, "Borough Park", "BP", settings));
     expect(names(settings)).toEqual(["Boro Park", "Boro"]);
     const back = some(addAlias(builtIn, "Borough Park", "bp", settings));
-    expect(back).toEqual({ aliasEdits: {}, hiddenAliases: {} });
+    expect(back).toEqual({ aliasEdits: {}, hiddenEdits: { "Borough Park": { BP: false } } });
     expect(names(withPatch(settings, back))).toEqual(["Boro Park", "BP", "Boro"]);
   });
 
@@ -43,9 +44,19 @@ describe("place aliases", () => {
     const own: AliasSettings = { aliases: { Boro: "Borough Park" } };
     const renamed = some(renameAlias(builtIn, "Borough Park", "Boro", "Borro", own));
     expect(renamed).toEqual({ aliasEdits: { Boro: null, Borro: "Borough Park" } });
-    expect("hiddenAliases" in renamed).toBe(false);
+    expect("hiddenEdits" in renamed).toBe(false);
     const builtInRenamed = some(renameAlias(builtIn, "Borough Park", "BP", "B Park", {}));
     expect(names(withPatch({}, builtInRenamed))).toEqual(["Boro Park", "B Park"]);
     expect(renameAlias(builtIn, "Borough Park", "BP", "bp", {})).toBeNull();
+  });
+
+  it("keeps both removals when two are saved from the same copy", () => {
+    const settings: AliasSettings = {};
+    const first = removeAlias(builtIn, "Borough Park", "BP", settings);
+    const second = removeAlias(builtIn, "Borough Park", "Boro Park", settings);
+    const saved = patchSettings(patchSettings({}, first), second);
+    expect(names(saved)).toEqual([]);
+    const backAgain = some(addAlias(builtIn, "Borough Park", "BP", saved));
+    expect(names(patchSettings(saved, backAgain))).toEqual(["BP"]);
   });
 });

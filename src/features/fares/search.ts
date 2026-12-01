@@ -1,4 +1,6 @@
-import { placeAliases, placeKey, type AliasSettings, type Catalog } from "../fares";
+import { placeKey } from "./aliases";
+import type { Catalog } from "./catalog";
+import { placeAliases, type AliasSettings } from "./placeAliases";
 
 export type PlaceHit = { place: string; matchedName: string | null };
 

@@ -103,4 +103,16 @@ describe("saveSettings", () => {
     const remote = account({ config: { mpg: 12.6 }, updated_at: "2026-11-28T10:00:00Z" });
     expect(await syncDeviceSettings(OWNER, storage, remote.api, now)).toEqual({ mpg: 12.6, aliases: { Boro: "Borough Park" } });
   });
+
+  it("keeps removed names from another phone and from changes still waiting to be sent", async () => {
+    const storage = new MemoryStorage();
+    const offline: SettingsApi = { read: () => Promise.reject(new Error("offline")), write: () => Promise.reject(new Error("offline")) };
+    const { saveSettings } = await import("../../src/features/ledger/deviceSettings");
+    await saveSettings(OWNER, { aliasEdits: {}, hiddenEdits: { "Borough Park": { BP: true } } }, {}, storage, offline, now);
+    await saveSettings(OWNER, { aliasEdits: {}, hiddenEdits: { "Borough Park": { "Boro Park": true } } }, {}, storage, offline, now);
+    const remote = account({ config: { hiddenAliases: { "Borough Park": ["B.P."], JFK: ["Kennedy"] } }, updated_at: "2026-11-28T10:00:00Z" });
+    expect(await syncDeviceSettings(OWNER, storage, remote.api, now))
+      .toEqual({ aliases: {}, hiddenAliases: { "Borough Park": ["B.P.", "BP", "Boro Park"], JFK: ["Kennedy"] } });
+  });
 });
+

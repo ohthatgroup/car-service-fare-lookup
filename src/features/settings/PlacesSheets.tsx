@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { Close, Row, SearchField, Section, Sheet, SwitchRow } from "../../ui";
-import { addAlias, placeAliases, removeAlias, renameAlias, type AliasPatch, type Catalog } from "../fares";
-import { searchPlaces } from "../quote/search";
+import { addAlias, placeAliases, removeAlias, renameAlias, searchPlaces, type AliasPatch, type Catalog } from "../fares";
 import type { CalcSettings } from "../ledger";
 
 function TextAdd({ label, placeholder, onAdd, options }: { label: string; placeholder: string; onAdd: (value: string) => void; options?: string[] }) {
