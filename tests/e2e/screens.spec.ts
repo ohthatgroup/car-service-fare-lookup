@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { expect, mockDatabase, more, period, signInAsOwner, test, type Ledger } from "./fixtures";
+import { DRIVER_ID, emptyLedger, expect, mockDatabase, more, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -50,6 +50,37 @@ for (const theme of ["light", "dark"] as const) {
         { source_key: "api:v1:x", started_at: "2026-11-24T19:00:00Z", ended_at: "2026-11-24T19:25:00Z", distance_mi: 6.2, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" },
       ] } }));
     };
+
+    test("another driver's own account", async ({ page }) => {
+      // Signed out: the invite in About these prices.
+      await mockDatabase(page);
+      await page.goto("/");
+      await page.getByRole("button", { name: "About these prices" }).click();
+      await expect(page.getByRole("region", { name: "Your own account" })).toBeVisible();
+      await snap(page, "40-signed-out-account-card");
+    });
+
+    test("another driver signed in", async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-11-24T18:00:00Z"));
+      await mockDatabase(page, new Map(), emptyLedger());
+      await signInAs(page, DRIVER_ID, "other.driver@example.com");
+      await page.route("**/www.hebcal.com/**", route => route.abort());
+      await page.route("**/api/aximote**", route => route.fulfill({ json: { connected: false } }));
+      await page.goto("/today");
+      await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+      await snap(page, "41-driver-today");
+      await page.getByRole("link", { name: "Settings" }).click();
+      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
+      await snap(page, "42-driver-settings", true);
+      await page.getByRole("button", { name: /^Aximote/ }).click();
+      await expect(page.getByRole("dialog", { name: "Aximote" })).toBeVisible();
+      await snap(page, "43-driver-connect-aximote");
+      await page.getByRole("dialog", { name: "Aximote" }).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("link", { name: "Quote" }).click();
+      await page.goto("/?f=Borough%20Park&t=JFK");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+      await snap(page, "44-driver-quote");
+    });
 
     test("public screens", async ({ mocked: page }) => {
       await page.goto("/");

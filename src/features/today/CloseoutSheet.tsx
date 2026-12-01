@@ -3,7 +3,7 @@ import { useState } from "react";
 import { MoreMenu, NumberField, Row, Section, Sheet } from "../../ui";
 import { edits, useLedgerEdit, type Ledger } from "../ledger";
 import { aximoteTotals, closeoutRow, closeoutState, compareTotals, readNote, recordedTotals, toCheck, type Comparison, type Metric, type Totals } from "./closeout";
-import { fetchTrips } from "./aximote";
+import { fetchTrips, useAximote } from "./aximote";
 import { isRecorded } from "./drives";
 import { dayLabel, driveTitle, hoursLabel } from "./format";
 import { route } from "./JobSheet";
@@ -34,7 +34,8 @@ function asText(key: Metric, value: number | null | undefined): string {
  */
 export function CloseoutSheet({ date, ledger, userId, onClose, onOpen }: { date: string; ledger: Ledger; userId: string; onClose: () => void; onOpen: Open }) {
   const edit = useLedgerEdit();
-  const trips = useQuery({ queryKey: ["aximote", date], queryFn: () => fetchTrips(date), staleTime: 60_000, retry: false });
+  const aximote = useAximote();
+  const trips = useQuery({ queryKey: ["aximote", date], queryFn: () => fetchTrips(date), enabled: aximote.connected, staleTime: 60_000, retry: false });
   const [typed, setTyped] = useState<Partial<Record<Metric, string>>>({});
   const state = closeoutState(date, ledger);
   const closed = state.state === "closed";
