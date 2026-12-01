@@ -3,7 +3,9 @@ import { useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { rentalRecoveryRate } from "../pricing";
 import { rentalOn } from "./dates";
+import type { OutboxEntry } from "./outbox";
 import type { ExpenseRow, JobRow, RentalRow } from "./types";
+import { writeRow } from "./write";
 
 // Changes to what's already in the ledger. Unlike new entries these need signal: they change rows the
 // server already has, and the server refuses a change to a row that changed under it.
@@ -49,6 +51,16 @@ const fail = (error: { message: string; code?: string } | null) => {
 };
 
 export const edits = {
+  /** A new entry, such as a job, sent now rather than queued, for a change that needs it on the server first. Safe to repeat. */
+  async addNow(entry: OutboxEntry) {
+    for (const write of entry.writes) {
+      try {
+        await writeRow(write);
+      } catch (error) {
+        fail({ message: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  },
   async saveActuals(job: JobRow, actuals: Actuals, rentals: readonly RentalRow[], today: string) {
     const { error } = await supabase.rpc("fl2_save_actuals", actualsArgs(job, actuals, rentals, today) as never);
     fail(error);

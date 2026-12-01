@@ -461,8 +461,8 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "32c-rental-add-payment");
     });
 
-    // Matching drives, from the row on Today to where it ends, in each of its three states.
-    for (const state of ["all", "one", "after-hours"] as const) {
+    // Matching drives, from the row on Today to where it ends, in each of its states; one makes a new job for the last drive.
+    for (const state of ["all", "one", "after-hours", "new-job"] as const) {
       test("matching drives, " + state, async ({ page }) => {
         test.skip(theme === "dark" && state !== "all", "one state in dark is enough");
         // 5:30 PM on the 26th, or 8:30 PM, after the day's work.
@@ -488,6 +488,11 @@ for (const theme of ["light", "dark"] as const) {
           m3: [[40.6413, -73.7781], [40.66, -73.81], [40.68, -73.87], [40.695, -73.93], [40.7081, -73.9571]],
           m4: [[40.7081, -73.9571], [40.69, -73.975], [40.665, -73.985], [40.6345, -73.996]],
         };
+        routes.m5 = [...(routes.m2 ?? [])].slice(0, 6);
+        // For a new job, the last drive is named as Aximote names most: by town, which isn't a stop on the price list.
+        const last = state === "new-job"
+          ? { source_key: "api:v1:m5", started_at: "2026-11-26T16:00:00Z", ended_at: "2026-11-26T16:35:00Z", distance_mi: 14.2, duration_minutes: 35, fuel_gallons: 1.1, origin: "Brooklyn", destination: "New York" }
+          : { source_key: "api:v1:m4", started_at: "2026-11-26T16:00:00Z", ended_at: "2026-11-26T16:25:00Z", distance_mi: 6.3, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" };
         await ownerAximote(page, route => {
           const trip = new URL(route.request().url()).searchParams.get("tripId");
           if (trip) return route.fulfill({ body: gpxTrack(routes[trip] ?? []), contentType: "application/gpx+xml" });
@@ -495,7 +500,7 @@ for (const theme of ["light", "dark"] as const) {
           { source_key: "api:v1:m1", started_at: "2026-11-26T12:40:00Z", ended_at: "2026-11-26T12:55:00Z", distance_mi: 3.2, duration_minutes: 15, fuel_gallons: 0.25, origin: "Borough Park", destination: "Borough Park" },
           { source_key: "api:v1:m2", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
           { source_key: "api:v1:m3", started_at: "2026-11-26T14:30:00Z", ended_at: "2026-11-26T15:20:00Z", distance_mi: 16.1, duration_minutes: 50, fuel_gallons: 1.3, origin: "JFK", destination: "Williamsburg" },
-          { source_key: "api:v1:m4", started_at: "2026-11-26T16:00:00Z", ended_at: "2026-11-26T16:25:00Z", distance_mi: 6.3, duration_minutes: 25, fuel_gallons: 0.5, origin: "Williamsburg", destination: "Borough Park" },
+          last,
           ] } });
         });
         // The route is drawn: the street map once it settles, or the route's shape where no map can be drawn.
@@ -549,9 +554,31 @@ for (const theme of ["light", "dark"] as const) {
         // The drive after the last job has no guess: choose the job and the kind.
         await match.getByRole("button", { name: "Choose" }).click();
         const change = page.getByRole("dialog", { name: /^11:00.*drive$/ });
-        await change.getByRole("button", { name: "JFK → Williamsburg" }).click();
-        await change.getByRole("button", { name: "Drive back empty" }).click();
-        await snap(page, name("6-change"));
+        await routeDrawn(change);
+        if (state === "new-job") {
+          // A job that isn't logged yet, made from the drive: its stops picked, its fare from the price list.
+          await change.getByRole("button", { name: "New job" }).click();
+          const newJob = page.getByRole("dialog", { name: "New job" });
+          await routeDrawn(newJob);
+          await expect(newJob.getByRole("button", { name: "Add" })).toBeDisabled();
+          await snap(page, name("6a-new-job"));
+          await newJob.getByRole("button", { name: /^Pickup/ }).click();
+          await page.getByRole("dialog", { name: "Pickup" }).getByRole("button", { name: "Borough Park" }).first().click();
+          await newJob.getByRole("button", { name: /^Drop-off/ }).click();
+          await page.getByRole("dialog", { name: "Drop-off" }).getByRole("button", { name: /^Islip/ }).first().click();
+          await expect(newJob.getByLabel("Fare")).toHaveValue("135");
+          await snap(page, name("6b-new-job-filled"));
+          await newJob.getByRole("button", { name: "Add" }).click();
+          await expect(newJob).toBeHidden();
+          // Back in the list, picked, as the ride itself.
+          await expect(change.getByRole("button", { name: "Borough Park → Islip" })).toHaveAttribute("aria-pressed", "true");
+          await expect(change.getByRole("button", { name: "With passenger" })).toHaveAttribute("aria-pressed", "true");
+          await snap(page, name("6c-change"));
+        } else {
+          await change.getByRole("button", { name: "JFK → Williamsburg" }).click();
+          await change.getByRole("button", { name: "Drive back empty" }).click();
+          await snap(page, name("6-change"));
+        }
         await change.getByRole("button", { name: "Save" }).click();
         if (state === "after-hours") {
           // After the day's work, the last drive leads on to closing the day.
@@ -564,6 +591,17 @@ for (const theme of ["light", "dark"] as const) {
         // Back where it started: the row says they're all matched, or that the day is closed.
         await expect(page.getByRole("button", { name: state === "after-hours" ? "Drives, day closed" : "Drives, all matched" })).toBeVisible();
         await snap(page, name("8-home-after"));
+        if (state === "new-job") {
+          // The job was saved first, then the drive joined it with its working time.
+          const made = day.writes.find(write => write.table === "fl2_jobs" && write.method === "POST")?.row as { id: string; pickup: string; destination: string; fare: number; business_date: string } | undefined;
+          expect(made).toMatchObject({ pickup: "Borough Park", destination: "Islip", fare: 135, business_date: "2026-11-26" });
+          expect(day.writes.some(write => write.table === "fl2_payments" && (write.row as { job_id?: string }).job_id === made?.id)).toBe(true);
+          expect(day.writes.some(write => write.table === "fl2_save_actuals" && (write.row as { p_job?: string; p_driving?: number }).p_job === made?.id
+            && (write.row as { p_driving?: number }).p_driving === 35)).toBe(true);
+          await page.getByRole("button", { name: "Drives, all matched" }).click();
+          await expect(timeline.getByText("Borough Park → Islip")).toBeVisible();
+          await snap(page, name("9-day"));
+        }
       });
     }
 
