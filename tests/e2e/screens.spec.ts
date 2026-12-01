@@ -216,7 +216,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Add miles and time" }).click();
       const rate = page.getByRole("dialog", { name: "Your rate" });
       await rate.getByLabel("Miles").first().fill("120");
-      await rate.getByLabel("Drive time").first().fill("150");
+      await rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes").fill("150");
       await rate.getByRole("button", { name: "Done" }).click();
       await expect(rate).toBeHidden();
       await more(page, "Adjust price");
@@ -253,6 +253,25 @@ for (const theme of ["light", "dark"] as const) {
       await pickup.getByRole("searchbox").fill("Boro");
       await expect(pickup.getByRole("button", { name: /Borough Park/ }).first()).toBeVisible();
       await snap(page, "27e-quote-finds-alias");
+    });
+
+    test("owner rate from Google Maps miles and time", async ({ page }) => {
+      await owner(page);
+      // No past job on the route: the rate starts from the miles and minutes stored with the price.
+      await page.goto("/?f=Monroe&t=Greenpoint");
+      await expect(page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate\s*\$/ })).toBeVisible();
+      await snap(page, "26-rate-from-maps");
+      await more(page, "Edit miles and time");
+      const rate = page.getByRole("dialog", { name: "Your rate" });
+      await expect(rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes")).toHaveValue("40");
+      await snap(page, "26b-rate-sheet-hours-minutes");
+
+      await rate.getByRole("button", { name: "Done" }).click();
+      await expect(rate).toBeHidden();
+      await more(page, "Log job");
+      const log = page.getByRole("dialog", { name: "Log job" });
+      await expect(log.getByRole("group", { name: "Working time" })).toBeVisible();
+      await snap(page, "26c-log-job-hours-minutes");
     });
 
     test("a drive with no gas figure", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { cleanMoney, MoneyField, NumberField, Section, Sheet, SwitchRow } from "../../ui";
+import { cleanMoney, DurationField, MoneyField, Section, Sheet, SwitchRow } from "../../ui";
 import { jobEntry, todayNY, useLedger, useOutbox } from "../ledger";
 
 export type Logged = "sent" | "saved";
@@ -47,7 +47,7 @@ export function LogJobSheet({ open, onClose, from, to, fare, onLogged }: {
         <SwitchRow label={date === today ? "Paid today" : "Paid that day"} checked={paid} onChange={setPaid} />
       </Section>
       <Section>
-        <NumberField label="Working time" unit="min" value={minutes} onChange={setMinutes} placeholder="" />
+        <DurationField label="Working time" value={minutes} onChange={setMinutes} />
       </Section>
     </Sheet>
   );

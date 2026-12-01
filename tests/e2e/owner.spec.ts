@@ -79,7 +79,7 @@ test("on a route the sheet doesn't list, the owner's own price replaces their ra
   await page.getByRole("button", { name: "Add miles and time" }).click();
   const rate = page.getByRole("dialog", { name: "Your rate" });
   await rate.getByLabel("Miles").first().fill("120");
-  await rate.getByLabel("Drive time").first().fill("150");
+  await rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes").fill("150");
   await rate.getByRole("button", { name: "Done" }).click();
 
   await more(page, "Adjust price");
@@ -106,12 +106,28 @@ test("on a route with no past job, the owner adds miles and time", async ({ page
   await page.getByRole("button", { name: /Add miles and time/ }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").fill("20");
-  await sheet.getByLabel("Drive time").fill("60");
+  await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Hours").fill("1");
   await sheet.getByRole("button", { name: "Done" }).click();
 
   // An hour at $55.50 and 20 miles of fuel, rounded to $5: $60. Picked once entered.
   await expect(page.getByRole("radio", { name: /Your rate\s*\$60/ })).toBeChecked();
   await expect(page.getByRole("region", { name: "Price" })).toContainText("One way · your rate");
+});
+
+test("a route with Google Maps miles and time starts the rate from them", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/?f=Monroe&t=Greenpoint");
+  await expect(page.getByRole("button", { name: /Add miles and time/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
+  const sheet = page.getByRole("dialog", { name: "Your rate" });
+  await expect(sheet.getByLabel("Miles").first()).toHaveValue("92");
+  // 100 minutes, as hours and minutes.
+  const time = sheet.getByRole("group", { name: "Drive time" }).first();
+  await expect(time.getByLabel("Hours")).toHaveValue("1");
+  await expect(time.getByLabel("Minutes")).toHaveValue("40");
+  await expect(sheet.getByLabel("Tolls").first()).toHaveValue("14.79");
 });
 
 test("signed out, there is no rate beside the sheet price", async ({ mocked: page }) => {
@@ -169,7 +185,8 @@ test("a route the sheet doesn't list still gets the owner's rate", async ({ page
   await page.getByRole("button", { name: "Add miles and time" }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").first().fill("120");
-  await sheet.getByLabel("Drive time").first().fill("150");
+  await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Hours").fill("2");
+  await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes").fill("30");
   await sheet.getByRole("button", { name: "Done" }).click();
 
   const price = page.getByRole("region", { name: "Price" });
@@ -374,7 +391,11 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   // $55.50 an hour plus 20 miles of gas at $0.278: $61.06 an hour.
   await sheet.getByLabel("Miles an hour").fill("20");
   await expect(sheet).toContainText("$61.06");
-  await sheet.getByLabel("Job time").fill("120");
+  // The last job on the route took 1 hr 30 min; 2 hours replaces both.
+  const jobTime = sheet.getByRole("group", { name: "Job time" });
+  await expect(jobTime.getByLabel("Minutes")).toHaveValue("30");
+  await jobTime.getByLabel("Hours").fill("2");
+  await jobTime.getByLabel("Minutes").fill("0");
   await page.screenshot(shot("13-owner-hourly"));
   await sheet.getByRole("button", { name: "Done" }).click();
   const price = page.getByRole("region", { name: "Price" });

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 /** A labelled money input in a list row: the label on the left, $ and the amount on the right. */
 export function MoneyField({ label, value, onChange, placeholder = "0" }: {
@@ -99,4 +99,64 @@ export function cleanNumber(text: string): string {
   const digits = text.replace(/[^\d.]/g, "");
   const [whole = "", ...rest] = digits.split(".");
   return rest.length ? whole + "." + rest.join("").slice(0, 3) : whole;
+}
+
+type Duration = { hours: string; minutes: string };
+
+const tidyMinutes = (value: number) => String(Math.round(value * 10) / 10);
+
+/** Total minutes as hours and minutes: 90 is 1 hr 30 min, 45 is 0 hr 45 min, nothing is empty. */
+export function splitMinutes(total: string): Duration {
+  const value = parseFloat(total);
+  if (!(value > 0)) return { hours: "", minutes: total === "" ? "" : "0" };
+  const hours = Math.floor(value / 60);
+  return { hours: hours ? String(hours) : "", minutes: tidyMinutes(value - hours * 60) };
+}
+
+/** Hours and minutes back to total minutes, as text; both empty is empty. */
+export function joinMinutes({ hours, minutes }: Duration): string {
+  if (hours === "" && minutes === "") return "";
+  return tidyMinutes((parseFloat(hours) || 0) * 60 + (parseFloat(minutes) || 0));
+}
+
+/**
+ * A time in a list row, typed as hours and minutes. The value stays total minutes as text, as the minutes fields
+ * before it; minutes over 60 roll into hours when the field is left.
+ */
+export function DurationField({ label, value, onChange }: { label: ReactNode; value: string; onChange: (minutes: string) => void }) {
+  const id = useId();
+  const [shown, setShown] = useState(() => ({ value, parts: splitMinutes(value) }));
+  // A new value from outside (a drive picked, say) replaces what's shown; what was typed here stays as typed.
+  if (value !== shown.value) setShown({ value, parts: splitMinutes(value) });
+  const type = (parts: Duration) => {
+    const total = joinMinutes(parts);
+    setShown({ value: total, parts });
+    onChange(total);
+  };
+  const tidy = () => setShown(current => ({ ...current, parts: splitMinutes(current.value) }));
+  // Each part is a full 44 pt target, and tapping its unit focuses it too.
+  const input = (part: keyof Duration, name: string) => (
+    <input
+      id={id + "-" + part}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      enterKeyHint="done"
+      aria-label={name}
+      placeholder="0"
+      value={shown.parts[part]}
+      onChange={event => type({ ...shown.parts, [part]: cleanNumber(event.target.value) })}
+      onBlur={tidy}
+      className="min-h-tap w-11 bg-transparent text-right tabular-nums outline-none placeholder:text-label-3"
+    />
+  );
+  return (
+    <div role="group" aria-labelledby={id} className="flex min-h-tap items-center gap-1.5 px-4">
+      <span id={id} className="flex-1">{label}</span>
+      {input("hours", "Hours")}
+      <label htmlFor={id + "-hours"} className="flex min-h-tap w-6 items-center text-label-2" aria-hidden="true">hr</label>
+      {input("minutes", "Minutes")}
+      <label htmlFor={id + "-minutes"} className="flex min-h-tap w-8 items-center text-label-2" aria-hidden="true">min</label>
+    </div>
+  );
 }
