@@ -48,7 +48,7 @@ export function SettingsScreen() {
     <Screen title="Settings">
       {note ? <p role="status" className="mb-3 rounded-2xl bg-surface px-4 py-2.5 text-footnote text-label-2">{note}</p> : null}
       <Section header="Your rate">
-        <Row label="Rates" subtitle={money(rates.passengerPerHr) + " an hour · " + perMile(rates.fuelPerMile) + " a mile"} onClick={() => show("rates")} />
+        <Row label="Rates" subtitle={rates.passengerPerHr || rates.fuelPerMile ? money(rates.passengerPerHr) + " an hour · " + perMile(rates.fuelPerMile) + " a mile" : "Not set"} onClick={() => show("rates")} />
         <Row label="Where you work" subtitle={[sheetZones ? "Every fare-sheet place" : null, ...zones].filter(Boolean).join(", ") || "None"} onClick={() => show("zones")} />
       </Section>
       <Section header="Rental periods">
