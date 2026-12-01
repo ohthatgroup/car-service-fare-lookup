@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { printedMoney } from "../../lib/money";
 import { Row, SearchField, Section, Sheet } from "../../ui";
-import type { Catalog } from "../fares";
+import { searchPlaces, type Catalog } from "../fares";
 import { useLedger } from "../ledger";
 import { dropoffGroups } from "./dropoffs";
 import { readRecentRoutes } from "./recent";
-import { searchPlaces } from "./search";
 
 type Props = {
   which: "pickup" | "dropoff";
@@ -23,8 +22,8 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
   const close = () => { setQuery(""); setBrowseAll(false); onClose(); };
   const pick = (place: string) => { setQuery(""); setBrowseAll(false); onPick(place); };
   const typed = query.trim();
-  const personal = useLedger().data?.settings.aliases;
-  const hits = searchPlaces(catalog, typed, other, personal);
+  const settings = useLedger().data?.settings;
+  const hits = searchPlaces(catalog, typed, other, settings);
   const priceTo = (place: string) => {
     if (!other) return undefined;
     const match = catalog.exactFare(other, place);

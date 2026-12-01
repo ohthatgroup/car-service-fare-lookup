@@ -17,7 +17,7 @@ import { VehicleSheet } from "./VehicleSheet";
 
 type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote"; rental?: RentalRow | null; key: number } | null;
 
-/** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and their names for places. */
+/** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and the names that find each place. */
 export function SettingsScreen() {
   const ledger = useLedger();
   const account = useAccount();
@@ -65,13 +65,13 @@ export function SettingsScreen() {
       </Section>
       <Section header="Sharing and search">
         <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />
-        <Row label="Your names for places" detail={Object.keys(settings.aliases ?? {}).length || undefined} onClick={() => show("aliases")} />
+        <Row label="Place aliases" onClick={() => show("aliases")} />
       </Section>
       {owner ? <CommunityChanges /> : null}
       <AccountSection />
       {open?.sheet === "rates" ? <RatesSheet key={open.key} open onClose={close} settings={settings} rental={activeRental} onSave={saved} /> : null}
       {open?.sheet === "zones" ? <ZonesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
-      {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={aliasEdits => void saved({ aliasEdits })} /> : null}
+      {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}
       {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} saved={aximote.saved} /> : null}
       {open?.sheet === "rental" ? <RentalSheet key={open.key} open onClose={close} rental={open.rental ?? null} ledger={data} userId={ledger.userId} today={today} /> : null}

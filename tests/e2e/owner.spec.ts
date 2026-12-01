@@ -403,3 +403,41 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   await expect(price).toContainText("by the hour");
   await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ hourlyMiles: 20 }) });
 });
+
+test("an alias added in Place aliases finds the place, and a removed one stops", async ({ page }) => {
+  await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Place aliases" }).click();
+  const list = page.getByRole("dialog", { name: "Place aliases" });
+  await list.getByRole("searchbox", { name: "Search places" }).fill("kennedy");
+  await list.getByRole("button", { name: /^JFK/ }).click();
+  const place = page.getByRole("dialog", { name: "JFK" });
+  await expect(place.getByRole("button", { name: "Kennedy Airport" })).toBeVisible();
+
+  await place.getByRole("button", { name: "Add alias" }).click();
+  const added = page.getByRole("dialog", { name: "New alias" });
+  await added.getByLabel("Alias").fill("Idlewild");
+  await added.getByRole("button", { name: "Done" }).click();
+  await expect(added).toBeHidden();
+  await expect(place.getByRole("button", { name: "Idlewild" })).toBeVisible();
+
+  await place.getByRole("button", { name: "Kennedy Airport" }).click();
+  await page.getByRole("dialog", { name: "Alias", exact: true }).getByRole("button", { name: "Delete alias" }).click();
+  await expect(place.getByRole("button", { name: "Kennedy Airport" })).toHaveCount(0);
+
+  // Straight to the quote screen, as the tab bar does.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: "Quote" }).click();
+  await page.getByRole("button", { name: /Pickup/ }).click();
+  await page.getByRole("dialog", { name: "Pickup" }).getByRole("button", { name: "Borough Park" }).click();
+  const dropoff = page.getByRole("dialog", { name: "Drop-off" });
+  const search = dropoff.getByRole("searchbox");
+  await search.fill("Idlewild");
+  await expect(dropoff.getByRole("button", { name: /JFK/ })).toBeVisible();
+  await search.fill("Kennedy Airport");
+  await expect(dropoff.getByRole("button", { name: /JFK/ })).toHaveCount(0);
+});
+

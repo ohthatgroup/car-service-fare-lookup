@@ -226,6 +226,35 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "24d-adjust-unlisted-price");
     });
 
+    test("owner place aliases", async ({ page }) => {
+      await owner(page);
+      await page.goto("/settings");
+      await page.getByRole("button", { name: "Place aliases" }).click();
+      const list = page.getByRole("dialog", { name: "Place aliases" });
+      await expect(list.getByRole("button", { name: /^Borough Park/ })).toBeVisible();
+      await snap(page, "27-place-aliases");
+      await list.getByRole("button", { name: /^Borough Park/ }).click();
+      const place = page.getByRole("dialog", { name: "Borough Park" });
+      await expect(place.getByRole("button", { name: "Boro", exact: true })).toBeVisible();
+      await snap(page, "27b-place-aliases-place");
+      await place.getByRole("button", { name: "Boro", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Alias", exact: true })).toBeVisible();
+      await snap(page, "27c-alias-edit");
+
+      // Search finds a place by any of its names, in the list and on the quote screen.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await list.getByRole("searchbox", { name: "Search places" }).fill("kennedy");
+      await expect(list.getByRole("button", { name: /^JFK/ })).toBeVisible();
+      await snap(page, "27d-search-by-alias");
+      await page.goto("/");
+      await page.getByRole("button", { name: /Pickup/ }).click();
+      const pickup = page.getByRole("dialog", { name: "Pickup" });
+      await pickup.getByRole("searchbox").fill("Boro");
+      await expect(pickup.getByRole("button", { name: /Borough Park/ }).first()).toBeVisible();
+      await snap(page, "27e-quote-finds-alias");
+    });
+
     test("owner rate from Google Maps miles and time", async ({ page }) => {
       await owner(page);
       // No past job on the route: the rate starts from the miles and minutes stored with the price.

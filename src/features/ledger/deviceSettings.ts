@@ -1,10 +1,12 @@
+import { applyHidden, mergeHidden, type HiddenEdits } from "../fares";
+
 /**
  * Settings and trips the old app kept on this phone, brought into the account on the owner's first load.
  * The rules are the old app's own (loadSignedInPreferences, calcSyncAfterSignIn), so nothing it would have
  * sent is lost and nothing it wouldn't have sent is sent.
  */
-type Settings = Record<string, unknown> & { aliases?: Record<string, string> };
-type Patch = Record<string, unknown> & { aliasEdits?: Record<string, string | null> };
+type Settings = Record<string, unknown> & { aliases?: Record<string, string>; hiddenAliases?: Record<string, string[]> };
+type Patch = Record<string, unknown> & { aliasEdits?: Record<string, string | null>; hiddenEdits?: HiddenEdits };
 type Remote = { config: Settings; updated_at: string | null } | null;
 
 export type SettingsApi = {
@@ -30,8 +32,9 @@ function readObject(storage: Storage, key: string): Record<string, unknown> | nu
 }
 
 export function patchSettings(config: Settings, patch: Patch): Settings {
-  const { aliasEdits, ...rates } = patch;
+  const { aliasEdits, hiddenEdits, ...rates } = patch;
   const next: Settings = { ...config, ...rates };
+  if (hiddenEdits) next.hiddenAliases = applyHidden(config.hiddenAliases, hiddenEdits);
   if (aliasEdits) {
     const aliases = new Map(Object.entries(config.aliases ?? {}));
     for (const [name, target] of Object.entries(aliasEdits)) {
@@ -129,6 +132,8 @@ export function saveSettings(owner: string, patch: Patch, current: Settings, sto
     const saved = readObject(storage, key) as { config?: Settings; pending?: Patch } | null;
     const pending: Patch = { ...saved?.pending, ...patch };
     if (saved?.pending?.aliasEdits || patch.aliasEdits) pending.aliasEdits = { ...saved?.pending?.aliasEdits, ...patch.aliasEdits };
+    const hiddenEdits = mergeHidden(saved?.pending?.hiddenEdits, patch.hiddenEdits);
+    if (hiddenEdits) pending.hiddenEdits = hiddenEdits;
     const initial = saved?.config ?? current;
     const write = (value: unknown) => {
       try {
