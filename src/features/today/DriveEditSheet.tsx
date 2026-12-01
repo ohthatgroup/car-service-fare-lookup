@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { cleanNumber, MoreMenu, NumberField, Row, Section, Sheet } from "../../ui";
+import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet } from "../../ui";
 import { edits, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
 import { DRIVE_KINDS, newYorkMidnight, type DriveKind } from "./drives";
 import { driveFacts, driveTitle } from "./format";
@@ -107,7 +107,7 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
       {manual ? (
         <Section>
           <NumberField label="Miles" unit="mi" value={miles} onChange={v => setMiles(cleanNumber(v))} />
-          <NumberField label="Time" unit="min" value={minutes} onChange={v => setMinutes(cleanNumber(v))} />
+          <DurationField label="Time" value={minutes} onChange={setMinutes} />
           <Field label="Start">{id => <input id={id} type="time" value={start} onChange={event => setStart(event.target.value)} className="bg-transparent text-right tabular-nums text-tint outline-none" />}</Field>
           <Field label="From">{id => <input id={id} value={from} maxLength={250} onChange={event => setFrom(event.target.value)} className={input} />}</Field>
           <Field label="To">{id => <input id={id} value={to} maxLength={250} onChange={event => setTo(event.target.value)} className={input} />}</Field>
