@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 import { useAccount } from "../account";
+import type { DriveRow } from "../ledger";
 import { nyDayRange, type AximoteTrip } from "./drives";
+import { parseTrack, tripIdOf, type LngLat } from "./route";
 
 async function token(): Promise<string> {
   const { data } = await supabase.auth.getSession();
@@ -20,6 +22,25 @@ export async function fetchTrips(date: string): Promise<AximoteTrip[]> {
   const response = await fetch("/api/aximote?" + new URLSearchParams(nyDayRange(date)).toString(), { headers: { Authorization: "Bearer " + (await token()) }, cache: "no-store" });
   if (!response.ok) throw await failure(response, "Aximote didn’t answer. Try again.");
   return ((await response.json()) as { trips: AximoteTrip[] }).trips;
+}
+
+/** One drive's route as Aximote recorded it, from its GPX export, with the signed-in driver's own connection. */
+export async function fetchRoute(tripId: string): Promise<LngLat[]> {
+  const response = await fetch("/api/aximote?" + new URLSearchParams({ format: "gpx", tripId }).toString(), { headers: { Authorization: "Bearer " + (await token()) }, cache: "no-store" });
+  if (!response.ok) throw await failure(response, "The route didn’t load.");
+  return parseTrack(await response.text());
+}
+
+/** A saved drive's route, for drives whose Aximote trip is known. Routes don't change, so each loads once. */
+export function useRoute(drive: Pick<DriveRow, "source" | "source_key">, userId: string) {
+  const tripId = tripIdOf(drive);
+  return useQuery({
+    queryKey: ["drive-route", userId, tripId],
+    queryFn: () => fetchRoute(tripId ?? ""),
+    enabled: tripId != null,
+    staleTime: Infinity,
+    retry: 1,
+  });
 }
 
 /**
