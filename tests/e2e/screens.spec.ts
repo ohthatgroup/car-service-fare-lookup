@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { DRIVER_ID, emptyLedger, expect, mockDatabase, more, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
+import { DRIVER_ID, emptyLedger, expect, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -45,7 +45,7 @@ for (const theme of ["light", "dark"] as const) {
       await signInAsOwner(page);
       await page.route("**/www.hebcal.com/**", route => route.abort());
       // Aximote's day: the drives already saved from it, and one new one.
-      await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+      await ownerAximote(page, route => route.fulfill({ json: { trips: [
         { source_key: "api:v1:1", started_at: "2026-11-24T13:05:00Z", ended_at: "2026-11-24T13:50:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
         { source_key: "api:2", started_at: "2026-11-24T14:00:00Z", ended_at: "2026-11-24T14:20:00Z", distance_mi: 5, duration_minutes: 20, fuel_gallons: 0.4, origin: "JFK", destination: "JFK" },
         { source_key: "api:v1:7", started_at: "2026-11-24T20:00:00Z", ended_at: "2026-11-24T20:12:00Z", distance_mi: 4, duration_minutes: 12, fuel_gallons: 0.3, origin: null, destination: null },
@@ -423,7 +423,7 @@ for (const theme of ["light", "dark"] as const) {
         await mockDatabase(page, new Map(), day);
         await signInAsOwner(page);
         await page.route("**/www.hebcal.com/**", route => route.abort());
-        await page.route("**/api/aximote**", route => route.fulfill({ json: { trips: [
+        await ownerAximote(page, route => route.fulfill({ json: { trips: [
           { source_key: "api:v1:m1", started_at: "2026-11-26T12:40:00Z", ended_at: "2026-11-26T12:55:00Z", distance_mi: 3.2, duration_minutes: 15, fuel_gallons: 0.25, origin: "Borough Park", destination: "Borough Park" },
           { source_key: "api:v1:m2", started_at: "2026-11-26T13:00:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Borough Park", destination: "JFK" },
           { source_key: "api:v1:m3", started_at: "2026-11-26T14:30:00Z", ended_at: "2026-11-26T15:20:00Z", distance_mi: 16.1, duration_minutes: 50, fuel_gallons: 1.3, origin: "JFK", destination: "Williamsburg" },
@@ -487,9 +487,10 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       await page.goto("/settings");
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await snap(page, "40-settings");
       await snap(page, "40-settings-full", true);
-      for (const [row, dialog, name] of [[/^Rates/, "Rates", "41-rates"], [/^Where you work/, "Where you work", "42-zones"], [/^Vehicle/, "Vehicle", "43-vehicle"], [/^Add rental period/, "New rental period", "44-rental"]] as const) {
+      for (const [row, dialog, name] of [[/^Rates/, "Rates", "41-rates"], [/^Where you work/, "Where you work", "42-zones"], [/^Vehicle/, "Vehicle", "43-vehicle"], [/^Add rental period/, "New rental period", "44-rental"], [/^Aximote/, "Aximote", "45-owner-aximote"]] as const) {
         await page.goto("/settings");
         await page.getByRole("button", { name: row }).click();
         await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();

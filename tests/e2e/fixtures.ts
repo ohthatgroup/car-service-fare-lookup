@@ -1,4 +1,4 @@
-import { test as base, type Page } from "@playwright/test";
+import { test as base, type Page, type Route } from "@playwright/test";
 import catalog from "../fixtures/catalog.json";
 
 /** One price worked out by the formula, beside the sheet's (kept out of catalog.json, which the parity tests share). */
@@ -128,6 +128,15 @@ export async function signInAs(page: Page, id: string, email: string) {
   const session = { access_token: token, refresh_token: "refresh", token_type: "bearer", expires_in: 86400, expires_at: exp, user };
   await page.addInitScript(value => localStorage.setItem("sb-axmamofelrnewhbtkwlu-auth-token", value), JSON.stringify(session));
   await page.route("**/auth/v1/**", route => route.fulfill({ json: route.request().url().includes("/user") ? user : session }));
+}
+
+/**
+ * The Aximote proxy for the owner: their drives come in (through the deployment's key, or the one they
+ * saved in Settings), and every other request is answered by `answer`.
+ */
+export async function ownerAximote(page: Page, answer: (route: Route) => Promise<void> | void, saved = false) {
+  await page.route("**/api/aximote**", route =>
+    new URL(route.request().url()).searchParams.has("status") ? route.fulfill({ json: { connected: true, saved } }) : answer(route));
 }
 
 /** Records what the share sheet was given instead of opening it. */

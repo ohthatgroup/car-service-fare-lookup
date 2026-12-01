@@ -3,7 +3,7 @@ import { Row, Section, Sheet } from "../../ui";
 import { useAximoteConnection } from "../today";
 
 /** Connects the driver's own Aximote, so their drives come in by themselves. The key is checked with Aximote before it is kept. */
-export function AximoteSheet({ open, onClose, connected }: { open: boolean; onClose: () => void; connected: boolean }) {
+export function AximoteSheet({ open, onClose, saved }: { open: boolean; onClose: () => void; saved: boolean }) {
   const connection = useAximoteConnection();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -14,7 +14,7 @@ export function AximoteSheet({ open, onClose, connected }: { open: boolean; onCl
     setProblem(null);
     action().then(onClose, (error: unknown) => setProblem(error instanceof Error ? error.message : "Try again.")).finally(() => setBusy(false));
   };
-  if (connected) {
+  if (saved) {
     return (
       <Sheet open={open} onClose={onClose} title="Aximote" closeLabel="Close">
         <Section footer={problem ?? undefined}>

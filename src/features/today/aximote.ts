@@ -23,25 +23,25 @@ export async function fetchTrips(date: string): Promise<AximoteTrip[]> {
 }
 
 /**
- * Whether the signed-in driver's drives come from Aximote. The owner's always do (the deployment holds
- * their key); another driver's do once they connect their own key in Settings.
+ * Whether the signed-in driver's drives come from Aximote (connected), and whether that's with a key they
+ * saved in Settings (saved). Until the owner saves theirs, the owner's drives come with the deployment's key.
  */
-export function useAximote(): { connected: boolean; checked: boolean } {
+export function useAximote(): { connected: boolean; saved: boolean; checked: boolean } {
   const account = useAccount();
-  const userId = account.status === "signedIn" && !account.owner ? account.userId : null;
+  const userId = account.status === "signedIn" ? account.userId : null;
   const status = useQuery({
     queryKey: ["aximote-status", userId],
     queryFn: async () => {
       const response = await fetch("/api/aximote?status=1", { headers: { Authorization: "Bearer " + (await token()) }, cache: "no-store" });
       if (!response.ok) throw await failure(response, "Couldn’t check Aximote.");
-      return ((await response.json()) as { connected?: boolean }).connected === true;
+      const body = (await response.json()) as { connected?: boolean; saved?: boolean };
+      return { connected: body.connected === true, saved: body.saved === true };
     },
     enabled: userId != null,
     staleTime: 10 * 60_000,
-    retry: false,
+    retry: 1,
   });
-  if (account.status === "signedIn" && account.owner) return { connected: true, checked: true };
-  return { connected: status.data === true, checked: status.isSuccess };
+  return { connected: status.data?.connected === true, saved: status.data?.saved === true, checked: status.isSuccess };
 }
 
 /** Connects or disconnects the signed-in driver's own Aximote key; the key is checked with Aximote first. */
