@@ -23,7 +23,7 @@ export function NewJobSheet({ drive, userId, draft, onClose, onAdd }: {
   };
   const [fare, setFare] = useState(() => (draft ? String(draft.fare) : listed(pickup, destination)));
   // The listed fare follows the stops until a fare is typed.
-  const [typed, setTyped] = useState(!!draft);
+  const [typed, setTyped] = useState(draft?.typed ?? false);
   const [paid, setPaid] = useState(draft?.paid ?? true);
   const [picking, setPicking] = useState<"pickup" | "dropoff" | null>(null);
   const amount = parseFloat(fare);
@@ -39,7 +39,7 @@ export function NewJobSheet({ drive, userId, draft, onClose, onAdd }: {
 
   return (
     <Sheet open onClose={onClose} title="New job"
-      trailing={<button type="button" disabled={!ready} onClick={() => onAdd({ id, pickup, destination, fare: amount, paid })} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Add</button>}>
+      trailing={<button type="button" disabled={!ready} onClick={() => onAdd({ id, pickup, destination, fare: amount, paid, typed })} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Add</button>}>
       <DriveRoute drive={drive} userId={userId} className="mb-7" />
       <Section>
         <Row label="Pickup" detail={pickup || undefined} onClick={catalog ? () => setPicking("pickup") : undefined} chevron />

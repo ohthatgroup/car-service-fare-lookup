@@ -206,6 +206,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   const confirm = async (choice: Choice, draft: JobDraft | null = null) => {
     setSaving(true);
     setProblem(null);
+    let sent = false;
     try {
       let day = ledger;
       if (draft && choice.kind !== "personal" && choice.jobId === draft.id) {
@@ -213,6 +214,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         const created = jobEntry({ userId, pickup: draft.pickup, destination: draft.destination, fare: draft.fare, date: drive.business_date || date,
           paid: draft.paid, workingMinutes: drive.duration_minutes }, ledger.rentals, draft.id);
         await edits.addNow(created);
+        sent = true;
         day = withPending(ledger, [created]);
       }
       await saveMatches([{ drive, choice }], date, day, userId);
@@ -224,6 +226,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
       else onDone(left.length, choice.kind === "personal" ? null : choice.jobId, drive.id);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Saving didn’t work. Try again.");
+      // A job that reached the server before the match failed is a job now, listed as one, no longer a draft to edit.
+      if (sent) await queryClient.invalidateQueries({ queryKey: ["ledger"] });
     } finally {
       setSaving(false);
     }
@@ -273,9 +277,11 @@ function ChangeSheet({ drive, userId, jobs, initial, saving, problem, onClose, o
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [adding, setAdding] = useState(false);
   const personal = choice.kind === "personal";
+  // Once on the server, the new job is listed with the others and can't be edited here.
+  const sent = !!draft && jobs.some(job => job.id === draft.id);
   const options = [
     ...jobs.map(job => ({ id: job.id as string | null, label: route(job) })),
-    ...(draft ? [{ id: draft.id as string | null, label: route(draft) }] : []),
+    ...(draft && !sent ? [{ id: draft.id as string | null, label: route(draft) }] : []),
     { id: null, label: "No job" },
   ];
   const add = (made: JobDraft) => {
@@ -303,7 +309,7 @@ function ChangeSheet({ drive, userId, jobs, initial, saving, problem, onClose, o
         <button type="button" disabled={personal} onClick={() => setAdding(true)}
           className="flex min-h-tap w-full items-center gap-3 px-4 py-2.5 text-left text-tint active:bg-fill disabled:text-label-3">
           <Plus className="size-4 shrink-0" />
-          <span className="flex-1">{draft ? "Edit new job" : "New job"}</span>
+          <span className="flex-1">{draft && !sent ? "Edit new job" : "New job"}</span>
         </button>
       </Section>
       <Section header="Kind">
@@ -318,7 +324,7 @@ function ChangeSheet({ drive, userId, jobs, initial, saving, problem, onClose, o
         </div>
       </Section>
       {problem ? <p role="alert" className="px-4 text-footnote text-red">{problem}</p> : null}
-      {adding ? <NewJobSheet drive={drive} userId={userId} draft={draft} onClose={() => setAdding(false)} onAdd={add} /> : null}
+      {adding ? <NewJobSheet drive={drive} userId={userId} draft={sent ? null : draft} onClose={() => setAdding(false)} onAdd={add} /> : null}
     </Sheet>
   );
 }
