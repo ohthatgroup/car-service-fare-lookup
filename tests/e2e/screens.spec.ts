@@ -240,6 +240,19 @@ for (const theme of ["light", "dark"] as const) {
       await place.getByRole("button", { name: "Boro", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Alias", exact: true })).toBeVisible();
       await snap(page, "27c-alias-edit");
+
+      // Search finds a place by any of its names, in the list and on the quote screen.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await list.getByRole("searchbox", { name: "Search places" }).fill("kennedy");
+      await expect(list.getByRole("button", { name: /^JFK/ })).toBeVisible();
+      await snap(page, "27d-search-by-alias");
+      await page.goto("/");
+      await page.getByRole("button", { name: /Pickup/ }).click();
+      const pickup = page.getByRole("dialog", { name: "Pickup" });
+      await pickup.getByRole("searchbox").fill("Boro");
+      await expect(pickup.getByRole("button", { name: /Borough Park/ }).first()).toBeVisible();
+      await snap(page, "27e-quote-finds-alias");
     });
 
     test("a drive with no gas figure", async ({ page }) => {
