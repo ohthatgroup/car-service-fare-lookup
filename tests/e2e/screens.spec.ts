@@ -316,6 +316,16 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "25f-quote-by-day");
     });
 
+    test("car recovery by the day with no rental", async ({ page }) => {
+      await owner(page, { carRecovery: "day" }, data => { data.tables.fl2_rentals = []; });
+      await page.goto("/settings");
+      await page.getByRole("button", { name: /^Rates/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Rates" });
+      await expect(sheet.getByLabel("Monthly car cost")).toBeVisible();
+      await expect(sheet.getByText("Car per day")).toHaveCount(0);
+      await snap(page, "25g-rates-by-day-no-rental");
+    });
+
     test("car recovery by working hour", async ({ page }) => {
       await owner(page);
       await page.goto("/settings");
