@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
 import { useCatalog, type Catalog } from "../fares";
@@ -175,14 +176,13 @@ function NotListed({ catalog, from, to, addable = true }: { catalog: Catalog; fr
       <Section>
         <Row label={<>{from} → {to}</>} detail="No price" />
       </Section>
-      {addable ? (
-        <>
-          <Section>
-            <Row label="Add this price" tint onClick={() => setAdding(true)} />
-          </Section>
-          <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} />
-        </>
-      ) : null}
+      <Section>
+        {addable ? <Row label="Add this price" tint onClick={() => setAdding(true)} /> : null}
+        <Link to="/help/$topic" params={{ topic: "no-price" }} className="flex min-h-tap items-center px-4 py-2.5 text-tint">
+          Find a missing price
+        </Link>
+      </Section>
+      {addable ? <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} /> : null}
     </>
   );
 }

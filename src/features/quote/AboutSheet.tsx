@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { CONTACT_WHATSAPP, PRICE_SHEET_PDF, SOURCE_URL } from "../../lib/config";
 import { money } from "../../lib/money";
 import { Row, Section, Sheet } from "../../ui";
@@ -11,12 +12,16 @@ import { FORMULA } from "../fares";
  * don't list, shown in full.
  */
 export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const navigate = useNavigate();
   const go = (url: string) => window.open(url, "_blank", "noopener");
   const [votes, setVotes] = useState(false);
   const proposals = useProposals();
   const count = proposals.data?.length ?? 0;
   return (
     <Sheet open={open} onClose={onClose} title="About these prices">
+      <Section>
+        <Row label="Help Center" onClick={() => void navigate({ to: "/help" })} />
+      </Section>
       <SignInCard />
       <Section header="Where prices come from">
         <Row label="Price sheets" detail="PDF" onClick={() => go(PRICE_SHEET_PDF)} />
