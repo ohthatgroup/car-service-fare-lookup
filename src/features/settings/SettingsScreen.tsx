@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { money, perMile } from "../../lib/money";
 import { Row, Screen, Section } from "../../ui";
@@ -19,6 +20,7 @@ type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "axi
 
 /** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and the names that find each place. */
 export function SettingsScreen() {
+  const navigate = useNavigate();
   const ledger = useLedger();
   const account = useAccount();
   const owner = account.status === "signedIn" && account.owner;
@@ -69,6 +71,9 @@ export function SettingsScreen() {
       </Section>
       {owner ? <CommunityChanges /> : null}
       <AccountSection />
+      <Section>
+        <Row label="Help Center" onClick={() => void navigate({ to: "/help" })} />
+      </Section>
       {open?.sheet === "rates" ? <RatesSheet key={open.key} open onClose={close} settings={settings} rental={activeRental} onSave={saved} /> : null}
       {open?.sheet === "zones" ? <ZonesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}

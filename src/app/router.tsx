@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useLocati
 import { lazy } from "react";
 import { z } from "zod";
 import { useAccount } from "../features/account";
+import { HelpHome, HelpTopic } from "../features/help";
 import { SettingsScreen } from "../features/settings";
 import { DriveSync, TodayScreen } from "../features/today";
 import { OwnerTabBar } from "./OwnerTabBar";
@@ -84,8 +85,25 @@ const settingsRoute = createRoute({
   },
 });
 
+const helpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/help",
+  component: HelpHome,
+});
+
+const helpTopicRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/help/$topic",
+  component: function HelpTopicRoute() {
+    const { topic } = helpTopicRoute.useParams();
+    return <HelpTopic id={topic} />;
+  },
+});
+
+const routes = [quoteRoute, todayRoute, settingsRoute, helpRoute, helpTopicRoute] as const;
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, settingsRoute, labRoute()] : [quoteRoute, todayRoute, settingsRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [...routes, labRoute()] : routes),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,
