@@ -286,13 +286,16 @@ function rideRows({ days, ledger, receipts, byDay, range, today, takeHome }: {
   if (trueUp && Math.abs(trueUp.gas) >= 0.005) raw.push(trueUp);
 
   const rows = raw.map(row => ({ ...row, ...Object.fromEntries(PARTS.map(key => [key, round2(row[key])])) as Costs }));
-  // The cents lost to rounding go on the last car share (an hours split, not a figure off a receipt), so the balance ends exactly on take-home.
+  // The cents lost to rounding go on the last car share (an hours split, not a figure off a receipt), else the last cost
+  // of any kind (a shared toll's split), so the balance ends exactly on take-home.
   const off = round2(round2(takeHome) - sum(rows, row => (row.income ?? 0) - sum(PARTS, key => row[key])));
   const backwards = [...rows].reverse();
-  const last = backwards.find(row => row.car) ?? backwards.find(row => row.gas);
-  if (off && last) {
-    if (last.car) last.car = round2(last.car - off);
-    else last.gas = round2(last.gas - off);
+  const order: (keyof Costs)[] = ["car", "gas", "tolls", "parking", "other"];
+  for (const key of off ? order : []) {
+    const last = backwards.find(row => row[key]);
+    if (!last) continue;
+    last[key] = round2(last[key] - off);
+    break;
   }
   let balance = 0;
   return rows.map(({ date, ride, jobId, income, ...costs }) => {

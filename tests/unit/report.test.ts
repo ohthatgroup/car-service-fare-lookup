@@ -93,6 +93,19 @@ describe("a report", () => {
     expect(typed.map(row => [row.ride, row.gas])).toEqual([["Borough Park → JFK", 0], ["JFK → Williamsburg", 0], ["Day costs", 20]]);
   });
 
+  it("ends on take-home when a shared toll's split loses a cent and there's no car or gas to carry it", () => {
+    const own = (id: string, pickup: string) => ({ ...job(id, "2026-11-26", pickup, "JFK", 20, 30), rental_id: null, rental_hourly_snapshot: null });
+    const data = Ledger.parse({
+      settings: {}, rentals: [], drives: [], payments: [], purchases: [],
+      jobs: [own("k1", "Borough Park"), own("k2", "Williamsburg")],
+      expenses: [{ id: "t1", job_id: null, job_ids: ["k1", "k2"], business_date: "2026-11-26", category: "toll", amount: 10.01, review_state: "confirmed", source: "manual", notes: null }],
+    });
+    const report = buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06");
+    expect(report.rows.reduce((total, row) => total + row.tolls, 0)).toBeCloseTo(10.01, 9);
+    expect(report.rows.at(-1)?.balance).toBe(29.99);
+    expect(lastBalance(reportCsv(report))).toBe(29.99);
+  });
+
   it("ends the balance on take-home, by the hour and by the day, with a rental's gas receipts in place of Aximote's", () => {
     for (const settings of [{}, { carRecovery: "day" }]) {
       const data = ledger(settings);
