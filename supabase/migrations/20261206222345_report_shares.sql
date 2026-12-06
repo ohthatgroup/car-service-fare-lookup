@@ -2,7 +2,7 @@
 -- choose, often the person they pay for the car. The copy is made on the phone and saved here under an unguessable
 -- 32-character code. Only the driver who made it can list or remove it; anyone with the code can read that one copy,
 -- through fl_get_report_share, and nothing else. A link works until its driver turns it off (the row is deleted).
--- NOT APPLIED. Apply with the owner's yes when report links go live.
+-- Applied Dec 6, 2026 with the owner's yes, when report links went live.
 create table if not exists public.fl2_report_shares (
   code text primary key check (code ~ '^[a-f0-9]{32}$'),
   user_id uuid not null references auth.users (id) on delete cascade default auth.uid(),
