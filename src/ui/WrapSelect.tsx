@@ -9,7 +9,7 @@ export function WrapSelect({ id, value, options, onChange, className = "", label
 }) {
   const shown = options.find(option => option.value === value)?.label ?? "";
   return (
-    <span className={"relative block text-right wrap-anywhere text-pretty " + className}>
+    <span className={"relative block wrap-anywhere text-pretty " + className}>
       <span aria-hidden="true">{shown}</span>
       <select id={id} aria-label={label} value={value} onChange={event => onChange(event.target.value)}
         className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0">

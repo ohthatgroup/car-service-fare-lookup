@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet, WrapInput, WrapSelect } from "../../ui";
-import { edits, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
+import { edits, useLedgerEdit, type DriveChange, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { DRIVE_KINDS, newYorkMidnight, type DriveKind } from "./drives";
 import { driveFacts, driveTitle } from "./format";
 import { route } from "./JobSheet";
@@ -27,7 +27,21 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 }
 
 const input = "w-3/5 text-right";
-const select = "select-ios max-w-[60%] rounded-lg bg-fill! py-1.5 pr-6 pl-2.5 text-subhead";
+const select = "select-ios max-w-[60%] rounded-lg bg-fill! py-1.5 pr-6 pl-2.5 text-right text-subhead";
+
+/** Which job the drive was for. A long ride name takes the row's full width under "Job" rather than a narrow pill. */
+function JobPicker({ jobId, jobs, onChange }: { jobId: string; jobs: JobRow[]; onChange: (id: string) => void }) {
+  const id = useId();
+  const options = [{ value: "", label: "No job" }, ...jobs.map(job => ({ value: job.id, label: route(job) }))];
+  const shown = options.find(option => option.value === jobId)?.label ?? "";
+  if (shown.length <= 24) return <Field label="Job">{fieldId => <WrapSelect id={fieldId} value={jobId} onChange={onChange} className={select} options={options} />}</Field>;
+  return (
+    <div className="px-4 py-2.5">
+      <label htmlFor={id} className="block pb-1.5">Job</label>
+      <WrapSelect id={id} value={jobId} onChange={onChange} options={options} className="select-ios rounded-lg bg-fill! py-1.5 pr-6 pl-2.5 text-left text-subhead" />
+    </div>
+  );
+}
 
 /**
  * One saved drive: what kind it was and which job it was for. A drive entered by hand also keeps its miles,
@@ -124,14 +138,7 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
               options={[...(kind === "unclassified" ? [{ value: "unclassified", label: "Not sure" }] : []), ...Object.entries(DRIVE_KINDS).map(([value, label]) => ({ value, label }))]} />
           )}
         </Field>
-        {personal ? null : (
-          <Field label="Job">
-            {id => (
-              <WrapSelect id={id} value={jobId} onChange={setJobId} className={select}
-                options={[{ value: "", label: "No job" }, ...jobs.map(job => ({ value: job.id, label: route(job) }))]} />
-            )}
-          </Field>
-        )}
+        {personal ? null : <JobPicker jobId={jobId} jobs={jobs} onChange={setJobId} />}
       </Section>
     </Sheet>
   );

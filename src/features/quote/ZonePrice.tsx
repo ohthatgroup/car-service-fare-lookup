@@ -47,7 +47,7 @@ function ZoneSelect({ label, value, options, onChange }: { label: string; value:
   return (
     <div className="flex min-h-tap items-center gap-3 px-4 py-2.5">
       <span className="flex-1">{label}</span>
-      <WrapSelect label={label} value={value ?? options[0] ?? ""} onChange={onChange} className="max-w-[55%] text-label-2"
+      <WrapSelect label={label} value={value ?? options[0] ?? ""} onChange={onChange} className="max-w-[55%] text-right text-label-2"
         options={options.map(option => ({ value: option, label: option }))} />
     </div>
   );
