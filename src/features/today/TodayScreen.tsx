@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
-import { ChevronLeft, ChevronRight, Plus, PullDown, Row, Screen, Section } from "../../ui";
+import { ChevronLeft, ChevronRight, Plus, PullDown, ReportIcon, Row, Screen, Section } from "../../ui";
 import { rentalOn, todayNY, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
 import { AddSheet, EntrySheet } from "./AddSheet";
 import { closeoutState } from "./closeout";
@@ -14,10 +14,11 @@ import { dayIsOver } from "./match";
 import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from "./EditSheets";
 import { JobSheet, route as jobRoute } from "./JobSheet";
 import { normalize, type Layer, type Open } from "./layers";
+import { ReportSheet } from "./ReportSheet";
 import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./TransactionsSheet";
 import { rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, rangeLabel } from "./format";
-import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, unpaidJobs, workWeekDates, type DayTotals } from "./totals";
+import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals } from "./totals";
 import { useWorkWeek } from "./zmanim";
 import { CollectCard, MoneyPair, RentalCard, TakeHome } from "./cards";
 
@@ -34,6 +35,7 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   const outbox = useOutbox();
   const today = todayNY();
   const [adding, setAdding] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [layers, setLayers] = useState<(Layer & { key: number })[]>([]);
   const [focus, setFocus] = useState<Focus>(null);
   const flow: Flow = { focus, setFocus, closeAll: () => { setFocus(null); setLayers([]); } };
@@ -51,11 +53,15 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
         ledger={data}
         status={ledger.isError ? "Couldn’t load your ledger" : "Loading your ledger…"}
         onAdd={data ? () => setAdding(true) : undefined}
+        onReport={data ? () => setReporting(true) : undefined}
         onOpen={data && userId ? open : undefined}
         waiting={outbox.waiting}
       />
       {data && userId ? (
         <>
+          {reporting ? (
+            <ReportSheet view={search.v ?? "day"} date={shownDate(search, today)} ledger={data} today={today} onClose={() => setReporting(false)} />
+          ) : null}
           <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={entry => open({ kind: "entry", entry, date })}
             onDrives={() => open({ kind: "drives", date })} onOtherCosts={() => open({ kind: "dayCost", cost: "other", date })} />
           {layers.map(layer => (
@@ -137,12 +143,15 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen,
   }
 }
 
-export function TodayContent({ search, onSearch, today, ledger, status, onAdd, onOpen, waiting = 0 }: {
+/** The day Today shows: the one in the address, or today. */
+const shownDate = (search: TodaySearch, today: string) => (search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today);
+
+export function TodayContent({ search, onSearch, today, ledger, status, onAdd, onReport, onOpen, waiting = 0 }: {
   search: TodaySearch; onSearch: (next: TodaySearch) => void; today: string; ledger: Ledger | null; status?: string;
-  onAdd?: () => void; onOpen?: (target: Target) => void; waiting?: number;
+  onAdd?: () => void; onReport?: () => void; onOpen?: (target: Target) => void; waiting?: number;
 }) {
   const view = search.v ?? "day";
-  const date = search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today;
+  const date = shownDate(search, today);
   const onDate = (d: string) => onSearch({ ...search, d: d === today ? undefined : d });
   // The period is chosen from the title of the period shown, so the four choices stay out of sight until wanted.
   const period = (title: string) => (
@@ -153,9 +162,16 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
     <Screen
       title="Today"
       trailing={onAdd ? (
-        <button type="button" onClick={onAdd} aria-label="Add" className="glass grid size-tap place-items-center rounded-full text-tint">
-          <Plus className="size-6" />
-        </button>
+        <span className="flex items-center gap-2">
+          {onReport ? (
+            <button type="button" onClick={onReport} aria-label="Report" className="glass grid size-tap place-items-center rounded-full text-tint">
+              <ReportIcon className="size-[1.375rem]" />
+            </button>
+          ) : null}
+          <button type="button" onClick={onAdd} aria-label="Add" className="glass grid size-tap place-items-center rounded-full text-tint">
+            <Plus className="size-6" />
+          </button>
+        </span>
       ) : undefined}
     >
       {waiting ? (
@@ -289,14 +305,9 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
     );
   }
   const index = rentals.indexOf(rental);
-  const last = dateOffset(rental.ends_before, -1);
-  const selected = periodLedger({ start: rental.starts_on, end: last }, ledger);
-  const totals = periodTotals(selected);
   // Gas receipts true up the Aximote estimate once the rental period is over.
-  const closed = today >= rental.ends_before && totals.receipts > 0;
-  const costs = closed ? totals.operating - totals.fuelEstimate + totals.receipts : totals.operating;
-  const takeHome = totals.gross - costs - totals.carCost;
-  const missing = closed ? totals.missing.filter(part => part !== "fuel") : totals.missing;
+  const totals = rentalTotals(rental, ledger, today);
+  const { last, costs, takeHome, missing } = totals;
   const due = unpaidJobs(totals.jobs, ledger);
   return (
     <>
@@ -305,7 +316,7 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
         onNext={index < rentals.length - 1 ? () => onDate(rentals[index + 1]?.starts_on ?? date) : undefined} />
       <TakeHome
         takeHome={takeHome}
-        flags={flagsFor({ missing, days: closed ? totals.days.map(day => ({ ...day, missing: day.missing.filter(part => part !== "fuel") })) : totals.days, jobs: totals.jobs })}
+        flags={flagsFor({ missing, days: totals.days, jobs: totals.jobs })}
         onFix={onOpen}
         estimated={missing.length > 0}
         gross={totals.gross}

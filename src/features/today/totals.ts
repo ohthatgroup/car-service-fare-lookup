@@ -186,6 +186,20 @@ export function periodTotals({ ledger, uncertain, period }: ReturnType<typeof pe
   };
 }
 
+/**
+ * A rental period's totals. Once it's over, its gas receipts true up the Aximote estimate: they replace it in the
+ * costs, and an estimated gas figure no longer makes take-home an estimate.
+ */
+export function rentalTotals(rental: RentalRow, ledger: Ledger, today: string) {
+  const last = dateOffset(rental.ends_before, -1);
+  const totals = periodTotals(periodLedger({ start: rental.starts_on, end: last }, ledger));
+  const closed = today >= rental.ends_before && totals.receipts > 0;
+  const costs = closed ? totals.operating - totals.fuelEstimate + totals.receipts : totals.operating;
+  const missing = closed ? totals.missing.filter(part => part !== "fuel") : totals.missing;
+  const days = closed ? totals.days.map(day => ({ ...day, missing: day.missing.filter(part => part !== "fuel") })) : totals.days;
+  return { ...totals, last, closed, costs, missing, days, takeHome: totals.gross - costs - totals.carCost };
+}
+
 /** Rental payments made toward one rental. */
 export function rentalPayments(rental: RentalRow, expenses: readonly ExpenseRow[]): ExpenseRow[] {
   return expenses.filter(row => row.source === RENTAL_PAYMENT && row.notes === rental.id);

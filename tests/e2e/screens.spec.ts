@@ -418,6 +418,41 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "35-drives");
     });
 
+    test("owner report", async ({ page }) => {
+      await owner(page);
+      // The week on screen: the report covers its days, Saturday to Friday.
+      await page.goto("/today?v=week");
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await page.getByRole("button", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report" });
+      await expect(sheet.getByLabel("From")).toHaveValue("2026-11-21");
+      await expect(sheet.getByLabel("To")).toHaveValue("2026-11-27");
+      await expect(sheet.getByRole("radio", { name: "PDF" })).toHaveAttribute("aria-checked", "true");
+      await snap(page, "36-report");
+      const save = async (name: string) => {
+        const download = page.waitForEvent("download");
+        await sheet.getByRole("button", { name: "Export" }).click();
+        const file = await download;
+        expect(file.suggestedFilename()).toBe(name);
+        const path = await file.path();
+        await expect(sheet).toBeHidden();
+        return path;
+      };
+      const { readFileSync } = await import("node:fs");
+      const pdf = readFileSync(await save("farelookup-2026-11-21-to-2026-11-27.pdf"));
+      expect(pdf.subarray(0, 8).toString("latin1")).toBe("%PDF-1.7");
+      expect(pdf.length).toBeGreaterThan(50_000);
+      // One day, by hand, as a spreadsheet.
+      await page.getByRole("button", { name: "Report" }).click();
+      await sheet.getByLabel("From").fill("2026-11-24");
+      await sheet.getByLabel("To").fill("2026-11-24");
+      await sheet.getByRole("radio", { name: "CSV" }).click();
+      await snap(page, "36b-report-csv");
+      const csv = readFileSync(await save("farelookup-2026-11-24.csv"), "utf8");
+      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Type,Description,Amount,Hours,Paid,Due");
+      expect(csv).toMatch(/\r\n2026-11-24,Job,/);
+    });
+
     test("owner jobs, drives and money", async ({ page }) => {
       await owner(page);
       await page.goto("/today");
