@@ -47,9 +47,10 @@ const sum = <T,>(rows: readonly T[], value: (row: T) => number | null | undefine
 const CATEGORY: Record<string, string> = { toll: "Toll", parking: "Parking", fuel: "Gas", other: "Other" };
 const PLURAL: Record<string, string> = { Toll: "Tolls", Parking: "Parking", Gas: "Gas", Other: "Other" };
 
-/** The first day anything was recorded, for an all-time report's dates. */
+/** The first day anything counts, for an all-time report's dates: by the day, the car costs from its rental's first day. */
 export function firstDate(ledger: Ledger, today: string): string {
-  const dates = [...ledger.jobs, ...ledger.drives, ...ledger.expenses].map(row => row.business_date).filter(Boolean).sort();
+  const rentals = ledger.settings.carRecovery === "day" ? ledger.rentals.map(row => row.starts_on) : [];
+  const dates = [...[...ledger.jobs, ...ledger.drives, ...ledger.expenses].map(row => row.business_date), ...rentals].filter(Boolean).sort();
   return dates[0] && dates[0] < today ? dates[0] : today;
 }
 

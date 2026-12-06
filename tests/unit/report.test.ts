@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Ledger } from "../../src/features/ledger";
-import { buildReport, pickedRange, viewRange } from "../../src/features/today/report";
+import { buildReport, pickedRange, rangeDates, viewRange } from "../../src/features/today/report";
 import { reportCsv, reportName } from "../../src/features/today/reportCsv";
 import { drawReport } from "../../src/features/today/reportPdf";
 import { dayTotals, periodLedger, periodTotals, rentalTotals } from "../../src/features/today/totals";
@@ -77,6 +77,12 @@ describe("a report", () => {
         expect(total(reportCsv(report))).toBeCloseTo(Math.round(report.takeHome * 100) / 100, 6);
       }
     }
+  });
+
+  it("starts all time on the first day anything counts, the rental's first day when the car counts by the day", () => {
+    expect(rangeDates(viewRange("all", "2026-12-06", ledger(), null), ledger(), "2026-12-06")).toEqual({ start: "2026-11-26", end: "2026-12-06" });
+    const byDay = ledger({ carRecovery: "day" });
+    expect(rangeDates(viewRange("all", "2026-12-06", byDay, null), byDay, "2026-12-06")).toEqual({ start: "2026-11-01", end: "2026-12-06" });
   });
 
   it("quotes cells that need it and never starts one with a formula", () => {
