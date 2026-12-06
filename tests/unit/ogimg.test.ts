@@ -25,6 +25,15 @@ test("a shared fare shows its vehicle photo and its extras: round trip and what 
   expect(previewOfFare({ from: "A", to: "B" })).toBeNull();
 });
 
+test("a long route and long add-on names are kept whole, to wrap on the card", () => {
+  const from = "Congregation Yetev Lev D'Satmar, 152 Rodney Street, Williamsburg";
+  const to = "Newark Liberty International Airport (EWR) Terminal C Departures";
+  const added = "Car seat for the baby and a booster for the older one";
+  const preview = previewOfFare({ from, to, amount: "$245", lines: [{ label: "Base fare", amount: 225 }, { label: added, amount: 20 }] });
+  expect(preview?.route).toBe(from + " → " + to);
+  expect(preview?.extras).toBe(added);
+});
+
 test("without a shared fare, the query's route and amount show, and no amount is the app's own card", async () => {
   expect(await previewFor(new URLSearchParams({ a: "$85", r: "Borough Park → JFK" }))).toEqual({ route: "Borough Park → JFK", amount: "$85", extras: "", photo: null });
   expect(await previewFor(new URLSearchParams({ a: "Fare Lookup" }))).toBeNull();

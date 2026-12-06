@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Row, Section, Sheet } from "../../ui";
+import { Row, Section, Sheet, WrapInput } from "../../ui";
 import type { CalcSettings } from "../ledger";
 
 /** Shared fare cards carry the photo, so it is kept small: a JPEG under 120,000 characters, as before. */
@@ -45,9 +45,9 @@ export function VehicleSheet({ open, onClose, settings, onSave }: {
     <Sheet open={open} onClose={onClose} title="Vehicle" trailing={<button type="button" onClick={done} className="min-h-tap px-2 font-semibold text-tint">Done</button>}>
       {photo ? <img src={photo} alt="" className="mb-4 w-full rounded-card object-cover" /> : null}
       <Section footer={problem ?? undefined}>
-        <div className="flex min-h-tap items-center gap-3 px-4">
+        <div className="flex min-h-tap items-center gap-3 px-4 py-2">
           <label htmlFor={nameId} className="flex-1">Name</label>
-          <input id={nameId} value={name} maxLength={80} onChange={event => setName(event.target.value)} className="w-44 bg-transparent text-right outline-none placeholder:text-label-3" />
+          <WrapInput id={nameId} value={name} maxLength={80} onChange={setName} className="w-3/5 text-right" />
         </div>
         <label htmlFor={fileId} className="flex min-h-tap cursor-pointer items-center px-4 text-tint">{photo ? "Change photo" : "Add photo"}</label>
         <input id={fileId} type="file" accept="image/*" className="sr-only"

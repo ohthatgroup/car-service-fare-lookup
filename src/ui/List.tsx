@@ -28,10 +28,10 @@ export function Row({ label, detail, subtitle, onClick, danger, chevron = !!onCl
   const body = (
     <>
       <span className="min-w-0 flex-1">
-        <span className={"block truncate " + (danger ? "text-red" : tint ? "text-tint" : "")}>{label}</span>
-        {subtitle ? <span className="block truncate text-subhead text-label-2">{subtitle}</span> : null}
+        <span className={"block wrap-anywhere " + (danger ? "text-red" : tint ? "text-tint" : "")}>{label}</span>
+        {subtitle ? <span className="block text-subhead text-label-2 wrap-anywhere">{subtitle}</span> : null}
       </span>
-      {detail != null ? <span className="shrink-0 text-label-2 tabular-nums">{detail}</span> : null}
+      {detail != null ? <span className="max-w-[55%] text-right text-label-2 tabular-nums wrap-anywhere">{detail}</span> : null}
       {chevron ? <ChevronRight className="size-3.5 shrink-0 text-label-3" /> : null}
     </>
   );
@@ -59,10 +59,10 @@ export function SwitchRow({ label, detail, subtitle, checked, onChange, forceGla
       onPointerLeave={() => setPressed(false)}
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{label}</span>
-        {subtitle ? <span className="block truncate text-subhead text-label-2">{subtitle}</span> : null}
+        <span className="block wrap-anywhere">{label}</span>
+        {subtitle ? <span className="block text-subhead text-label-2 wrap-anywhere">{subtitle}</span> : null}
       </span>
-      {detail != null ? <span className="shrink-0 text-label-2 tabular-nums">{detail}</span> : null}
+      {detail != null ? <span className="max-w-[55%] text-right text-label-2 tabular-nums wrap-anywhere">{detail}</span> : null}
       <GlassSwitch checked={checked} onChange={onChange} pressed={pressed} forceGlass={forceGlass} />
     </label>
   );

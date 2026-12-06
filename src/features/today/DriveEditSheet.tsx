@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet } from "../../ui";
+import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet, WrapInput, WrapSelect } from "../../ui";
 import { edits, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
 import { DRIVE_KINDS, newYorkMidnight, type DriveKind } from "./drives";
 import { driveFacts, driveTitle } from "./format";
@@ -19,15 +19,15 @@ function nyInstant(date: string, hhmm: string): string {
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
-    <div className="flex min-h-tap items-center gap-3 px-4">
+    <div className="flex min-h-tap items-center gap-3 px-4 py-1.5">
       <label htmlFor={id} className="flex-1">{label}</label>
       {children(id)}
     </div>
   );
 }
 
-const input = "w-40 bg-transparent text-right outline-none placeholder:text-label-3";
-const select = "select-ios min-h-9 max-w-[60%] rounded-lg bg-fill! pr-6 pl-2.5 text-subhead";
+const input = "w-3/5 text-right";
+const select = "select-ios max-w-[60%] rounded-lg bg-fill! py-1.5 pr-6 pl-2.5 text-subhead";
 
 /**
  * One saved drive: what kind it was and which job it was for. A drive entered by hand also keeps its miles,
@@ -109,8 +109,8 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
           <NumberField label="Miles" unit="mi" value={miles} onChange={v => setMiles(cleanNumber(v))} />
           <DurationField label="Time" value={minutes} onChange={setMinutes} />
           <Field label="Start">{id => <input id={id} type="time" value={start} onChange={event => setStart(event.target.value)} className="bg-transparent text-right tabular-nums text-tint outline-none" />}</Field>
-          <Field label="From">{id => <input id={id} value={from} maxLength={250} onChange={event => setFrom(event.target.value)} className={input} />}</Field>
-          <Field label="To">{id => <input id={id} value={to} maxLength={250} onChange={event => setTo(event.target.value)} className={input} />}</Field>
+          <Field label="From">{id => <WrapInput id={id} value={from} maxLength={250} onChange={setFrom} className={input} />}</Field>
+          <Field label="To">{id => <WrapInput id={id} value={to} maxLength={250} onChange={setTo} className={input} />}</Field>
         </Section>
       ) : drive ? (
         <Section>
@@ -120,19 +120,15 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
       <Section footer={edit.problem ?? undefined}>
         <Field label="Kind">
           {id => (
-            <select id={id} value={kind} onChange={event => setKind(event.target.value as DriveKind | "unclassified")} className={select}>
-              {kind === "unclassified" ? <option value="unclassified">Not sure</option> : null}
-              {Object.entries(DRIVE_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            <WrapSelect id={id} value={kind} onChange={value => setKind(value as DriveKind | "unclassified")} className={select}
+              options={[...(kind === "unclassified" ? [{ value: "unclassified", label: "Not sure" }] : []), ...Object.entries(DRIVE_KINDS).map(([value, label]) => ({ value, label }))]} />
           )}
         </Field>
         {personal ? null : (
           <Field label="Job">
             {id => (
-              <select id={id} value={jobId} onChange={event => setJobId(event.target.value)} className={select}>
-                <option value="">No job</option>
-                {jobs.map(job => <option key={job.id} value={job.id}>{route(job)}</option>)}
-              </select>
+              <WrapSelect id={id} value={jobId} onChange={setJobId} className={select}
+                options={[{ value: "", label: "No job" }, ...jobs.map(job => ({ value: job.id, label: route(job) }))]} />
             )}
           </Field>
         )}

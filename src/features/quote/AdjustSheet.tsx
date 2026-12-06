@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { Close, MoneyField, Row, Section, Segmented, Sheet, Stepper, SwitchRow } from "../../ui";
+import { Close, MoneyField, Row, Section, Segmented, Sheet, Stepper, SwitchRow, WrapInput } from "../../ui";
 import { type Addon, type PriceKey, type Stops, type Wait } from "../pricing";
 import type { Adjustments } from "./adjust";
 
@@ -112,13 +112,13 @@ export function AdjustSheet({ open, onClose, trip, listPrice, listLabel, total, 
           </>
         ) : null}
         {value.extras.addons.map((addon, index) => (
-          <div key={index} className="flex min-h-tap items-center gap-2 pl-4 pr-1">
-            <input
+          <div key={index} className="flex min-h-tap items-center gap-2 py-2 pl-4 pr-1">
+            <WrapInput
               aria-label={"Charge " + (index + 1) + " name"}
               placeholder="Name"
               value={addon.name}
-              onChange={event => setAddons(value.extras.addons.map((item, i) => (i === index ? { ...item, name: event.target.value } : item)))}
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-label-3"
+              onChange={name => setAddons(value.extras.addons.map((item, i) => (i === index ? { ...item, name } : item)))}
+              className="min-w-0 flex-1"
             />
             <span className="text-label-2" aria-hidden="true">$</span>
             <input

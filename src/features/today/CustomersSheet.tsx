@@ -56,7 +56,7 @@ export function CustomersSheet({ options, picked, onChange, onClose }: {
         {shown.length ? shown.map(option => (
           <button key={option.key} type="button" role="checkbox" aria-checked={on(option.key)} onClick={() => toggle(option.key)}
             className="flex min-h-tap w-full items-center gap-3 px-4 text-left active:bg-fill">
-            <span className={"min-w-0 flex-1 truncate" + (option.key ? "" : " text-label-2")}>{option.name}</span>
+            <span className={"min-w-0 flex-1 wrap-anywhere" + (option.key ? "" : " text-label-2")}>{option.name}</span>
             <span aria-hidden="true" className="w-5 text-tint">{on(option.key) ? "✓" : ""}</span>
           </button>
         )) : <Row label={options.length ? "No match" : "No rides"} />}

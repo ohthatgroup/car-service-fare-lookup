@@ -34,7 +34,7 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
             <button type="button" onClick={onClose} aria-label={closeLabel} className="grid size-10 shrink-0 place-items-center rounded-full bg-fill text-label-2 active:opacity-70">
               <Close className="size-5" />
             </button>
-            <h2 id={titleId} className="flex-1 truncate text-center text-headline font-semibold">{title}</h2>
+            <h2 id={titleId} className="min-w-0 flex-1 text-center text-headline font-semibold text-balance wrap-anywhere">{title}</h2>
             <span className="flex min-w-10 items-center justify-end">{trailing}</span>
           </div>
           {headerExtra ? <div className="pt-3">{headerExtra}</div> : null}

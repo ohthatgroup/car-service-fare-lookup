@@ -74,7 +74,7 @@ function Lab() {
 function LabRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-h-tap w-full items-center gap-3 px-4 py-2">
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
       {children}
     </label>
   );

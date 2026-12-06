@@ -140,12 +140,33 @@ export class PdfDoc {
     return (units * size) / face.unitsPerEm;
   }
 
-  /** `text`, cut with an ellipsis to fit `max` points. */
-  fit(text: string, font: string, size: number, max: number): string {
-    if (this.width(text, font, size) <= max) return text;
-    const chars = [...text];
-    while (chars.length && this.width(chars.join("") + "…", font, size) > max) chars.pop();
-    return chars.join("").trimEnd() + "…";
+  /**
+   * `text` set in lines no wider than `max` points, broken between words; a word longer than a line is broken
+   * where it reaches the edge. Nothing is left out.
+   */
+  lines(text: string, font: string, size: number, max: number): string[] {
+    const out: string[] = [];
+    let line = "";
+    for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+      const joined = line ? line + " " + word : word;
+      if (this.width(joined, font, size) <= max) {
+        line = joined;
+        continue;
+      }
+      if (line) out.push(line);
+      // A word wider than a whole line is cut where it meets the edge and carried on below.
+      let rest = word;
+      while (this.width(rest, font, size) > max) {
+        const chars = [...rest];
+        let take = chars.length - 1;
+        while (take > 1 && this.width(chars.slice(0, take).join(""), font, size) > max) take--;
+        out.push(chars.slice(0, take).join(""));
+        rest = chars.slice(take).join("");
+      }
+      line = rest;
+    }
+    if (line || !out.length) out.push(line);
+    return out;
   }
 
   /** The finished file. */

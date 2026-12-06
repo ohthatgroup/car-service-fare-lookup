@@ -92,7 +92,7 @@ function RouteCard({ from, to, onPickup, onDropoff, onSwap }: {
       <span className={"size-2.5 shrink-0 rounded-full " + dot} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-footnote text-label-2">{label}</span>
-        <span className={"block truncate text-headline " + (value ? "font-semibold" : "text-label-3")}>{value ?? "Choose a stop"}</span>
+        <span className={"block text-headline wrap-anywhere text-pretty " + (value ? "font-semibold" : "text-label-3")}>{value ?? "Choose a stop"}</span>
       </span>
     </button>
   );
