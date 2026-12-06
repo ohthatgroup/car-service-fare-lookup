@@ -62,7 +62,7 @@ test("the owner keeps community changes, and connects their own Aximote key like
   };
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
-  // Drives still come in through the deployment's key; nothing is saved in Settings yet.
+  // Nothing is saved in Settings yet, so no drives come in.
   let saved = false;
   await page.route("**/api/aximote**", async route => {
     const request = route.request();
@@ -70,7 +70,7 @@ test("the owner keeps community changes, and connects their own Aximote key like
       saved = true;
       await route.fulfill({ json: { connected: true } });
     } else if (new URL(request.url()).searchParams.has("status")) {
-      await route.fulfill({ json: { connected: true, saved } });
+      await route.fulfill({ json: { connected: saved, saved } });
     } else {
       await route.fulfill({ json: { trips: [] } });
     }

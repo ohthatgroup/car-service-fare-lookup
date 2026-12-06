@@ -44,8 +44,8 @@ export function useRoute(drive: Pick<DriveRow, "source" | "source_key">, userId:
 }
 
 /**
- * Whether the signed-in driver's drives come from Aximote (connected), and whether that's with a key they
- * saved in Settings (saved). Until the owner saves theirs, the owner's drives come with the deployment's key.
+ * Whether the signed-in driver's drives come from Aximote, with the key they saved in Settings. Both flags read the same;
+ * saved stays for app versions that still read it.
  */
 export function useAximote(): { connected: boolean; saved: boolean; checked: boolean } {
   const account = useAccount();
