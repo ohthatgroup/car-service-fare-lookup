@@ -35,6 +35,8 @@ export type Report = {
   car: number;
   hours: number;
   planned: number | null;
+  /** Take-home is an estimate: some figure it needs is missing. */
+  estimated: boolean;
   /** What makes take-home an estimate, as the Today screen names it. */
   flags: string[];
   toMatch: number;
@@ -175,7 +177,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
   const rows = rideRows({ days, ledger, receipts: receiptRows ? sum(receiptRows, row => row.amount) : null, byDay, range, today, takeHome: gross - costs - car });
   return {
     title: title(range), start: range.start, end: range.end, single,
-    takeHome: gross - costs - car, gross, costs, car, hours, planned,
+    takeHome: gross - costs - car, gross, costs, car, hours, planned, estimated: missing.length > 0,
     flags: missing.length || toMatch ? [...flags, ...(toMatch ? [toMatch === 1 ? "1 drive to match" : toMatch + " drives to match"] : [])] : [],
     toMatch, jobs: reportJobs,
     collect: unpaidJobs(jobs, ledger).map(({ job, due }) => ({ route: route(job), date: job.business_date, due })).sort((a, b) => b.date.localeCompare(a.date)),
@@ -286,13 +288,16 @@ function rideRows({ days, ledger, receipts, byDay, range, today, takeHome }: {
   if (trueUp && Math.abs(trueUp.gas) >= 0.005) raw.push(trueUp);
 
   const rows = raw.map(row => ({ ...row, ...Object.fromEntries(PARTS.map(key => [key, round2(row[key])])) as Costs }));
-  // The cents lost to rounding go on the last car share (an hours split, not a figure off a receipt), so the balance ends exactly on take-home.
+  // The cents lost to rounding go on the last car share (an hours split, not a figure off a receipt), else the last cost
+  // of any kind (a shared toll's split), so the balance ends exactly on take-home.
   const off = round2(round2(takeHome) - sum(rows, row => (row.income ?? 0) - sum(PARTS, key => row[key])));
   const backwards = [...rows].reverse();
-  const last = backwards.find(row => row.car) ?? backwards.find(row => row.gas);
-  if (off && last) {
-    if (last.car) last.car = round2(last.car - off);
-    else last.gas = round2(last.gas - off);
+  const order: (keyof Costs)[] = ["car", "gas", "tolls", "parking", "other"];
+  for (const key of off ? order : []) {
+    const last = backwards.find(row => row[key]);
+    if (!last) continue;
+    last[key] = round2(last[key] - off);
+    break;
   }
   let balance = 0;
   return rows.map(({ date, ride, jobId, income, ...costs }) => {

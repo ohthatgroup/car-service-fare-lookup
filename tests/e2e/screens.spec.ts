@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -451,6 +451,49 @@ for (const theme of ["light", "dark"] as const) {
       const csv = readFileSync(await save("farelookup-2026-11-24.csv"), "utf8");
       expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
       expect(csv).toMatch(/\r\n2026-11-24,[^\r]+\d\.\d\d\r\n/);
+    });
+
+    test("owner report link", async ({ page }) => {
+      await owner(page, {}, data => { data.tables.fl2_report_shares = []; });
+      const shared = await captureShareSheet(page);
+      await page.goto("/today?v=week");
+      await page.getByRole("button", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report" });
+      await sheet.getByRole("radio", { name: "Link" }).click();
+      await expect(sheet.getByRole("button", { name: "Share" })).toBeVisible();
+      await snap(page, "37-report-link");
+      await sheet.getByRole("button", { name: "Share" }).click();
+      await expect(sheet).toBeHidden();
+      await expect.poll(shared).toHaveLength(1);
+      const [link] = await shared();
+      const code = /\/r\/([a-f0-9]{32})$/.exec(link?.url ?? "")?.[1] ?? "";
+      expect(code).toHaveLength(32);
+
+      // What the car's owner opens: the week as it stood, each ride with its own details.
+      await page.goto("/report/" + code);
+      await expect(page.getByRole("heading", { name: "Nov 21 – 27, 2026" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden();
+      await snap(page, "38-shared-report");
+      await snap(page, "38a-shared-report-full", true);
+      await page.getByRole("button", { name: /^JFK → Williamsburg/ }).first().click();
+      const ride = page.getByRole("dialog", { name: "JFK → Williamsburg" });
+      await expect(ride.getByRole("heading", { name: "Costs" })).toBeVisible();
+      await expect(ride).toContainText("Balance");
+      await snap(page, "38b-shared-ride");
+      await ride.getByRole("button", { name: "Done" }).click();
+
+      // The link works until it's turned off in Settings.
+      await page.goto("/settings");
+      await page.getByRole("button", { name: /^Report links/ }).click();
+      const links = page.getByRole("dialog", { name: "Report links" });
+      await expect(links.getByRole("button", { name: /^Nov 21 – 27, 2026/ })).toBeVisible();
+      await snap(page, "39-report-links");
+      await links.getByRole("button", { name: /^Nov 21 – 27, 2026/ }).click();
+      await page.getByRole("dialog", { name: "Nov 21 – 27, 2026" }).getByRole("button", { name: "Turn off link" }).click();
+      await expect(links.getByText("No report links")).toBeVisible();
+      await page.goto("/report/" + code);
+      await expect(page.getByText("This report link was turned off.")).toBeVisible();
     });
 
     test("owner jobs, drives and money", async ({ page }) => {

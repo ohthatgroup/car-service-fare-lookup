@@ -86,7 +86,7 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
   ensure(cardHeight);
   page.rect(M, y, W, cardHeight, SURFACE, RADIUS);
   let at = y + 20;
-  text(report.flags.length ? "Estimated take-home" : "Take-home", M + 20, at + 10, 11, { color: LABEL_2 });
+  text(report.estimated ? "Estimated take-home" : "Take-home", M + 20, at + 10, 11, { color: LABEL_2 });
   at += 16;
   const amount = money(round(report.takeHome));
   text(amount, M + 20, at + 36, 40, { bold: true });
