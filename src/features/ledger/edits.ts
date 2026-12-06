@@ -65,6 +65,11 @@ export const edits = {
     const { error } = await supabase.rpc("fl2_save_actuals", actualsArgs(job, actuals, rentals, today) as never);
     fail(error);
   },
+  /** Who the ride was for; null for no one. */
+  async setCustomer(job: JobRow, userId: string, customer: string | null) {
+    const { error } = await supabase.from("fl2_jobs").update({ customer }).eq("id", job.id).eq("user_id", userId);
+    fail(error);
+  },
   /** A job logged by mistake: it's marked cancelled, as the old app did, and the payment logged with it goes. */
   async removeJob(job: JobRow, userId: string) {
     const { data, error } = await supabase.from("fl2_jobs").update({ status: "cancelled" })

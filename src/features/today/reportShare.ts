@@ -51,9 +51,13 @@ export function snapshotOf(report: Report, made: Date = new Date()): SharedRepor
     takeHome: report.takeHome, gross: report.gross, costs: report.costs, car: report.car, hours: report.hours, planned: report.planned,
     estimated: report.estimated, flags: report.flags, collect: report.collect, money: report.money, costLines: report.costLines,
     rental: report.rental, receipts: report.receipts,
-    rows: report.rows.map(({ jobId, ...row }) => {
+    // Each ride's customer stays in the app; a report of some customers names them in its title.
+    rows: report.rows.map(({ jobId, date, ride, income, gas, tolls, parking, other, car, expenses, net, balance }) => {
       const job = jobId ? jobs.get(jobId) : undefined;
-      return { ...row, kind: jobId ? "ride" as const : "day" as const, minutes: job?.minutes ?? null, paid: job ? job.paid : null, due: job ? job.due : null };
+      return {
+        date, ride, kind: jobId ? "ride" as const : "day" as const, income, minutes: job?.minutes ?? null, paid: job ? job.paid : null, due: job ? job.due : null,
+        gas, tolls, parking, other, car, expenses, net, balance,
+      };
     }),
   };
 }

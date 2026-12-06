@@ -449,8 +449,56 @@ for (const theme of ["light", "dark"] as const) {
       await sheet.getByRole("radio", { name: "CSV" }).click();
       await snap(page, "36b-report-csv");
       const csv = readFileSync(await save("farelookup-2026-11-24.csv"), "utf8");
-      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
+      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Customer,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
       expect(csv).toMatch(/\r\n2026-11-24,[^\r]+\d\.\d\d\r\n/);
+    });
+
+    test("owner customers", async ({ page }) => {
+      let data: Ledger | null = null;
+      await owner(page, {}, ledger => {
+        data = ledger;
+        for (const job of ledger.tables.fl2_jobs as { id: string; customer?: string | null }[]) {
+          if (job.id === "j10") job.customer = "David Cohen";
+          if (job.id === "j12") job.customer = "Rivka Stern";
+        }
+      });
+      // On a ride: typing part of a name, in any case, offers the customers already used.
+      await page.goto("/today");
+      await page.getByRole("button", { name: /^Borough Park → JFK/ }).first().click();
+      await page.getByRole("dialog", { name: "Borough Park → JFK" }).getByRole("button", { name: "Edit" }).click();
+      const edit = page.getByRole("dialog", { name: "Edit job" });
+      await edit.getByLabel("Customer", { exact: true }).fill("cohen");
+      const offers = edit.getByRole("group", { name: "Customer suggestions" });
+      await expect(offers.getByRole("button")).toHaveText(["David Cohen"]);
+      await snap(page, "42-customer");
+      await offers.getByRole("button", { name: "David Cohen" }).click();
+      await expect(edit.getByLabel("Customer", { exact: true })).toHaveValue("David Cohen");
+      await expect(offers).toBeHidden();
+      await edit.getByRole("button", { name: "Save" }).click();
+      await expect(edit).toBeHidden();
+      expect((data as Ledger | null)?.writes.find(write => write.table === "fl2_jobs" && write.method === "PATCH")?.row).toEqual({ customer: "David Cohen" });
+
+      // In a report: all customers, or the ones picked.
+      await page.goto("/today?v=week");
+      await page.getByRole("button", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report" });
+      await expect(sheet.getByRole("button", { name: /^Customers/ })).toContainText("All");
+      await sheet.getByRole("button", { name: /^Customers/ }).click();
+      const customers = page.getByRole("dialog", { name: "Customers" });
+      await expect(customers.getByRole("checkbox")).toHaveText(["David Cohen", "Rivka Stern", "No customer"].map(name => new RegExp("^" + name)));
+      await customers.getByRole("button", { name: "Unselect all" }).click();
+      await expect(customers.getByRole("checkbox", { checked: true })).toHaveCount(0);
+      await customers.getByRole("checkbox", { name: /^David Cohen/ }).click();
+      await snap(page, "42b-report-customers");
+      await customers.getByRole("button", { name: "Done" }).click();
+      await expect(sheet.getByRole("button", { name: /^Customers/ })).toContainText("David Cohen");
+      await sheet.getByRole("radio", { name: "CSV" }).click();
+      const download = page.waitForEvent("download");
+      await sheet.getByRole("button", { name: "Export" }).click();
+      const { readFileSync } = await import("node:fs");
+      const csv = readFileSync(await (await download).path(), "utf8").trim().split("\r\n").slice(1);
+      expect(csv.length).toBe(2);
+      for (const row of csv) expect(row).toMatch(/^2026-11-2\d,Borough Park → JFK,David Cohen,/);
     });
 
     test("owner report link", async ({ page }) => {

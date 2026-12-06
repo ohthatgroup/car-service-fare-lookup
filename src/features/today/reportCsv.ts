@@ -1,6 +1,6 @@
 import type { Report } from "./report";
 
-const HEADER = ["Date", "Ride", "Income", "Gas", "Tolls", "Parking", "Other", "Car", "Expenses", "Net", "Balance"];
+const HEADER = ["Date", "Ride", "Customer", "Income", "Gas", "Tolls", "Parking", "Other", "Car", "Expenses", "Net", "Balance"];
 
 /** A cell as a spreadsheet reads it: quoted when it must be, and never read as a formula. */
 function cell(value: string | number | null): string {
@@ -15,7 +15,7 @@ export function reportCsv(report: Report): string {
   // A cost a ride didn't have is left blank, so the ones it did stand out.
   const cost = (value: number) => (value ? value : null);
   const rows = report.rows.map(row => [
-    row.date, row.ride, row.income, cost(row.gas), cost(row.tolls), cost(row.parking), cost(row.other), cost(row.car), row.expenses, row.net, row.balance,
+    row.date, row.ride, row.customer, row.income, cost(row.gas), cost(row.tolls), cost(row.parking), cost(row.other), cost(row.car), row.expenses, row.net, row.balance,
   ].map(cell).join(","));
   // The byte-order mark makes Excel read the arrows in routes as written.
   return "﻿" + [HEADER.join(","), ...rows].join("\r\n") + "\r\n";

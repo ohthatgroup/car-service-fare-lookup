@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import { cleanMoney, DurationField, MoneyField, Section, Sheet, SwitchRow } from "../../ui";
-import { jobEntry, todayNY, useLedger, useOutbox } from "../ledger";
+import { cleanMoney, DurationField, MoneyField, Section, Sheet, SuggestField, SwitchRow } from "../../ui";
+import { customerNames, jobEntry, matchingCustomers, savedCustomer, todayNY, useLedger, useOutbox } from "../ledger";
 
 export type Logged = "sent" | "saved";
 
@@ -15,6 +15,8 @@ export function LogJobSheet({ open, onClose, from, to, fare, onLogged }: {
   const [date, setDate] = useState(today);
   const [paid, setPaid] = useState(true);
   const [minutes, setMinutes] = useState("");
+  const [customer, setCustomer] = useState("");
+  const names = customerNames(ledger.data?.jobs ?? []);
   const [problem, setProblem] = useState<string | null>(null);
   const dateId = useId();
 
@@ -25,7 +27,7 @@ export function LogJobSheet({ open, onClose, from, to, fare, onLogged }: {
     if (!ledger.userId) return setProblem("Sign in again to log jobs.");
     outbox.add(jobEntry({
       userId: ledger.userId, pickup: from, destination: to, fare: value, date, paid,
-      workingMinutes: minutes === "" ? null : parseFloat(minutes) || 0,
+      workingMinutes: minutes === "" ? null : parseFloat(minutes) || 0, customer: savedCustomer(names, customer),
     }, ledger.data?.rentals ?? []));
     onLogged(navigator.onLine ? "sent" : "saved");
     onClose();
@@ -48,6 +50,7 @@ export function LogJobSheet({ open, onClose, from, to, fare, onLogged }: {
       </Section>
       <Section>
         <DurationField label="Working time" value={minutes} onChange={setMinutes} />
+        <SuggestField label="Customer" value={customer} onChange={setCustomer} placeholder="None" suggest={typed => matchingCustomers(names, typed)} />
       </Section>
     </Sheet>
   );

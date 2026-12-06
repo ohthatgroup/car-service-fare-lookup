@@ -2,7 +2,7 @@ import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { money } from "../../lib/money";
 import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Plus, Section, Sheet } from "../../ui";
-import { edits, jobEntry, withPending, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { customerNames, edits, jobEntry, withPending, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips, useAximote } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
 import { clockLabel, dayLabel, driveFacts, shortHours } from "./format";
@@ -213,7 +213,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
       if (draft && choice.kind !== "personal" && choice.jobId === draft.id) {
         // A job made while matching goes to the server first, so the drive can join it. Sent again on a retry, it's kept once.
         const created = jobEntry({ userId, pickup: draft.pickup, destination: draft.destination, fare: draft.fare, date: drive.business_date || date,
-          paid: draft.paid, workingMinutes: drive.duration_minutes }, ledger.rentals, draft.id);
+          paid: draft.paid, workingMinutes: drive.duration_minutes, customer: draft.customer ?? null }, ledger.rentals, draft.id);
         await edits.addNow(created);
         setSentJobs(current => [...current, draft.id]);
         day = withPending(ledger, [created]);
@@ -258,7 +258,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         ) : <span className="block h-2" />}
       </section>
       {changing ? (
-        <ChangeSheet key={drive.id} drive={drive} userId={userId} jobs={jobs} sentJobs={sentJobs} initial={suggested} saving={saving} problem={problem}
+        <ChangeSheet key={drive.id} drive={drive} userId={userId} jobs={jobs} customers={customerNames(ledger.jobs)} sentJobs={sentJobs} initial={suggested} saving={saving} problem={problem}
           onClose={() => setChanging(false)} onSave={(choice, draft) => void confirm(choice, draft)} />
       ) : null}
     </Sheet>
@@ -268,8 +268,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
 const KINDS = Object.entries(DRIVE_KINDS) as [DriveKind, string][];
 
 /** Another job, a new one, or none, and the kind of drive; Save matches it. */
-function ChangeSheet({ drive, userId, jobs, sentJobs, initial, saving, problem, onClose, onSave }: {
-  drive: DriveRow; userId: string; jobs: JobRow[]; sentJobs: readonly string[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void;
+function ChangeSheet({ drive, userId, jobs, customers, sentJobs, initial, saving, problem, onClose, onSave }: {
+  drive: DriveRow; userId: string; jobs: JobRow[]; customers: string[]; sentJobs: readonly string[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void;
   onSave: (choice: Choice, draft: JobDraft | null) => void;
 }) {
   const [choice, setChoice] = useState<Choice>(initial);
@@ -324,7 +324,7 @@ function ChangeSheet({ drive, userId, jobs, sentJobs, initial, saving, problem, 
         </div>
       </Section>
       {problem ? <p role="alert" className="px-4 text-footnote text-red">{problem}</p> : null}
-      {adding ? <NewJobSheet drive={drive} userId={userId} draft={sent ? null : draft} onClose={() => setAdding(false)} onAdd={add} /> : null}
+      {adding ? <NewJobSheet drive={drive} userId={userId} customers={customers} draft={sent ? null : draft} onClose={() => setAdding(false)} onAdd={add} /> : null}
     </Sheet>
   );
 }

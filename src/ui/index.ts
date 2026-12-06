@@ -2,6 +2,7 @@ export { Screen } from "./Screen";
 export { Row, Section, SwitchRow } from "./List";
 export { Sheet } from "./Sheet";
 export { SearchField } from "./SearchField";
+export { SuggestField } from "./SuggestField";
 export { cleanMoney, cleanNumber, DurationField, joinMinutes, MoneyField, NumberField, Segmented, splitMinutes, Stepper } from "./Fields";
 export { LiquidLens } from "./LiquidLens";
 export { GlassSwitch } from "./GlassSwitch";

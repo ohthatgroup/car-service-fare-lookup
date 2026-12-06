@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { cleanMoney, MoneyField, Row, Section, Sheet, SwitchRow } from "../../ui";
+import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow } from "../../ui";
 import { useCatalog } from "../fares";
-import { todayNY, type DriveRow } from "../ledger";
+import { matchingCustomers, savedCustomer, todayNY, type DriveRow } from "../ledger";
 import { StopPicker } from "../quote";
 import { DriveRoute } from "./DriveRoute";
 import { listedFare, stopFor, type JobDraft } from "./newJob";
@@ -10,9 +10,10 @@ import { listedFare, stopFor, type JobDraft } from "./newJob";
  * A new job for the drive being matched: its stops, from what Aximote named where they're on the price list,
  * and its fare, from the price list until one is typed. Nothing is saved until the match is.
  */
-export function NewJobSheet({ drive, userId, draft, onClose, onAdd }: {
-  drive: DriveRow; userId: string; draft: JobDraft | null; onClose: () => void; onAdd: (draft: JobDraft) => void;
+export function NewJobSheet({ drive, userId, customers: names, draft, onClose, onAdd }: {
+  drive: DriveRow; userId: string; customers: readonly string[]; draft: JobDraft | null; onClose: () => void; onAdd: (draft: JobDraft) => void;
 }) {
+  const [customer, setCustomer] = useState(draft?.customer ?? "");
   const catalog = useCatalog().data;
   const [id] = useState(() => draft?.id ?? crypto.randomUUID());
   const [pickup, setPickup] = useState(() => draft?.pickup ?? (catalog ? stopFor(catalog, drive.origin) : ""));
@@ -39,7 +40,7 @@ export function NewJobSheet({ drive, userId, draft, onClose, onAdd }: {
 
   return (
     <Sheet open onClose={onClose} title="New job"
-      trailing={<button type="button" disabled={!ready} onClick={() => onAdd({ id, pickup, destination, fare: amount, paid, typed })} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Add</button>}>
+      trailing={<button type="button" disabled={!ready} onClick={() => onAdd({ id, pickup, destination, fare: amount, paid, typed, customer: savedCustomer(names, customer) })} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Add</button>}>
       <DriveRoute drive={drive} userId={userId} className="mb-7" />
       <Section>
         <Row label="Pickup" detail={pickup || undefined} onClick={catalog ? () => setPicking("pickup") : undefined} chevron />
@@ -48,6 +49,9 @@ export function NewJobSheet({ drive, userId, draft, onClose, onAdd }: {
       <Section>
         <MoneyField label="Fare" value={fare} onChange={value => { setTyped(true); setFare(cleanMoney(value)); }} />
         <SwitchRow label={drive.business_date === todayNY() ? "Paid today" : "Paid that day"} checked={paid} onChange={setPaid} />
+      </Section>
+      <Section>
+        <SuggestField label="Customer" value={customer} onChange={setCustomer} placeholder="None" suggest={typed => matchingCustomers(names, typed)} />
       </Section>
       {catalog ? (
         <StopPicker which={picking ?? "pickup"} open={picking != null} onClose={() => setPicking(null)} catalog={catalog}
