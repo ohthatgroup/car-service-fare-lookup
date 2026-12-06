@@ -547,10 +547,21 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("menuitem", { name: "Add a drive" }).click();
       const drive = page.getByRole("dialog", { name: "Add a drive" });
       await drive.getByLabel("From").fill(from);
-      await drive.getByLabel("Job").selectOption({ label: route });
       await expect(drive.getByLabel("From")).toHaveValue(from);
-      await whole(drive.locator("span", { hasText: route }).last(), to);
-      await snap(page, "70e-long-drive");
+      // The Job picker: the day's rides by their places' names, then any other ride by search.
+      await drive.getByRole("button", { name: /^Job/ }).click();
+      const picker = page.getByRole("dialog", { name: "Job" });
+      const short = picker.getByRole("button", { name: /^Congregation Yetev Lev D'Satmar → Newark/ });
+      await expect(short).toBeVisible();
+      await snap(page, "70e-job-picker");
+      await picker.getByLabel("Search rides").fill("teitelbaum");
+      await expect(picker.getByRole("button", { name: /Sat, Nov 21/ })).toBeVisible();
+      await snap(page, "70e2-job-search");
+      await picker.getByLabel("Search rides").fill("");
+      await short.click();
+      await expect(picker).toBeHidden();
+      await whole(drive.getByRole("button", { name: /^Job/ }), to);
+      await snap(page, "70e3-long-drive");
 
       await page.goto("/today?v=rental");
       await whole(page.getByRole("button", { name: /recovered/ }), car);

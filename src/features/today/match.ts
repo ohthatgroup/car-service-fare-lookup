@@ -39,7 +39,8 @@ export async function saveMatches(matched: readonly { drive: DriveRow; choice: C
   for (const { drive, choice } of matched) {
     await edits.updateDrive(drive.id, userId, { category: choice.kind ?? "unclassified", job_id: choice.kind === "personal" ? null : choice.jobId });
   }
-  const jobs = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
+  // Each job a drive joined, a ride from another day as much as one of this day.
+  const jobs = ledger.jobs.filter(job => job.status === "completed" && matched.some(entry => entry.choice.kind !== "personal" && entry.choice.jobId === job.id));
   for (const job of jobs) {
     const added = matched.filter(entry => entry.choice.kind !== "personal" && entry.choice.jobId === job.id).map(entry => entry.drive);
     if (!added.length || job.fare == null) continue;

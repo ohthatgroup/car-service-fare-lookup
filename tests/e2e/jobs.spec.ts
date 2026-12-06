@@ -199,7 +199,10 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await page.screenshot(shot("54-closeout"));
   await closeout.getByRole("button", { name: /Brooklyn → Brooklyn/ }).click();
   const drive = page.getByRole("dialog", { name: "Drive", exact: true });
-  await drive.getByLabel("Job").selectOption({ label: "Borough Park → JFK" });
+  // The day's rides, nearest the drive first, in a picker of their own.
+  await drive.getByRole("button", { name: /^Job/ }).click();
+  await page.getByRole("dialog", { name: "Job" }).getByRole("button", { name: /^Borough Park → JFK/ }).click();
+  await expect(drive.getByRole("button", { name: /^Job/ })).toContainText("Borough Park → JFK");
   await drive.getByRole("button", { name: "Save" }).click();
   await expect(drive).toBeHidden();
   await expect(closeout).not.toContainText("To match");

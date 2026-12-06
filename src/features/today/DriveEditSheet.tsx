@@ -1,11 +1,13 @@
 import { useId, useState, type ReactNode } from "react";
 import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet, WrapInput, WrapSelect } from "../../ui";
-import { edits, useLedgerEdit, type DriveChange, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { edits, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
 import { DRIVE_KINDS, newYorkMidnight, type DriveKind } from "./drives";
 import { driveFacts, driveTitle } from "./format";
+import { JobPickerSheet } from "./JobPicker";
 import { route } from "./JobSheet";
 import { relinkActuals } from "./relink";
-import { dateOffset, jobDrives } from "./totals";
+import { toMatch } from "./sync";
+import { jobDrives } from "./totals";
 
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
@@ -29,20 +31,6 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 const input = "w-3/5 text-right";
 const select = "select-ios max-w-[60%] rounded-lg bg-fill! py-1.5 pr-6 pl-2.5 text-right text-subhead";
 
-/** Which job the drive was for. A long ride name takes the row's full width under "Job" rather than a narrow pill. */
-function JobPicker({ jobId, jobs, onChange }: { jobId: string; jobs: JobRow[]; onChange: (id: string) => void }) {
-  const id = useId();
-  const options = [{ value: "", label: "No job" }, ...jobs.map(job => ({ value: job.id, label: route(job) }))];
-  const shown = options.find(option => option.value === jobId)?.label ?? "";
-  if (shown.length <= 24) return <Field label="Job">{fieldId => <WrapSelect id={fieldId} value={jobId} onChange={onChange} className={select} options={options} />}</Field>;
-  return (
-    <div className="px-4 py-2.5">
-      <label htmlFor={id} className="block pb-1.5">Job</label>
-      <WrapSelect id={id} value={jobId} onChange={onChange} options={options} className="select-ios rounded-lg bg-fill! py-1.5 pr-6 pl-2.5 text-left text-subhead" />
-    </div>
-  );
-}
-
 /**
  * One saved drive: what kind it was and which job it was for. A drive entered by hand also keeps its miles,
  * time and stops. Moving a drive to another job moves it out of the first job's drives too.
@@ -53,13 +41,16 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
   const day = drive?.business_date || date;
   const owner = drive ? ledger.jobs.find(job => job.status !== "cancelled" && jobDrives(job, ledger.drives).some(other => other.id === drive.id)) : undefined;
   const [kind, setKind] = useState<DriveKind | "unclassified">((drive?.category as DriveKind | undefined) ?? "passenger");
-  const [jobId, setJobId] = useState<string>(owner?.id ?? drive?.job_id ?? "");
+  // A drive on no job yet starts on the ride it clearly belongs to, when there is one.
+  const [jobId, setJobId] = useState<string>(() => owner?.id ?? drive?.job_id
+    ?? (drive ? toMatch(day, ledger).find(entry => entry.drive.id === drive.id)?.suggested.jobId : null) ?? "");
+  const [choosing, setChoosing] = useState(false);
   const [miles, setMiles] = useState(drive?.distance_mi != null ? String(drive.distance_mi) : "");
   const [minutes, setMinutes] = useState(drive?.duration_minutes != null ? String(Math.round(drive.duration_minutes * 1000) / 1000) : "");
   const [from, setFrom] = useState(drive?.origin ?? "");
   const [to, setTo] = useState(drive?.destination ?? "");
   const [start, setStart] = useState(drive?.started_at ? clock.format(new Date(drive.started_at)) : "");
-  const jobs = ledger.jobs.filter(job => job.id === jobId || (job.status === "completed" && (job.business_date === day || job.business_date === dateOffset(day, -1))));
+  const picked = jobId ? ledger.jobs.find(job => job.id === jobId) : undefined;
   const personal = kind === "personal";
   const ready = !manual || miles !== "" || minutes !== "";
 
@@ -138,8 +129,14 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
               options={[...(kind === "unclassified" ? [{ value: "unclassified", label: "Not sure" }] : []), ...Object.entries(DRIVE_KINDS).map(([value, label]) => ({ value, label }))]} />
           )}
         </Field>
-        {personal ? null : <JobPicker jobId={jobId} jobs={jobs} onChange={setJobId} />}
+        {personal ? null : (
+          <Row label="Job" detail={picked ? route(picked) : "No job"} onClick={() => setChoosing(true)} />
+        )}
       </Section>
+      {choosing ? (
+        <JobPickerSheet ledger={ledger} day={day} at={drive?.started_at ?? (start ? nyInstant(day, start) : null)} value={jobId || null}
+          onPick={id => { setJobId(id ?? ""); setChoosing(false); }} onClose={() => setChoosing(false)} />
+      ) : null}
     </Sheet>
   );
 }

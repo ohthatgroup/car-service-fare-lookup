@@ -1,11 +1,13 @@
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Plus, Section, Sheet } from "../../ui";
+import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Plus, Search, Section, Sheet } from "../../ui";
 import { customerNames, edits, jobEntry, withPending, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips, useAximote } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
 import { clockLabel, dayLabel, driveFacts, shortHours } from "./format";
+import { dayChoices } from "./jobChoices";
+import { JobChoiceRow, JobPickerSheet } from "./JobPicker";
 import { route } from "./JobSheet";
 import type { Open } from "./layers";
 import { DriveRoute } from "./DriveRoute";
@@ -258,7 +260,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         ) : <span className="block h-2" />}
       </section>
       {changing ? (
-        <ChangeSheet key={drive.id} drive={drive} userId={userId} jobs={jobs} customers={customerNames(ledger.jobs)} sentJobs={sentJobs} initial={suggested} saving={saving} problem={problem}
+        <ChangeSheet key={drive.id} drive={drive} date={date} ledger={ledger} userId={userId} jobs={jobs} customers={customerNames(ledger.jobs)} sentJobs={sentJobs} initial={suggested} saving={saving} problem={problem}
           onClose={() => setChanging(false)} onSave={(choice, draft) => void confirm(choice, draft)} />
       ) : null}
     </Sheet>
@@ -268,8 +270,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
 const KINDS = Object.entries(DRIVE_KINDS) as [DriveKind, string][];
 
 /** Another job, a new one, or none, and the kind of drive; Save matches it. */
-function ChangeSheet({ drive, userId, jobs, customers, sentJobs, initial, saving, problem, onClose, onSave }: {
-  drive: DriveRow; userId: string; jobs: JobRow[]; customers: string[]; sentJobs: readonly string[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void;
+function ChangeSheet({ drive, date, ledger, userId, jobs, customers, sentJobs, initial, saving, problem, onClose, onSave }: {
+  drive: DriveRow; date: string; ledger: Ledger; userId: string; jobs: JobRow[]; customers: string[]; sentJobs: readonly string[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void;
   onSave: (choice: Choice, draft: JobDraft | null) => void;
 }) {
   const [choice, setChoice] = useState<Choice>(initial);
@@ -279,8 +281,10 @@ function ChangeSheet({ drive, userId, jobs, customers, sentJobs, initial, saving
   // Once on the server, the new job can't be edited here: a retry sends it again as it was.
   const sent = !!draft && sentJobs.includes(draft.id);
   const listed = !!draft && jobs.some(job => job.id === draft.id);
+  const [searching, setSearching] = useState(false);
+  // The day's rides, the one nearest the drive first; a ride from another day, once picked, joins them at the top.
+  const choices = dayChoices(ledger, date, drive.started_at, personal ? null : choice.jobId);
   const options = [
-    ...jobs.map(job => ({ id: job.id as string | null, label: route(job) })),
     ...(draft && !listed ? [{ id: draft.id as string | null, label: route(draft) }] : []),
     { id: null, label: "No job" },
   ];
@@ -295,6 +299,10 @@ function ChangeSheet({ drive, userId, jobs, customers, sentJobs, initial, saving
       trailing={<button type="button" disabled={!choiceComplete(choice) || saving} onClick={() => onSave(choice, draft && choice.jobId === draft.id ? draft : null)} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">Save</button>}>
       <DriveRoute drive={drive} userId={userId} className="mb-7" />
       <Section header="Job">
+        {choices.map(entry => (
+          <JobChoiceRow key={entry.job.id} choice={entry} day={date} disabled={personal} picked={!personal && choice.jobId === entry.job.id}
+            onPick={() => setChoice(current => ({ jobId: entry.job.id, kind: current.kind }))} />
+        ))}
         {options.map(option => {
           const picked = personal ? option.id === null : choice.jobId === option.id;
           return (
@@ -306,6 +314,11 @@ function ChangeSheet({ drive, userId, jobs, customers, sentJobs, initial, saving
             </button>
           );
         })}
+        <button type="button" disabled={personal} onClick={() => setSearching(true)}
+          className="flex min-h-tap w-full items-center gap-3 px-4 py-2.5 text-left text-tint active:bg-fill disabled:text-label-3">
+          <Search className="size-4 shrink-0" />
+          <span className="flex-1">Other ride</span>
+        </button>
         <button type="button" disabled={personal} onClick={() => setAdding(true)}
           className="flex min-h-tap w-full items-center gap-3 px-4 py-2.5 text-left text-tint active:bg-fill disabled:text-label-3">
           <Plus className="size-4 shrink-0" />
@@ -324,6 +337,10 @@ function ChangeSheet({ drive, userId, jobs, customers, sentJobs, initial, saving
         </div>
       </Section>
       {problem ? <p role="alert" className="px-4 text-footnote text-red">{problem}</p> : null}
+      {searching ? (
+        <JobPickerSheet ledger={ledger} day={date} at={drive.started_at} value={choice.jobId}
+          onPick={id => { setChoice(current => ({ jobId: id, kind: current.kind })); setSearching(false); }} onClose={() => setSearching(false)} />
+      ) : null}
       {adding ? <NewJobSheet drive={drive} userId={userId} customers={customers} draft={sent ? null : draft} onClose={() => setAdding(false)} onAdd={add} /> : null}
     </Sheet>
   );
