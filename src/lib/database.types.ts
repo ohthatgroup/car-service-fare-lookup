@@ -446,30 +446,6 @@ export type Database = {
         }
         Relationships: []
       }
-      fl2_report_shares: {
-        Row: {
-          code: string
-          created_at: string
-          snapshot: Json
-          title: string
-          user_id: string
-        }
-        Insert: {
-          code: string
-          created_at?: string
-          snapshot: Json
-          title: string
-          user_id?: string
-        }
-        Update: {
-          code?: string
-          created_at?: string
-          snapshot?: Json
-          title?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       fl2_rentals: {
         Row: {
           created_at: string
@@ -506,6 +482,30 @@ export type Database = {
           starts_on?: string
           user_id?: string
           vehicle_name?: string | null
+        }
+        Relationships: []
+      }
+      fl2_report_shares: {
+        Row: {
+          code: string
+          created_at: string
+          snapshot: Json
+          title: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          snapshot: Json
+          title: string
+          user_id?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          snapshot?: Json
+          title?: string
+          user_id?: string
         }
         Relationships: []
       }

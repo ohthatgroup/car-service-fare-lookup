@@ -17,7 +17,9 @@ export function SharedReportScreen({ code }: { code: string }) {
   return (
     <Screen title={<Wordmark />}>
       {lookup.data ? <Body report={lookup.data} /> : (
-        <p className="px-4 py-8 text-center text-label-2">{lookup.isError ? lookup.error.message : "Loading…"}</p>
+        <p className="px-4 py-8 text-center text-label-2">
+          {lookup.data === null ? "This report link was turned off." : lookup.isError ? lookup.error.message : "Loading…"}
+        </p>
       )}
     </Screen>
   );
@@ -26,8 +28,9 @@ export function SharedReportScreen({ code }: { code: string }) {
 function Body({ report }: { report: SharedReport }) {
   const [open, setOpen] = useState<SharedRow | null>(null);
   const flags: Flag[] = report.flags.map(label => ({ key: label as Flag["key"], label, fix: null }));
-  // Newest first, as Today lists jobs; the running balance stays the report's own, oldest first.
-  const days = groupByDay([...report.rows].reverse());
+  // Newest day first, as Today lists jobs, each day's rides newest first and its own costs last. The running balance stays the report's own, oldest first.
+  const days = groupByDay(report.rows).reverse().map(([date, rows]) =>
+    [date, [...rows.filter(row => row.kind === "ride").reverse(), ...rows.filter(row => row.kind === "day")]] as [string, SharedRow[]]);
   return (
     <>
       <header className="mb-3 flex min-h-tap flex-col items-center justify-center text-center">

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "../../lib/supabase";
+import { useAccount } from "../account";
 import type { Report } from "./report";
 
 const amount = z.number().finite();
@@ -99,26 +100,29 @@ async function saveReport(code: string, snapshot: SharedReport): Promise<void> {
   if (error) throw new Error("The link didn’t save. Try again.");
 }
 
-export async function fetchSharedReport(code: string): Promise<SharedReport> {
-  if (!REPORT_CODE.test(code)) throw new Error("This report link isn’t complete.");
+/** The copy behind a link, or null once the link is turned off. Throws only when it can't be asked. */
+export async function fetchSharedReport(code: string): Promise<SharedReport | null> {
+  if (!REPORT_CODE.test(code)) return null;
   const { data, error } = await supabase.rpc("fl_get_report_share", { p_code: code });
   if (error) throw new Error("Couldn’t load this report.");
   const report = SharedReport.safeParse(data);
-  if (!report.success) throw new Error("This report link was turned off.");
-  return report.data;
+  return report.success ? report.data : null;
 }
 
+/** Asked again each time the page opens or comes back to the front, so a link turned off stops showing the report. */
 export function useSharedReport(code: string) {
-  return useQuery({ queryKey: ["shared-report", code], queryFn: () => fetchSharedReport(code), staleTime: Infinity, retry: 1 });
+  return useQuery({ queryKey: ["shared-report", code], queryFn: () => fetchSharedReport(code), retry: 1 });
 }
 
 export type ReportLink = { code: string; title: string; created_at: string };
 
-/** The driver's own report links, newest first. */
-export function useReportLinks(enabled = true) {
+/** The signed-in driver's own report links, newest first. */
+export function useReportLinks() {
+  const account = useAccount();
+  const userId = account.status === "signedIn" ? account.userId : null;
   return useQuery({
-    queryKey: ["report-links"],
-    enabled,
+    queryKey: ["report-links", userId],
+    enabled: !!userId,
     queryFn: async (): Promise<ReportLink[]> => {
       const { data, error } = await supabase.from("fl2_report_shares").select("code,title,created_at").order("created_at", { ascending: false });
       if (error) throw new Error("Couldn’t load your report links.");
@@ -138,5 +142,6 @@ export function useTurnOffReportLink() {
   return async (code: string) => {
     await turnOffReportLink(code);
     await client.invalidateQueries({ queryKey: ["report-links"] });
+    await client.invalidateQueries({ queryKey: ["shared-report", code] });
   };
 }

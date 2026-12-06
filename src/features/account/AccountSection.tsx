@@ -31,7 +31,7 @@ export function AccountSection() {
         danger
         onClick={() => void signOut().finally(() => {
           // What this driver kept on the phone goes with them.
-          for (const key of ["ledger", "aximote-status", "aximote", "drive-sync"]) queryClient.removeQueries({ queryKey: [key] });
+          for (const key of ["ledger", "aximote-status", "aximote", "drive-sync", "report-links"]) queryClient.removeQueries({ queryKey: [key] });
         })}
       />
     </Section>
