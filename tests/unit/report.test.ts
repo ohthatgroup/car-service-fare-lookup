@@ -283,6 +283,11 @@ describe("customers", () => {
     expect(report.money).toEqual({ paid: 185, cash: 85 });
     // A rental's own figures aren't one customer's: the rental period becomes its days.
     expect(customersRange(viewRange("rental", "2026-11-26", data, null)).kind).toBe("period");
+    // A drive taken over by a picked ride keeps its gas there, though it still names the ride it came from.
+    const moved = ledger();
+    moved.jobs = moved.jobs.map(job => ({ ...job, customer: job.id === "j2" ? "Rivka Stern" : null, drive_ids: job.id === "j2" ? ["d1", "d2"] : job.id === "j1" ? [] : job.drive_ids }));
+    const week = buildReport(pickedRange("2026-11-24", "2026-11-28", moved), customersLedger(moved, new Set(["rivka stern"])), "2026-12-06");
+    expect(week.rows.map(row => [row.ride, row.gas])).toEqual([["JFK → Williamsburg", 9.64]]);
     // Rides with no customer.
     expect(buildReport(pickedRange("2026-11-27", "2026-11-27", data), customersLedger(data, new Set([""])), "2026-12-06").rows.map(row => row.ride)).toEqual(["Monsey → Lakewood"]);
   });
