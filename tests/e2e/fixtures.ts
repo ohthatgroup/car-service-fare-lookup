@@ -138,12 +138,12 @@ export async function signInAs(page: Page, id: string, email: string) {
 }
 
 /**
- * The Aximote proxy for the owner: their drives come in (through the deployment's key, or the one they
- * saved in Settings), and every other request is answered by `answer`.
+ * The Aximote proxy for the owner: their drives come in with the key they saved in Settings, and every other
+ * request is answered by `answer`.
  */
-export async function ownerAximote(page: Page, answer: (route: Route) => Promise<void> | void, saved = false) {
+export async function ownerAximote(page: Page, answer: (route: Route) => Promise<void> | void) {
   await page.route("**/api/aximote**", route =>
-    new URL(route.request().url()).searchParams.has("status") ? route.fulfill({ json: { connected: true, saved } }) : answer(route));
+    new URL(route.request().url()).searchParams.has("status") ? route.fulfill({ json: { connected: true, saved: true } }) : answer(route));
 }
 
 /** A made-up GPX track along the given points (latitude, longitude), as Aximote's route export sends one. */

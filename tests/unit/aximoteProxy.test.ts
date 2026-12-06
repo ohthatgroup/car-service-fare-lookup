@@ -42,16 +42,15 @@ afterEach(() => {
 });
 
 describe("Aximote proxy", () => {
-  it("uses the deployment's key for the owner until they save their own", async () => {
+  it("asks the owner to connect when no key is saved, even with a key on the server", async () => {
     vi.stubEnv("aximote_key", "owner-key-from-deployment");
     const calls = network(OWNER, null);
-    expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: true, saved: false } });
-    await call("GET");
-    expect(calls.filter(c => c.url.includes("aximote.com")).every(c => c.auth === "Bearer owner-key-from-deployment")).toBe(true);
+    expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: false, saved: false } });
+    expect(await call("GET")).toEqual({ status: 404, json: { error: "Connect Aximote in Settings." } });
+    expect(calls.some(c => c.url.includes("aximote.com"))).toBe(false);
   });
 
-  it("uses the owner's saved key over the deployment's", async () => {
-    vi.stubEnv("aximote_key", "owner-key-from-deployment");
+  it("uses the owner's saved key", async () => {
     const calls = network(OWNER, "owner-saved-key-0123456789");
     expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: true, saved: true } });
     expect((await call("GET")).status).toBe(200);
@@ -60,8 +59,7 @@ describe("Aximote proxy", () => {
     expect(aximote.every(c => c.auth === "Bearer owner-saved-key-0123456789")).toBe(true);
   });
 
-  it("uses another driver's own key, read as them, and never the deployment's", async () => {
-    vi.stubEnv("aximote_key", "owner-key-from-deployment");
+  it("uses another driver's own key, read as them", async () => {
     const calls = network(DRIVER, "driver-key-0123456789abcdef");
     expect((await call("GET")).status).toBe(200);
     expect(calls.find(c => c.url.includes("fl2_aximote_keys"))?.auth).toBe("Bearer driver-token");
@@ -69,7 +67,6 @@ describe("Aximote proxy", () => {
   });
 
   it("asks a driver with no key to connect one", async () => {
-    vi.stubEnv("aximote_key", "owner-key-from-deployment");
     network(DRIVER, null);
     expect(await call("GET", { status: "1" })).toEqual({ status: 200, json: { connected: false, saved: false } });
     expect(await call("GET")).toEqual({ status: 404, json: { error: "Connect Aximote in Settings." } });
