@@ -92,7 +92,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
               <button type="button" onClick={() => onMatch(item.drive.id)} aria-label={"Match the " + (item.at ? clockLabel(item.at) + " " : "") + "drive"}
                 className="flex min-h-tap min-w-0 flex-1 items-center gap-2 rounded-2xl border border-dashed border-label-3 px-3.5 py-2 text-left active:opacity-70">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-subhead">{where(item.drive) || "Drive"}</span>
+                  <span className="block wrap-anywhere text-subhead">{where(item.drive) || "Drive"}</span>
                   <span className="block text-footnote text-label-2 tabular-nums">{driveFacts(item.drive)}</span>
                 </span>
                 <ChevronRight className="size-3.5 shrink-0 text-label-3" />
@@ -105,7 +105,7 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
               <button type="button" onClick={() => onOpen({ kind: "drive", drive: item.drive, date })}
                 className={"flex min-h-tap min-w-0 flex-1 items-center gap-2 rounded-2xl px-3.5 py-2 text-left active:opacity-70 " + (focus?.driveId === item.drive.id ? "bg-tint/10" : "")}>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-subhead text-label-2">{kindLabel(item.drive.category) ?? "Drive"}</span>
+                  <span className="block wrap-anywhere text-subhead text-label-2">{kindLabel(item.drive.category) ?? "Drive"}</span>
                   <span className="block text-footnote text-label-2 tabular-nums">{driveFacts(item.drive)}</span>
                 </span>
               </button>
@@ -151,7 +151,7 @@ function JobItem({ job, drives, at, ledger, open, fresh, onToggle, onDrive, onJo
       <div className="min-w-0 flex-1 overflow-hidden rounded-2xl bg-surface">
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-tap w-full items-center gap-2 px-3.5 py-2.5 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-semibold">{route(job)}</span>
+            <span className="block wrap-anywhere font-semibold">{route(job)}</span>
             <span className="block text-subhead text-label-2 tabular-nums">
               {facts}{due ? <span className="text-orange"> · Due {money(due)}</span> : null}
             </span>
@@ -164,8 +164,8 @@ function JobItem({ job, drives, at, ledger, open, fresh, onToggle, onDrive, onJo
             {drives.map(drive => (
               <button key={drive.id} type="button" onClick={() => onDrive(drive)}
                 className={"block w-full rounded-xl px-2 py-1.5 text-left active:bg-fill " + (fresh === drive.id ? "bg-tint/10" : "")}>
-                <span className="block truncate text-subhead">{kindLabel(drive.category) ?? "Drive"}</span>
-                <span className="block truncate text-footnote text-label-2 tabular-nums">
+                <span className="block wrap-anywhere text-subhead">{kindLabel(drive.category) ?? "Drive"}</span>
+                <span className="block wrap-anywhere text-footnote text-label-2 tabular-nums">
                   {[drive.started_at ? clockLabel(drive.started_at) : null, driveFacts(drive)].filter(Boolean).join(" · ")}
                 </span>
               </button>
@@ -240,10 +240,10 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
           {advance ? <span className="text-footnote text-label-2 tabular-nums">{done.length + 1} of {done.length + pending.length}</span> : null}
         </p>
         <p className="text-subhead text-label-2 tabular-nums">{driveFacts(drive)}</p>
-        {where(drive) ? <p className="truncate text-subhead">{where(drive)}</p> : null}
+        {where(drive) ? <p className="wrap-anywhere text-subhead">{where(drive)}</p> : null}
         <DriveRoute key={drive.id} drive={drive} userId={userId} />
         <div className="mt-3 rounded-2xl bg-fill px-4 py-3">
-          <p className="truncate text-headline font-semibold">{suggested.kind === "personal" ? "No job" : job ? route(job) : "No job"}</p>
+          <p className="wrap-anywhere text-headline font-semibold">{suggested.kind === "personal" ? "No job" : job ? route(job) : "No job"}</p>
           <p className="text-subhead text-label-2">{kindLabel(suggested.kind) ?? "Not sure"}</p>
         </div>
         {problem ? <p role="alert" className="mt-2 text-footnote text-red">{problem}</p> : null}
@@ -301,7 +301,7 @@ function ChangeSheet({ drive, userId, jobs, customers, sentJobs, initial, saving
             <button key={option.id ?? "none"} type="button" aria-pressed={picked} disabled={personal}
               onClick={() => setChoice(current => ({ jobId: option.id, kind: current.kind }))}
               className="flex min-h-tap w-full items-center gap-3 px-4 py-2.5 text-left active:bg-fill disabled:text-label-3">
-              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
               {picked ? <Checkmark className="w-4 shrink-0 text-tint" /> : null}
             </button>
           );

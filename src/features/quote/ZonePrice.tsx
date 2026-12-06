@@ -1,4 +1,4 @@
-import { Section } from "../../ui";
+import { Section, WrapSelect } from "../../ui";
 import type { ZoneGrid } from "../fares";
 import { plainPrice } from "../../lib/money";
 import { useLedger } from "../ledger";
@@ -45,11 +45,10 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
 
 function ZoneSelect({ label, value, options, onChange }: { label: string; value: string | undefined; options: string[]; onChange: (value: string) => void }) {
   return (
-    <label className="flex min-h-tap items-center gap-3 px-4">
+    <div className="flex min-h-tap items-center gap-3 px-4 py-2.5">
       <span className="flex-1">{label}</span>
-      <select value={value} onChange={event => onChange(event.target.value)} className="max-w-[55%] appearance-none bg-transparent text-right text-label-2 outline-none">
-        {options.map(option => <option key={option}>{option}</option>)}
-      </select>
-    </label>
+      <WrapSelect label={label} value={value ?? options[0] ?? ""} onChange={onChange} className="max-w-[55%] text-right text-label-2"
+        options={options.map(option => ({ value: option, label: option }))} />
+    </div>
   );
 }

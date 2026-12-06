@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { money } from "../../lib/money";
-import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Sheet, SwitchRow } from "../../ui";
+import { cleanMoney, cleanNumber, MoneyField, NumberField, Row, Section, Sheet, SwitchRow, WrapInput } from "../../ui";
 import type { Ledger, RentalRow } from "../ledger";
 import { dateOffset } from "../today/totals";
 
@@ -74,9 +74,9 @@ export function RentalSheet({ open, onClose, rental, ledger, userId, today }: {
           <label htmlFor={endId} className="flex-1">Last day</label>
           <input id={endId} type="date" value={end} min={start} onChange={event => setEnd(event.target.value)} className="bg-transparent text-right tabular-nums text-tint outline-none" />
         </div>
-        <div className="flex min-h-tap items-center gap-3 px-4">
+        <div className="flex min-h-tap items-center gap-3 px-4 py-2">
           <label htmlFor={vehicleId} className="flex-1">Vehicle</label>
-          <input id={vehicleId} type="text" value={vehicle} maxLength={80} onChange={event => setVehicle(event.target.value)} placeholder="Name" className="w-40 bg-transparent text-right outline-none placeholder:text-label-3" />
+          <WrapInput id={vehicleId} value={vehicle} maxLength={80} onChange={setVehicle} placeholder="Name" className="w-3/5 text-right" />
         </div>
       </Section>
       <Section footer={problem ?? undefined}>

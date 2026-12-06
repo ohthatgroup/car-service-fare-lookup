@@ -9,7 +9,7 @@ import { reportCsv, reportName } from "../../src/features/today/reportCsv";
 import { reportLinkFor, SharedReport, snapshotOf } from "../../src/features/today/reportShare";
 import { drawReport } from "../../src/features/today/reportPdf";
 import { dayTotals, periodLedger, periodTotals, rentalTotals } from "../../src/features/today/totals";
-import { embedFont } from "../../src/lib/pdf";
+import { embedFont, PdfDoc } from "../../src/lib/pdf";
 import { parseTtf } from "../../src/lib/ttf";
 
 const rental = { id: "r1", starts_on: "2026-11-01", ends_before: "2026-12-01", fixed_cost: 2500, planned_hours: 160, hourly_goal: 40, vehicle_name: "Sienna", repayment_required: true };
@@ -163,6 +163,34 @@ describe("a report", () => {
     writeFileSync(join(dir, "fixture-week.csv"), reportCsv(week));
   });
 
+  it("sets a long name on as many lines as it takes, leaving nothing out", async () => {
+    const font = async (file: string, name: string) => embedFont(parseTtf(new Uint8Array(readFileSync(join("api/_fonts", file))), name));
+    const doc = new PdfDoc({ regular: await font("Geist-Medium.ttf", "Geist-Medium") });
+    const name = "Congregation Yetev Lev D'Satmar, 152 Rodney Street, Williamsburg → Newark Liberty International Airport (EWR) Terminal C";
+    const lines = doc.lines(name, "regular", 12, 200);
+    expect(lines.length).toBeGreaterThan(2);
+    lines.forEach(line => expect(doc.width(line, "regular", 12)).toBeLessThanOrEqual(200));
+    expect(lines.join(" ")).toBe(name);
+    // A word wider than the line is carried on below, every letter kept.
+    const word = "Supercalifragilisticexpialidocious-Williamsburg-Brooklyn";
+    const broken = doc.lines(word, "regular", 12, 120);
+    expect(broken.length).toBeGreaterThan(1);
+    expect(broken.join("")).toBe(word);
+    expect(doc.lines("JFK", "regular", 12, 200)).toEqual(["JFK"]);
+  });
+
+  it("carries a ride whose name runs longer than a page on to the next pages", async () => {
+    const font = async (file: string, name: string) => embedFont(parseTtf(new Uint8Array(readFileSync(join("api/_fonts", file))), name));
+    const fonts = { regular: await font("Geist-Medium.ttf", "Geist-Medium"), bold: await font("Geist-Bold.ttf", "Geist-Bold") };
+    const data = ledger();
+    data.jobs[0] = { ...data.jobs[0], pickup: "Borough Park and then the long way round ".repeat(150).trim() } as never;
+    const report = buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06");
+    const pdf = new TextDecoder("latin1").decode(drawReport(report, fonts, new Date("2026-12-06T21:00:00Z")));
+    expect(pdf.match(/\/Type \/Page\b/g)?.length).toBeGreaterThan(2);
+    const dir = process.env.REPORT_SAMPLES;
+    if (dir) writeFileSync(join(dir, "page-long.pdf"), drawReport(report, fonts, new Date("2026-12-06T21:00:00Z")));
+  });
+
   it("makes a PDF with its text set in the embedded font", async () => {
     const font = async (file: string, name: string) => embedFont(parseTtf(new Uint8Array(readFileSync(join("api/_fonts", file))), name));
     const fonts = { regular: await font("Geist-Medium.ttf", "Geist-Medium"), bold: await font("Geist-Bold.ttf", "Geist-Bold") };
@@ -172,6 +200,13 @@ describe("a report", () => {
       day: buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06"),
       range: buildReport(pickedRange("2026-11-20", "2026-11-28", data), data, "2026-12-06"),
       rental: buildReport(viewRange("rental", "2026-11-26", data, null), data, "2026-12-06"),
+      long: (() => {
+        const named = ledger();
+        named.rentals[0] = { ...named.rentals[0], vehicle_name: "Toyota Sienna Platinum AWD 8 passenger from Brooklyn Car Rentals on Coney Island Avenue" } as never;
+        named.jobs[2] = { ...named.jobs[2], pickup: "Congregation Yetev Lev D'Satmar, 152 Rodney Street, Williamsburg", destination: "Newark Liberty International Airport (EWR) Terminal C Departures" } as never;
+        const report = buildReport(viewRange("rental", "2026-11-26", named, null), named, "2026-12-06");
+        return { ...report, title: report.title + " · Congregation Yetev Lev D'Satmar Williamsburg" };
+      })(),
     };
     for (const [name, report] of Object.entries(samples)) {
       const pdf = drawReport(report, fonts, made);

@@ -67,10 +67,11 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
   const text = (value: string, x: number, top: number, size: number, options: { bold?: boolean; color?: Rgb; align?: "left" | "right" | "center" } = {}) =>
     page.text(value, x, top, { font: options.bold ? "bold" : "regular", size, color: options.color ?? LABEL, align: options.align });
 
-  // The title, as the large title on Today.
+  // The title, as the large title on Today, on as many lines as it takes.
   text("FareLookup", M, y + 10, 10, { color: LABEL_2 });
-  text(doc.fit(report.title, "bold", 26, W), M, y + 40, 26, { bold: true });
-  y += 60;
+  const titleLines = doc.lines(report.title, "bold", 26, W);
+  titleLines.forEach((line, index) => text(line, M, y + 40 + index * 30, 26, { bold: true }));
+  y += 60 + (titleLines.length - 1) * 30;
 
   // The result, then where the fares went.
   const pills = report.flags.map(flag => ({ flag, width: doc.width(flag, "regular", 9) + 18 }));
@@ -157,9 +158,12 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
 
   if (report.rental) {
     const rental = report.rental;
-    ensure(100);
-    page.rect(M, y, W, 100, SURFACE, RADIUS);
-    text(rental.name, M + 20, y + 22, 9.5, { color: LABEL_2 });
+    const nameLines = doc.lines(rental.name, "regular", 9.5, W - 40);
+    const extra = (nameLines.length - 1) * 12;
+    ensure(100 + extra);
+    page.rect(M, y, W, 100 + extra, SURFACE, RADIUS);
+    nameLines.forEach((line, index) => text(line, M + 20, y + 22 + index * 12, 9.5, { color: LABEL_2 }));
+    y += extra;
     text(rental.byDay ? "Car so far" : "Recovered", M + 20, y + 40, 9.5, { color: LABEL_2 });
     const recovered = money(round(rental.recovered));
     text(recovered, M + 20, y + 64, 22, { bold: true });
@@ -173,12 +177,52 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
     y += 100 + SECTION_GAP;
   }
 
+  // A row's name and the line under it, each on as many lines as they take beside the amount on the right.
+  type Laid = { row: Row; label: string[]; subtitle: string[]; dueOwn: boolean; height: number };
+  const lay = (row: Row): Laid => {
+    const detailW = row.detail ? doc.width(row.detail, "regular", 12) : 0;
+    const room = W - 32 - (detailW ? detailW + 14 : 0);
+    const label = doc.lines(row.label, "regular", 12, room);
+    const subtitle = row.subtitle ? doc.lines(row.subtitle, "regular", 9.5, room) : [];
+    const last = subtitle[subtitle.length - 1] ?? "";
+    // The amount due follows the line under the name, or goes on a line of its own when it doesn't fit there.
+    const dueOwn = !!row.due && !!row.subtitle && doc.width(last + " · " + row.due, "regular", 9.5) > room;
+    const under = subtitle.length + (dueOwn ? 1 : 0);
+    const height = under ? 44 + (label.length - 1) * 15 + (under - 1) * 12 : 36 + (label.length - 1) * 15;
+    return { row, label, subtitle, dueOwn, height };
+  };
+
+  // A row taller than a page goes on in the rows after it, a page of lines at a time: the amount stays with the
+  // first piece and the amount due with the last, so every word is printed and each page has room for a piece.
+  const ROOM = BOTTOM - TOP - 54;
+  const pieces = (laid: Laid): Laid[] => {
+    if (laid.height <= ROOM) return [laid];
+    const { row } = laid;
+    const out: Laid[] = [];
+    const names = Math.max(1, Math.floor((ROOM - 36) / 15) + 1);
+    for (let i = 0; i < laid.label.length; i += names) {
+      const label = laid.label.slice(i, i + names);
+      out.push({ row: { label: "", detail: i ? undefined : row.detail, detailColor: row.detailColor }, label, subtitle: [], dueOwn: false, height: 36 + (label.length - 1) * 15 });
+    }
+    const under = [...laid.subtitle, ...(laid.dueOwn && row.due ? [row.due] : [])];
+    const lines = Math.max(1, Math.floor((ROOM - 32) / 12) + 1);
+    for (let i = 0; i < under.length; i += lines) {
+      const part = under.slice(i, i + lines);
+      const end = i + lines >= under.length;
+      // The amount due goes in orange after the last line, or as that line when it has one of its own.
+      const own = end && laid.dueOwn && !!row.due;
+      out.push({ row: { label: "", subtitle: part.join(" "), due: end ? row.due : undefined }, label: [], subtitle: own ? part.slice(0, -1) : part, dueOwn: own, height: 32 + (part.length - 1) * 12 });
+    }
+    return out;
+  };
+
   // A grouped list, carried on to the next page as it runs long; `head` is a tinted first row, as To collect has.
-  const list = (header: string | null, rows: Row[], head?: { label: string; value: string }) => {
-    if (!rows.length) return;
-    const rowHeight = (row: Row) => (row.subtitle ? 44 : 36);
+  const list = (header: string | null, given: Row[], head?: { label: string; value: string }) => {
+    if (!given.length) return;
+    const rows = given.map(lay).flatMap(pieces);
+    const rowHeight = (row: Laid) => row.height;
     const headH = head ? 34 : 0;
-    ensure((header ? 20 : 0) + headH + rowHeight(rows[0] as Row));
+    ensure((header ? 20 : 0) + headH + rowHeight(rows[0] as Laid));
     if (header) {
       text(header.toUpperCase(), M + 16, y + 12, 9, { color: LABEL_2 });
       y += 20;
@@ -188,12 +232,17 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
     while (index < rows.length) {
       let height = first ? headH : 0;
       let count = 0;
-      while (index + count < rows.length && y + height + rowHeight(rows[index + count] as Row) <= BOTTOM) {
-        height += rowHeight(rows[index + count] as Row);
+      while (index + count < rows.length && y + height + rowHeight(rows[index + count] as Laid) <= BOTTOM) {
+        height += rowHeight(rows[index + count] as Laid);
         count++;
       }
-      // A list starts on the next page rather than leave one row behind, unless it has only one.
-      if (!count || (count === 1 && rows.length - index > 1 && y > TOP)) {
+      // A list starts on the next page rather than leave one row behind, unless it has only one. A fresh page
+      // (or one with only this list's header on it) always takes the next row, so the list goes on to its end.
+      const atTop = y <= TOP + (first && header ? 20 : 0);
+      if (!count && atTop) {
+        height += rowHeight(rows[index] as Laid);
+        count = 1;
+      } else if (!count || (count === 1 && rows.length - index > 1 && !atTop)) {
         fresh();
         continue;
       }
@@ -207,18 +256,18 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
         at += headH;
         page.line(M, at, M + W, at, SEPARATOR);
       }
-      rows.slice(index, index + count).forEach((row, n) => {
-        const h = rowHeight(row);
+      rows.slice(index, index + count).forEach(({ row, label, subtitle, dueOwn, height: h }, n) => {
         if (n > 0) page.line(M + 16, at, M + W, at, SEPARATOR);
-        const detailW = row.detail ? doc.width(row.detail, "regular", 12) : 0;
-        const room = W - 32 - (detailW ? detailW + 14 : 0);
-        text(doc.fit(row.label, "regular", 12, room), M + 16, at + (row.subtitle ? 19 : 22), 12);
+        const first = at + (row.subtitle ? 19 : 22);
+        label.forEach((line, i) => text(line, M + 16, first + i * 15, 12));
         if (row.subtitle) {
-          const sub = doc.fit(row.subtitle, "regular", 9.5, room);
-          text(sub, M + 16, at + 34, 9.5, { color: LABEL_2 });
-          if (row.due) text(" · " + row.due, M + 16 + doc.width(sub, "regular", 9.5), at + 34, 9.5, { color: ORANGE });
+          const under = at + 34 + (label.length - 1) * 15;
+          subtitle.forEach((line, i) => text(line, M + 16, under + i * 12, 9.5, { color: LABEL_2 }));
+          const last = subtitle[subtitle.length - 1] ?? "";
+          if (row.due && dueOwn) text(row.due, M + 16, under + subtitle.length * 12, 9.5, { color: ORANGE });
+          else if (row.due) text(" · " + row.due, M + 16 + doc.width(last, "regular", 9.5), under + (subtitle.length - 1) * 12, 9.5, { color: ORANGE });
         }
-        if (row.detail) text(row.detail, M + W - 16, at + (row.subtitle ? 26 : 22), 12, { color: row.detailColor ?? LABEL_2, align: "right" });
+        if (row.detail) text(row.detail, M + W - 16, at + h / 2 + 4, 12, { color: row.detailColor ?? LABEL_2, align: "right" });
         at += h;
       });
       y += height;

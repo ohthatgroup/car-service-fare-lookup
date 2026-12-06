@@ -47,13 +47,13 @@ export function previewOfFare(fare: unknown): Preview | null {
   const value = fare as Record<string, unknown>;
   const amount = typeof value.amount === "string" ? value.amount.slice(0, 24) : "";
   if (!amount) return null;
-  const route = [value.from, value.to].filter((part): part is string => typeof part === "string" && !!part).join(" → ").slice(0, 80);
+  const route = [value.from, value.to].filter((part): part is string => typeof part === "string" && !!part).join(" → ").slice(0, 160);
   const lines: unknown[] = Array.isArray(value.lines) ? value.lines : [];
   const added = lines
     .map(line => (line && typeof line === "object" ? (line as { label?: unknown }).label : null))
     .filter((label): label is string => typeof label === "string" && !!label && !NOT_EXTRAS.has(label))
     .map(label => LABELS[label] ?? label);
-  const extras = [...(value.round === true ? ["Round trip"] : []), ...added].join(" · ").slice(0, 110);
+  const extras = [...(value.round === true ? ["Round trip"] : []), ...added].join(" · ").slice(0, 200);
   const vehicle = value.vehicle && typeof value.vehicle === "object" ? (value.vehicle as { photo?: unknown }).photo : null;
   return { route, amount, extras, photo: typeof vehicle === "string" && PHOTO.test(vehicle) ? vehicle : null };
 }
@@ -78,7 +78,7 @@ export async function previewFor(query: URLSearchParams): Promise<Preview | null
   }
   const amount = (query.get("a") ?? "").slice(0, 24);
   if (!amount || amount === "Fare Lookup") return null;
-  return { route: (query.get("r") ?? "").slice(0, 80), amount, extras: (query.get("x") ?? "").slice(0, 110), photo: null };
+  return { route: (query.get("r") ?? "").slice(0, 160), amount, extras: (query.get("x") ?? "").slice(0, 200), photo: null };
 }
 
 const mark = (size: number) =>
@@ -115,7 +115,8 @@ export function card(preview: Preview | null): Node {
     { type: "img", props: { src: photo, width: 760, height: 474, style: { position: "absolute", left: 500, top: 160, objectFit: "contain", borderRadius: 28 } } },
     corner,
     box({ display: "flex", position: "absolute", left: 72, top: 0, width: 520, height: 630, flexDirection: "column", justifyContent: "center", paddingTop: 30 }, [
-      ...(route ? [box({ fontSize: lineSize(route, 520, 40), fontWeight: 500, color: ROUTE, lineHeight: 1.2 }, route)] : []),
+      // A route past two lines beside the photo sets a little smaller, so it stays clear of the name in the corner.
+      ...(route ? [box({ fontSize: lineSize(route, 520, 40, route.length > 80 ? 24 : 28), fontWeight: 500, color: ROUTE, lineHeight: 1.2 }, route)] : []),
       box({ fontSize: amountSize(amount, 500, 230), fontWeight: 700, letterSpacing: "-0.045em", lineHeight: 1, color: INK, marginTop: 6, marginLeft: -8 }, amount),
       ...(extras ? [box({ fontSize: lineSize(extras, 1000, 30, 24), fontWeight: 500, color: QUIET, marginTop: 16, maxWidth: 500, lineHeight: 1.3 }, extras)] : []),
     ]),

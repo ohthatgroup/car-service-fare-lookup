@@ -501,6 +501,80 @@ for (const theme of ["light", "dark"] as const) {
       for (const row of csv) expect(row).toMatch(/^2026-11-2\d,Borough Park → JFK,David Cohen,/);
     });
 
+    // Long names show in full, on as many lines as they take, wherever they appear.
+    test("long names", async ({ page }) => {
+      test.skip(theme === "dark", "one theme is enough");
+      const from = "Congregation Yetev Lev D'Satmar, 152 Rodney Street, Williamsburg";
+      const to = "Newark Liberty International Airport (EWR) Terminal C Departures";
+      const route = from + " → " + to;
+      const customer = "Rabbi Yisroel Avrohom Teitelbaum of Congregation Bnei Yoel";
+      const car = "Chevrolet Suburban LT 4WD from Brooklyn Car Rentals on Coney Island Avenue";
+      await owner(page, {}, data => {
+        for (const job of data.tables.fl2_jobs as { id: string; pickup: string; destination: string; customer?: string | null }[]) {
+          if (job.id === "j1") Object.assign(job, { pickup: from, destination: to, customer });
+          if (job.id === "j10") job.customer = customer;
+        }
+        for (const rental of data.tables.fl2_rentals as { id: string; vehicle_name: string }[]) if (rental.id === "r1") rental.vehicle_name = car;
+      });
+      const whole = async (locator: Locator, text: string) => {
+        await expect(locator).toContainText(text);
+        // Nothing is cut off: the text fits its box, with no ellipsis.
+        expect(await locator.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      };
+
+      await page.goto("/today");
+      const jobRow = page.getByRole("button", { name: new RegExp("^" + from) }).first();
+      await whole(jobRow, to);
+      await snap(page, "70-long-today");
+      await jobRow.click();
+      const job = page.getByRole("dialog", { name: route });
+      await whole(job.getByRole("heading", { name: route }), to);
+      await snap(page, "70b-long-job");
+      await job.getByRole("button", { name: "Edit" }).click();
+      const edit = page.getByRole("dialog", { name: "Edit job" });
+      await expect(edit.getByLabel("Customer", { exact: true })).toHaveValue(customer);
+      await snap(page, "70c-long-customer");
+
+      await page.goto("/today");
+      await page.getByRole("button", { name: "Match drives, 1" }).click();
+      await whole(page.getByRole("dialog").getByRole("button", { name: new RegExp("^" + from) }), to);
+      await snap(page, "70d-long-match");
+
+      await page.goto("/today");
+      await page.getByRole("button", { name: "Add" }).click();
+      await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
+      await page.getByRole("dialog", { name: "Tue, Nov 24" }).getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitem", { name: "Add a drive" }).click();
+      const drive = page.getByRole("dialog", { name: "Add a drive" });
+      await drive.getByLabel("From").fill(from);
+      await drive.getByLabel("Job").selectOption({ label: route });
+      await expect(drive.getByLabel("From")).toHaveValue(from);
+      await whole(drive.locator("span", { hasText: route }).last(), to);
+      await snap(page, "70e-long-drive");
+
+      await page.goto("/today?v=rental");
+      await whole(page.getByRole("button", { name: /recovered/ }), car);
+      await page.getByRole("button", { name: /recovered/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
+      await snap(page, "70f-long-rental");
+
+      await page.goto("/today?v=week");
+      await page.getByRole("button", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report" });
+      await sheet.getByRole("button", { name: /^Customers/ }).click();
+      const customers = page.getByRole("dialog", { name: "Customers" });
+      await customers.getByRole("button", { name: "Unselect all" }).click();
+      await customers.getByRole("checkbox", { name: new RegExp("^" + customer) }).click();
+      await whole(customers.getByRole("checkbox", { name: new RegExp("^" + customer) }), customer);
+      await snap(page, "70g-long-customers");
+      await customers.getByRole("button", { name: "Done" }).click();
+      await whole(sheet.getByRole("button", { name: /^Customers/ }), customer);
+      await snap(page, "70h-long-report");
+
+      await page.goto("/?f=" + encodeURIComponent(from) + "&t=" + encodeURIComponent(to));
+      await expect(page.getByText(to).first()).toBeVisible();
+      await snap(page, "70i-long-quote");
+    });
+
     test("owner report link", async ({ page }) => {
       await owner(page, {}, data => { data.tables.fl2_report_shares = []; });
       const shared = await captureShareSheet(page);

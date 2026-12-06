@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Close, Row, SearchField, Section, Sheet, SwitchRow } from "../../ui";
+import { Close, Row, SearchField, Section, Sheet, SwitchRow, WrapInput } from "../../ui";
 import { addAlias, placeAliases, removeAlias, renameAlias, searchPlaces, type AliasPatch, type Catalog } from "../fares";
 import type { CalcSettings } from "../ledger";
 
@@ -17,7 +17,7 @@ function TextAdd({ label, placeholder, onAdd, options }: { label: string; placeh
     <div className="flex min-h-tap items-center gap-3 px-4">
       <label htmlFor={id} className="sr-only">{label}</label>
       <input id={id} list={options ? list : undefined} value={value} onChange={event => setValue(event.target.value)} placeholder={placeholder}
-        enterKeyHint="done" onKeyDown={event => { if (event.key === "Enter") add(); }} className="flex-1 bg-transparent outline-none placeholder:text-label-3" />
+        enterKeyHint="done" onKeyDown={event => { if (event.key === "Enter") add(); }} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-label-3" />
       {options ? <datalist id={list}>{options.map(option => <option key={option} value={option} />)}</datalist> : null}
       <button type="button" onClick={add} className="font-semibold text-tint">Add</button>
     </div>
@@ -26,9 +26,9 @@ function TextAdd({ label, placeholder, onAdd, options }: { label: string; placeh
 
 function RemoveRow({ label, detail, onRemove }: { label: string; detail?: string; onRemove: () => void }) {
   return (
-    <div className="flex min-h-tap items-center gap-3 px-4">
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {detail ? <span className="truncate text-label-2">{detail}</span> : null}
+    <div className="flex min-h-tap items-center gap-3 py-2 pr-2 pl-4">
+      <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
+      {detail ? <span className="max-w-[45%] text-right text-label-2 wrap-anywhere">{detail}</span> : null}
       <button type="button" aria-label={"Remove " + label} onClick={onRemove} className="grid size-8 place-items-center rounded-full text-label-2">
         <Close className="size-4" />
       </button>
@@ -108,10 +108,9 @@ function AliasEditSheet({ from, onClose, onDone, onDelete }: { from: string | nu
     <Sheet open onClose={onClose} title={from == null ? "New alias" : "Alias"}
       trailing={<button type="button" onClick={done} className="font-semibold text-tint">Done</button>}>
       <Section>
-        <div className="flex min-h-tap items-center gap-3 px-4">
+        <div className="flex min-h-tap items-center gap-3 px-4 py-2">
           <label htmlFor={id} className="sr-only">Alias</label>
-          <input id={id} value={name} onChange={event => setName(event.target.value)} placeholder="Alias" autoComplete="off" enterKeyHint="done"
-            onKeyDown={event => { if (event.key === "Enter") done(); }} className="flex-1 bg-transparent outline-none placeholder:text-label-3" />
+          <WrapInput id={id} value={name} onChange={setName} placeholder="Alias" autoComplete="off" onDone={done} className="min-w-0 flex-1" />
         </div>
       </Section>
       {onDelete ? <Section><Row label="Delete alias" danger onClick={onDelete} /></Section> : null}

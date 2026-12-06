@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { WrapInput } from "./WrapInput";
 
 /**
  * A text row in a grouped list that offers what's been typed before: as letters go in, the names that fit show as rows
@@ -15,20 +16,18 @@ export function SuggestField({ label, value, onChange, suggest, placeholder }: {
   const offers = open ? suggest(value) : [];
   return (
     <>
-      <div className="flex min-h-tap items-center gap-3 px-4">
+      <div className="flex min-h-tap items-center gap-3 px-4 py-2">
         <label htmlFor={id} className="shrink-0">{label}</label>
-        <input
+        <WrapInput
           id={id}
-          type="text"
           autoComplete="off"
           autoCapitalize="words"
-          enterKeyHint="done"
           maxLength={120}
           placeholder={placeholder}
           value={value}
-          onChange={event => { onChange(event.target.value); setOpen(true); }}
-          onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); setOpen(false); } }}
-          className="min-w-0 flex-1 bg-transparent text-right outline-none placeholder:text-label-3"
+          onChange={typed => { onChange(typed); setOpen(true); }}
+          onDone={() => setOpen(false)}
+          className="min-w-0 flex-1 text-right"
         />
       </div>
       {offers.length ? (
@@ -38,7 +37,7 @@ export function SuggestField({ label, value, onChange, suggest, placeholder }: {
               // Keeps the keyboard up while a name is tapped.
               onPointerDown={event => event.preventDefault()}
               onClick={() => { onChange(name); setOpen(false); }}
-              className="flex min-h-tap w-full items-center px-4 text-left text-tint active:bg-fill">
+              className="flex min-h-tap w-full items-center px-4 py-2.5 text-left text-tint wrap-anywhere active:bg-fill">
               {name}
             </button>
           ))}

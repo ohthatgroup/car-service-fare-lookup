@@ -88,7 +88,7 @@ export function EntrySheet({ kind, onClose, ledger, userId, date: initialDate, t
               <button key={job.id} type="button" role="radio" aria-checked={jobId === job.id}
                 onClick={() => { setJobId(job.id); setAmount(String(owed)); }}
                 className="flex min-h-tap w-full items-center gap-3 px-4 py-2 text-left">
-                <span className="min-w-0 flex-1 truncate">{[job.pickup, job.destination].filter(Boolean).join(" → ") || "Job"}</span>
+                <span className="min-w-0 flex-1 wrap-anywhere">{[job.pickup, job.destination].filter(Boolean).join(" → ") || "Job"}</span>
                 <span className="text-label-2 tabular-nums">{money(owed)}</span>
                 <span aria-hidden="true" className="w-5 text-tint">{jobId === job.id ? "✓" : ""}</span>
               </button>

@@ -7,6 +7,9 @@ type SheetProps = { open: boolean; onClose: () => void; title: string; children:
 export function Sheet({ open, onClose, title, children, trailing, closeLabel = "Cancel", fullscreen, headerExtra }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // A long name gets the full width under the buttons, rather than a narrow column between them.
+  const long = title.length > 24;
+  const heading = (className: string) => <h2 id={titleId} className={"text-center text-headline font-semibold text-balance wrap-anywhere " + className}>{title}</h2>;
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -34,9 +37,10 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
             <button type="button" onClick={onClose} aria-label={closeLabel} className="grid size-10 shrink-0 place-items-center rounded-full bg-fill text-label-2 active:opacity-70">
               <Close className="size-5" />
             </button>
-            <h2 id={titleId} className="flex-1 truncate text-center text-headline font-semibold">{title}</h2>
+            {long ? <span className="flex-1" /> : heading("min-w-0 flex-1")}
             <span className="flex min-w-10 items-center justify-end">{trailing}</span>
           </div>
+          {long ? heading("px-2 pt-1 pb-1.5") : null}
           {headerExtra ? <div className="pt-3">{headerExtra}</div> : null}
         </div>
         <div className="px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+1rem)]">{children}</div>
