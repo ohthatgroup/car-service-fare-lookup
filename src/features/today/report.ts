@@ -35,6 +35,8 @@ export type Report = {
   car: number;
   hours: number;
   planned: number | null;
+  /** Take-home is an estimate: some figure it needs is missing. */
+  estimated: boolean;
   /** What makes take-home an estimate, as the Today screen names it. */
   flags: string[];
   toMatch: number;
@@ -175,7 +177,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
   const rows = rideRows({ days, ledger, receipts: receiptRows ? sum(receiptRows, row => row.amount) : null, byDay, range, today, takeHome: gross - costs - car });
   return {
     title: title(range), start: range.start, end: range.end, single,
-    takeHome: gross - costs - car, gross, costs, car, hours, planned,
+    takeHome: gross - costs - car, gross, costs, car, hours, planned, estimated: missing.length > 0,
     flags: missing.length || toMatch ? [...flags, ...(toMatch ? [toMatch === 1 ? "1 drive to match" : toMatch + " drives to match"] : [])] : [],
     toMatch, jobs: reportJobs,
     collect: unpaidJobs(jobs, ledger).map(({ job, due }) => ({ route: route(job), date: job.business_date, due })).sort((a, b) => b.date.localeCompare(a.date)),

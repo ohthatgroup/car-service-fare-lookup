@@ -24,7 +24,7 @@ export default defineConfig({
         // The street map needs a signal anyway, so its library loads when a route is shown rather than with the app.
         globIgnores: ["**/routeMapGl-*", "**/maplibre-gl-worker-*"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/s\//, /^\/q$/, /^\/ogimg/, /^\/privacy\.html$/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/s\//, /^\/r\//, /^\/q$/, /^\/ogimg/, /^\/privacy\.html$/],
       },
       manifest: {
         id: "/",

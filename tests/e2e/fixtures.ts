@@ -85,6 +85,13 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
       await route.fulfill({ status: 201, body: "" });
       return;
     }
+    if (path.endsWith("/rpc/fl_get_report_share")) {
+      // Anyone with the code reads that one copy, as the database function answers it.
+      const { p_code } = request.postDataJSON() as { p_code: string };
+      const row = (ledger?.tables.fl2_report_shares ?? []).find(share => (share as { code?: string }).code === p_code) as { snapshot?: unknown } | undefined;
+      await route.fulfill({ json: row?.snapshot ?? null });
+      return;
+    }
     if (path.endsWith("/rpc/fl_get_public_fare")) {
       const { p_code } = request.postDataJSON() as { p_code: string };
       await route.fulfill({ json: saved.get(p_code) ?? null });

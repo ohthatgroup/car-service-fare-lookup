@@ -3,7 +3,7 @@ import { lazy } from "react";
 import { z } from "zod";
 import { useAccount } from "../features/account";
 import { SettingsScreen } from "../features/settings";
-import { DriveSync, TodayScreen } from "../features/today";
+import { DriveSync, SharedReportScreen, TodayScreen } from "../features/today";
 import { OwnerTabBar } from "./OwnerTabBar";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
 import { fareFromHash, SharedFareScreen } from "../features/share";
@@ -67,6 +67,16 @@ const quoteRoute = createRoute({
   },
 });
 
+/** A report someone shared, by its link: anyone with the link reads it, signed in or not. */
+const sharedReportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/report/$code",
+  component: function SharedReportRoute() {
+    const { code } = sharedReportRoute.useParams();
+    return <SharedReportScreen code={code} />;
+  },
+});
+
 /** A page of components in every state, for design review. Left out of production builds. */
 function labRoute() {
   const LabScreen = lazy(() => import("../features/lab/LabScreen"));
@@ -85,7 +95,7 @@ const settingsRoute = createRoute({
 });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, settingsRoute, labRoute()] : [quoteRoute, todayRoute, settingsRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, settingsRoute, sharedReportRoute, labRoute()] : [quoteRoute, todayRoute, settingsRoute, sharedReportRoute]),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,

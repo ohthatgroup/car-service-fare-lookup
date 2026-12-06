@@ -446,6 +446,30 @@ export type Database = {
         }
         Relationships: []
       }
+      fl2_report_shares: {
+        Row: {
+          code: string
+          created_at: string
+          snapshot: Json
+          title: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          snapshot: Json
+          title: string
+          user_id?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          snapshot?: Json
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       fl2_rentals: {
         Row: {
           created_at: string
@@ -767,6 +791,7 @@ export type Database = {
         Returns: number
       }
       fl_get_public_fare: { Args: { p_code: string }; Returns: Json }
+      fl_get_report_share: { Args: { p_code: string }; Returns: Json }
       fl2_merge_saved_trip: {
         Args: {
           p_fare: number

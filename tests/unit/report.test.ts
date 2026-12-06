@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Ledger } from "../../src/features/ledger";
 import { buildReport, pickedRange, rangeDates, viewRange } from "../../src/features/today/report";
 import { reportCsv, reportName } from "../../src/features/today/reportCsv";
+import { reportLinkFor, SharedReport, snapshotOf } from "../../src/features/today/reportShare";
 import { drawReport } from "../../src/features/today/reportPdf";
 import { dayTotals, periodLedger, periodTotals, rentalTotals } from "../../src/features/today/totals";
 import { embedFont } from "../../src/lib/pdf";
@@ -187,5 +188,45 @@ describe("a report", () => {
         writeFileSync(join(dir, name + ".csv"), reportCsv(report));
       }
     }
+  });
+});
+
+describe("a report link", () => {
+  const made = new Date("2026-12-06T21:41:00Z");
+
+  it("keeps the whole report, with each ride's time, payment and costs beside its row", () => {
+    const data = ledger();
+    const report = buildReport(pickedRange("2026-11-26", "2026-11-27", data), data, "2026-12-06");
+    const copy = snapshotOf(report, made);
+    expect(SharedReport.parse(JSON.parse(JSON.stringify(copy)))).toEqual(copy);
+    expect(copy).toMatchObject({ v: 1, made: "2026-12-06T21:41:00.000Z", title: report.title, takeHome: report.takeHome, gross: 300, estimated: true, flags: report.flags });
+    expect(copy.collect).toEqual(report.collect);
+    expect(copy.money).toEqual({ paid: 185, cash: 85 });
+    expect(copy.rows.map(row => [row.ride, row.kind, row.minutes, row.paid, row.due, row.net, row.balance])).toEqual([
+      ["Borough Park → JFK", "ride", 60, 85, 0, 57.29, 57.29],
+      ["JFK → Williamsburg", "ride", 50, 0, 65, 47.47, 104.76],
+      ["Williamsburg → Monsey, the long way, with a stop", "ride", 95, 100, 50, 125.26, 230.02],
+      ["Monsey → Lakewood", "ride", null, 0, 0, 0, 230.02],
+      ["Day costs", "day", null, null, null, -12, 218.02],
+    ]);
+    // Job ids stay in the app.
+    expect(JSON.stringify(copy)).not.toContain("\"j1\"");
+  });
+
+  it("keeps a rental's car and gas receipts", () => {
+    const data = ledger();
+    const copy = snapshotOf(buildReport(viewRange("rental", "2026-11-26", data, null), data, "2026-12-06"), made);
+    expect(copy.rental).toMatchObject({ name: "Sienna", total: 2500 });
+    expect(copy.receipts).toEqual({ amount: 48.5, aximote: 9.637 });
+    expect(copy.rows.at(-1)).toMatchObject({ ride: "Gas receipts", kind: "day" });
+  });
+
+  it("reads back only a whole copy", () => {
+    const data = ledger();
+    const copy = snapshotOf(buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06"), made);
+    expect(SharedReport.safeParse({ ...copy, v: 2 }).success).toBe(false);
+    expect(SharedReport.safeParse({ ...copy, rows: [{ ...copy.rows[0], net: "57" }] }).success).toBe(false);
+    expect(SharedReport.safeParse(null).success).toBe(false);
+    expect(reportLinkFor("https://farelookup.vercel.app", "a".repeat(32))).toBe("https://farelookup.vercel.app/r/" + "a".repeat(32));
   });
 });

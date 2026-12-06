@@ -7,15 +7,16 @@ import { useCatalog } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
 import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
-import { useAximote } from "../today";
+import { useAximote, useReportLinks } from "../today";
 import { dateOffset } from "../today/totals";
 import { AximoteSheet } from "./AximoteSheet";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";
 import { RatesSheet } from "./RatesSheet";
 import { RentalSheet } from "./RentalSheet";
+import { ReportLinksSheet } from "./ReportLinksSheet";
 import { VehicleSheet } from "./VehicleSheet";
 
-type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote"; rental?: RentalRow | null; key: number } | null;
+type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote" | "reportLinks"; rental?: RentalRow | null; key: number } | null;
 
 /** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and the names that find each place. */
 export function SettingsScreen() {
@@ -23,6 +24,7 @@ export function SettingsScreen() {
   const account = useAccount();
   const owner = account.status === "signedIn" && account.owner;
   const aximote = useAximote();
+  const reportLinks = useReportLinks();
   const catalog = useCatalog();
   const save = useSaveSettings();
   const [open, setOpen] = useState<Open>(null);
@@ -66,6 +68,7 @@ export function SettingsScreen() {
       <Section header="Sharing and search">
         <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />
         <Row label="Place aliases" onClick={() => show("aliases")} />
+        {reportLinks.data?.length ? <Row label="Report links" detail={reportLinks.data.length} onClick={() => show("reportLinks")} /> : null}
       </Section>
       {owner ? <CommunityChanges /> : null}
       <AccountSection />
@@ -73,6 +76,7 @@ export function SettingsScreen() {
       {open?.sheet === "zones" ? <ZonesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}
+      {open?.sheet === "reportLinks" ? <ReportLinksSheet key={open.key} open onClose={close} /> : null}
       {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} saved={aximote.saved} /> : null}
       {open?.sheet === "rental" ? <RentalSheet key={open.key} open onClose={close} rental={open.rental ?? null} ledger={data} userId={ledger.userId} today={today} /> : null}
     </Screen>
