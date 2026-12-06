@@ -318,7 +318,9 @@ export function customersLedger(ledger: Ledger, keys: ReadonlySet<string>): Ledg
   const jobs = ledger.jobs.filter(job => keys.has(customerKey(job.customer)));
   const ids = new Set(jobs.map(job => job.id));
   const linked = new Set(jobs.flatMap(job => job.drive_ids ?? []));
-  const drives = ledger.drives.filter(drive => linked.has(drive.id) || (drive.job_id != null && ids.has(drive.job_id)));
+  // A drive a picked job took over through drive_ids may still name its old job; it's named for the picked job, so a period keeps it.
+  const drives = ledger.drives.filter(drive => linked.has(drive.id) || (drive.job_id != null && ids.has(drive.job_id)))
+    .map(drive => (drive.job_id && !ids.has(drive.job_id) ? { ...drive, job_id: jobs.find(job => job.drive_ids?.includes(drive.id))?.id ?? null } : drive));
   const driveIds = new Set(drives.map(drive => drive.id));
   const expenses = ledger.expenses.flatMap(row => {
     const all = expenseJobIds(row);
