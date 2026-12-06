@@ -195,6 +195,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   const [changing, setChanging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // New jobs already on the server: a retry sends them again unchanged, so they can't be edited any more.
+  const [sentJobs, setSentJobs] = useState<string[]>([]);
   const pending = toMatch(date, ledger).filter(entry => !done.includes(entry.drive.id));
   const entry = pending.find(other => other.drive.id === current) ?? pending[0];
   const jobs = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
@@ -206,7 +208,6 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   const confirm = async (choice: Choice, draft: JobDraft | null = null) => {
     setSaving(true);
     setProblem(null);
-    let sent = false;
     try {
       let day = ledger;
       if (draft && choice.kind !== "personal" && choice.jobId === draft.id) {
@@ -214,7 +215,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         const created = jobEntry({ userId, pickup: draft.pickup, destination: draft.destination, fare: draft.fare, date: drive.business_date || date,
           paid: draft.paid, workingMinutes: drive.duration_minutes }, ledger.rentals, draft.id);
         await edits.addNow(created);
-        sent = true;
+        setSentJobs(current => [...current, draft.id]);
         day = withPending(ledger, [created]);
       }
       await saveMatches([{ drive, choice }], date, day, userId);
@@ -226,8 +227,6 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
       else onDone(left.length, choice.kind === "personal" ? null : choice.jobId, drive.id);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Saving didn’t work. Try again.");
-      // A job that reached the server before the match failed is a job now, listed as one, no longer a draft to edit.
-      if (sent) await queryClient.invalidateQueries({ queryKey: ["ledger"] });
     } finally {
       setSaving(false);
     }
@@ -259,7 +258,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         ) : <span className="block h-2" />}
       </section>
       {changing ? (
-        <ChangeSheet key={drive.id} drive={drive} userId={userId} jobs={jobs} initial={suggested} saving={saving} problem={problem}
+        <ChangeSheet key={drive.id} drive={drive} userId={userId} jobs={jobs} sentJobs={sentJobs} initial={suggested} saving={saving} problem={problem}
           onClose={() => setChanging(false)} onSave={(choice, draft) => void confirm(choice, draft)} />
       ) : null}
     </Sheet>
@@ -269,19 +268,20 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
 const KINDS = Object.entries(DRIVE_KINDS) as [DriveKind, string][];
 
 /** Another job, a new one, or none, and the kind of drive; Save matches it. */
-function ChangeSheet({ drive, userId, jobs, initial, saving, problem, onClose, onSave }: {
-  drive: DriveRow; userId: string; jobs: JobRow[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void;
+function ChangeSheet({ drive, userId, jobs, sentJobs, initial, saving, problem, onClose, onSave }: {
+  drive: DriveRow; userId: string; jobs: JobRow[]; sentJobs: readonly string[]; initial: Choice; saving: boolean; problem: string | null; onClose: () => void;
   onSave: (choice: Choice, draft: JobDraft | null) => void;
 }) {
   const [choice, setChoice] = useState<Choice>(initial);
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [adding, setAdding] = useState(false);
   const personal = choice.kind === "personal";
-  // Once on the server, the new job is listed with the others and can't be edited here.
-  const sent = !!draft && jobs.some(job => job.id === draft.id);
+  // Once on the server, the new job can't be edited here: a retry sends it again as it was.
+  const sent = !!draft && sentJobs.includes(draft.id);
+  const listed = !!draft && jobs.some(job => job.id === draft.id);
   const options = [
     ...jobs.map(job => ({ id: job.id as string | null, label: route(job) })),
-    ...(draft && !sent ? [{ id: draft.id as string | null, label: route(draft) }] : []),
+    ...(draft && !listed ? [{ id: draft.id as string | null, label: route(draft) }] : []),
     { id: null, label: "No job" },
   ];
   const add = (made: JobDraft) => {

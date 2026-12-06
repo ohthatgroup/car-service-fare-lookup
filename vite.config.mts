@@ -20,7 +20,7 @@ export default defineConfig({
         // A new version takes over open pages at once; updates.ts reloads them when the driver isn't mid-task.
         skipWaiting: true,
         clientsClaim: true,
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,ttf}"],
         // The street map needs a signal anyway, so its library loads when a route is shown rather than with the app.
         globIgnores: ["**/routeMapGl-*", "**/maplibre-gl-worker-*"],
         navigateFallback: "/index.html",
