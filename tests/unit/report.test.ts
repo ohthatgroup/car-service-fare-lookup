@@ -179,6 +179,18 @@ describe("a report", () => {
     expect(doc.lines("JFK", "regular", 12, 200)).toEqual(["JFK"]);
   });
 
+  it("carries a ride whose name runs longer than a page on to the next pages", async () => {
+    const font = async (file: string, name: string) => embedFont(parseTtf(new Uint8Array(readFileSync(join("api/_fonts", file))), name));
+    const fonts = { regular: await font("Geist-Medium.ttf", "Geist-Medium"), bold: await font("Geist-Bold.ttf", "Geist-Bold") };
+    const data = ledger();
+    data.jobs[0] = { ...data.jobs[0], pickup: "Borough Park and then the long way round ".repeat(150).trim() } as never;
+    const report = buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06");
+    const pdf = new TextDecoder("latin1").decode(drawReport(report, fonts, new Date("2026-12-06T21:00:00Z")));
+    expect(pdf.match(/\/Type \/Page\b/g)?.length).toBeGreaterThan(2);
+    const dir = process.env.REPORT_SAMPLES;
+    if (dir) writeFileSync(join(dir, "page-long.pdf"), drawReport(report, fonts, new Date("2026-12-06T21:00:00Z")));
+  });
+
   it("makes a PDF with its text set in the embedded font", async () => {
     const font = async (file: string, name: string) => embedFont(parseTtf(new Uint8Array(readFileSync(join("api/_fonts", file))), name));
     const fonts = { regular: await font("Geist-Medium.ttf", "Geist-Medium"), bold: await font("Geist-Bold.ttf", "Geist-Bold") };

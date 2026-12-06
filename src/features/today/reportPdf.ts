@@ -192,10 +192,34 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
     return { row, label, subtitle, dueOwn, height };
   };
 
+  // A row taller than a page goes on in the rows after it, a page of lines at a time: the amount stays with the
+  // first piece and the amount due with the last, so every word is printed and each page has room for a piece.
+  const ROOM = BOTTOM - TOP - 54;
+  const pieces = (laid: Laid): Laid[] => {
+    if (laid.height <= ROOM) return [laid];
+    const { row } = laid;
+    const out: Laid[] = [];
+    const names = Math.max(1, Math.floor((ROOM - 36) / 15) + 1);
+    for (let i = 0; i < laid.label.length; i += names) {
+      const label = laid.label.slice(i, i + names);
+      out.push({ row: { label: "", detail: i ? undefined : row.detail, detailColor: row.detailColor }, label, subtitle: [], dueOwn: false, height: 36 + (label.length - 1) * 15 });
+    }
+    const under = [...laid.subtitle, ...(laid.dueOwn && row.due ? [row.due] : [])];
+    const lines = Math.max(1, Math.floor((ROOM - 32) / 12) + 1);
+    for (let i = 0; i < under.length; i += lines) {
+      const part = under.slice(i, i + lines);
+      const end = i + lines >= under.length;
+      // The amount due goes in orange after the last line, or as that line when it has one of its own.
+      const own = end && laid.dueOwn && !!row.due;
+      out.push({ row: { label: "", subtitle: part.join(" "), due: end ? row.due : undefined }, label: [], subtitle: own ? part.slice(0, -1) : part, dueOwn: own, height: 32 + (part.length - 1) * 12 });
+    }
+    return out;
+  };
+
   // A grouped list, carried on to the next page as it runs long; `head` is a tinted first row, as To collect has.
   const list = (header: string | null, given: Row[], head?: { label: string; value: string }) => {
     if (!given.length) return;
-    const rows = given.map(lay);
+    const rows = given.map(lay).flatMap(pieces);
     const rowHeight = (row: Laid) => row.height;
     const headH = head ? 34 : 0;
     ensure((header ? 20 : 0) + headH + rowHeight(rows[0] as Laid));
@@ -212,8 +236,13 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
         height += rowHeight(rows[index + count] as Laid);
         count++;
       }
-      // A list starts on the next page rather than leave one row behind, unless it has only one.
-      if (!count || (count === 1 && rows.length - index > 1 && y > TOP)) {
+      // A list starts on the next page rather than leave one row behind, unless it has only one. A fresh page
+      // (or one with only this list's header on it) always takes the next row, so the list goes on to its end.
+      const atTop = y <= TOP + (first && header ? 20 : 0);
+      if (!count && atTop) {
+        height += rowHeight(rows[index] as Laid);
+        count = 1;
+      } else if (!count || (count === 1 && rows.length - index > 1 && !atTop)) {
         fresh();
         continue;
       }
