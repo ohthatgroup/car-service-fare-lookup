@@ -449,8 +449,8 @@ for (const theme of ["light", "dark"] as const) {
       await sheet.getByRole("radio", { name: "CSV" }).click();
       await snap(page, "36b-report-csv");
       const csv = readFileSync(await save("farelookup-2026-11-24.csv"), "utf8");
-      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Type,Description,Amount,Hours,Paid,Due");
-      expect(csv).toMatch(/\r\n2026-11-24,Job,/);
+      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
+      expect(csv).toMatch(/\r\n2026-11-24,[^\r]+\d\.\d\d\r\n/);
     });
 
     test("owner jobs, drives and money", async ({ page }) => {

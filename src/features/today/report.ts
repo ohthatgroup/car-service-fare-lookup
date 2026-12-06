@@ -3,7 +3,7 @@ import { rentalOn, type Ledger, type RentalRow } from "../ledger";
 import { flagsFor } from "./fixes";
 import { dayLabel, rangeLabel } from "./format";
 import { route } from "./JobSheet";
-import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals, type Period } from "./totals";
+import { dateOffset, dayTotals, jobDrives, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals, type Period } from "./totals";
 import type { TodayView } from "./TodayScreen";
 
 /** What a report covers: one day, a run of days (a work week keeps its Shabbos times), a rental period, or all time. */
@@ -12,8 +12,14 @@ export type ReportRange =
   | { kind: "period"; start: string | null; end: string | null; period: Period; planned: number | null; title?: string }
   | { kind: "rental"; start: string; end: string; rental: RentalRow };
 
-/** One line of the spreadsheet. Amount is signed (fares in, costs out), so the column adds up to take-home. */
-export type ReportLine = { date: string; type: string; description: string; amount: number | null; hours: number | null; paid: number | null; due: number | null };
+/**
+ * One row of the spreadsheet: a ride with its fare and what it cost, or a day's costs that belong to no ride. Each
+ * row's net adds to the balance, which ends on take-home.
+ */
+export type ReportRow = {
+  date: string; ride: string; jobId: string | null; income: number | null;
+  gas: number; tolls: number; parking: number; other: number; car: number; expenses: number; net: number; balance: number;
+};
 
 export type ReportJob = { id: string; date: string; route: string; fare: number | null; paid: number; due: number; minutes: number | null };
 export type ReportCost = { label: string; detail: string | null; amount: number };
@@ -39,7 +45,7 @@ export type Report = {
   costLines: ReportCost[];
   rental: { name: string; recovered: number; paid: number; total: number; rate: number; byDay: boolean } | null;
   receipts: { amount: number; aximote: number } | null;
-  lines: ReportLine[];
+  rows: ReportRow[];
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -47,9 +53,10 @@ const sum = <T,>(rows: readonly T[], value: (row: T) => number | null | undefine
 const CATEGORY: Record<string, string> = { toll: "Toll", parking: "Parking", fuel: "Gas", other: "Other" };
 const PLURAL: Record<string, string> = { Toll: "Tolls", Parking: "Parking", Gas: "Gas", Other: "Other" };
 
-/** The first day anything was recorded, for an all-time report's dates. */
+/** The first day anything counts, for an all-time report's dates: by the day, the car costs from its rental's first day. */
 export function firstDate(ledger: Ledger, today: string): string {
-  const dates = [...ledger.jobs, ...ledger.drives, ...ledger.expenses].map(row => row.business_date).filter(Boolean).sort();
+  const rentals = ledger.settings.carRecovery === "day" ? ledger.rentals.map(row => row.starts_on) : [];
+  const dates = [...[...ledger.jobs, ...ledger.drives, ...ledger.expenses].map(row => row.business_date), ...rentals].filter(Boolean).sort();
   return dates[0] && dates[0] < today ? dates[0] : today;
 }
 
@@ -165,7 +172,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
     if (paid || cash) money = { paid, cash };
   }
 
-  const lines = reportLines({ days, ledger, receiptRows, byDay, range, today, car, takeHome: gross - costs - car, payments });
+  const rows = rideRows({ days, ledger, receipts: receiptRows ? sum(receiptRows, row => row.amount) : null, byDay, range, today, takeHome: gross - costs - car });
   return {
     title: title(range), start: range.start, end: range.end, single,
     takeHome: gross - costs - car, gross, costs, car, hours, planned,
@@ -174,7 +181,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
     collect: unpaidJobs(jobs, ledger).map(({ job, due }) => ({ route: route(job), date: job.business_date, due })).sort((a, b) => b.date.localeCompare(a.date)),
     money,
     costLines: costLines(days, ledger, single, receiptRows),
-    rental, receipts, lines,
+    rental, receipts, rows,
   };
 }
 
@@ -214,39 +221,84 @@ function carByDay(start: string | null, end: string | null, rentals: readonly Re
   return out;
 }
 
-const ORDER = ["Job", "Toll", "Parking", "Gas", "Gas receipt", "Other", "Car"];
+type Costs = { gas: number; tolls: number; parking: number; other: number; car: number };
+const PARTS = ["gas", "tolls", "parking", "other", "car"] as const;
+const part = (category: string): keyof Costs => (category === "toll" ? "tolls" : category === "parking" ? "parking" : "other");
+const DAY_COSTS = "Day costs";
 
-function reportLines({ days, ledger, receiptRows, byDay, range, today, car, takeHome, payments }: {
-  days: readonly DayTotals[]; ledger: Ledger; receiptRows: { date: string; amount: number }[] | null; byDay: boolean; range: ReportRange; today: string;
-  car: number; takeHome: number; payments: (id: string) => number;
-}): ReportLine[] {
-  const lines: ReportLine[] = [];
-  const line = (date: string, type: string, description: string, amount: number | null, extra: Partial<ReportLine> = {}) =>
-    lines.push({ date, type, description, amount, hours: null, paid: null, due: null, ...extra });
+/**
+ * A row for each ride, in the order driven: its fare, the gas of the drives matched to it, the tolls, parking and
+ * other costs logged against it, and the car for its hours. What belongs to the day and no ride (gas typed for the
+ * day, work drives on no ride, costs logged for the day, the car by the day) goes on the day's own row.
+ */
+function rideRows({ days, ledger, receipts, byDay, range, today, takeHome }: {
+  days: readonly DayTotals[]; ledger: Ledger; receipts: number | null; byDay: boolean; range: ReportRange; today: string; takeHome: number;
+}): ReportRow[] {
+  type Raw = Costs & { date: string; ride: string; jobId: string | null; income: number | null; at: string };
+  const blank = (date: string, ride: string): Raw => ({ date, ride, jobId: null, income: null, at: "\uffff", gas: 0, tolls: 0, parking: 0, other: 0, car: 0 });
+  const raw: Raw[] = [];
+  const dayRows = new Map<string, Raw>();
+  const dayRow = (date: string) => {
+    const found = dayRows.get(date);
+    if (found) return found;
+    const row = blank(date, DAY_COSTS);
+    dayRows.set(date, row);
+    return row;
+  };
   for (const day of days) {
+    const onDay = new Set(day.drives.map(drive => drive.id));
+    const taken = new Set<string>();
+    const gasOf = (id: string, reported: number | null) => {
+      const split = day.fuel.filter(row => row.segment_id === id);
+      return split.length ? sum(split, row => row.allocated_cost) : (reported ?? 0);
+    };
+    const carOf = new Map(day.carEntries.map(entry => [entry.job.id, (entry.minutes / 60) * (entry.rate ?? 0)]));
+    const rides = new Map<string, Raw>();
     for (const job of day.jobs) {
-      const paid = payments(job.id);
-      line(job.business_date, "Job", route(job), job.fare, {
-        hours: job.working_minutes != null ? round2(job.working_minutes / 60) : null, paid: round2(paid),
-        due: job.fare != null ? Math.max(0, round2(job.fare - paid)) : null,
-      });
+      const drives = jobDrives(job, ledger.drives).filter(drive => onDay.has(drive.id) && !taken.has(drive.id));
+      drives.forEach(drive => taken.add(drive.id));
+      const row: Raw = {
+        ...blank(day.date, route(job)), jobId: job.id, income: job.fare,
+        at: job.started_at ?? drives.map(drive => drive.started_at).filter(Boolean).sort()[0] ?? job.created_at ?? "",
+        gas: day.manualFuel ? 0 : sum(drives, drive => gasOf(drive.id, drive.reported_fuel_cost)),
+        car: byDay ? 0 : (carOf.get(job.id) ?? 0),
+      };
+      rides.set(job.id, row);
+      raw.push(row);
     }
-    for (const row of day.expenses) {
-      const job = ledger.jobs.find(other => other.id === row.job_id);
-      line(row.business_date, CATEGORY[row.category] ?? row.category, job ? route(job) : row.notes ?? "", -row.amount);
+    const rest = dayRow(day.date);
+    rest.gas += day.fuelCost - sum([...rides.values()], row => row.gas);
+    if (!byDay) rest.car += day.carCost - sum([...rides.values()], row => row.car);
+    for (const cost of day.expenses) {
+      // A cost shared by several rides is split evenly between them.
+      const ids = cost.job_id ? [cost.job_id] : cost.job_ids;
+      const shared = ids.map(id => rides.get(id)).filter((row): row is Raw => !!row);
+      const key = part(cost.category);
+      if (shared.length) shared.forEach(row => { row[key] += cost.amount / shared.length; });
+      else rest[key] += cost.amount;
     }
-    if (!receiptRows && (day.fuelCost || day.manualFuel)) line(day.date, "Gas", day.fuelConfirmed ? "" : "Estimate", -day.fuelCost);
-    if (!byDay && day.carCost) line(day.date, "Car", "By the hour", -day.carCost);
   }
-  for (const row of receiptRows ?? []) line(row.date, "Gas receipt", "", -row.amount);
-  if (byDay && car) {
-    for (const entry of carByDay(range.start, range.end, ledger.rentals, today)) line(entry.date, "Car", "By the day", -entry.amount);
+  if (byDay) for (const entry of carByDay(range.start, range.end, ledger.rentals, today)) dayRow(entry.date).car += entry.amount;
+  // Once a rental period is over its gas receipts replace Aximote's figures: the difference is a row of its own.
+  const trueUp = receipts != null && range.end ? { ...blank(range.end, "Gas receipts"), gas: receipts - sum(days, day => day.fuelCost) } : null;
+  raw.push(...[...dayRows.values()].filter(row => PARTS.some(key => Math.abs(row[key]) >= 0.005)));
+  raw.sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
+  if (trueUp && Math.abs(trueUp.gas) >= 0.005) raw.push(trueUp);
+
+  const rows = raw.map(row => ({ ...row, ...Object.fromEntries(PARTS.map(key => [key, round2(row[key])])) as Costs }));
+  // The cents lost to rounding go on the last car share (an hours split, not a figure off a receipt), so the balance ends exactly on take-home.
+  const off = round2(round2(takeHome) - sum(rows, row => (row.income ?? 0) - sum(PARTS, key => row[key])));
+  const backwards = [...rows].reverse();
+  const last = backwards.find(row => row.car) ?? backwards.find(row => row.gas);
+  if (off && last) {
+    if (last.car) last.car = round2(last.car - off);
+    else last.gas = round2(last.gas - off);
   }
-  lines.sort((a, b) => a.date.localeCompare(b.date) || ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
-  // Each amount to the cent; the cents lost to rounding go on the last estimated line, so the column adds up to take-home.
-  for (const entry of lines) if (entry.amount != null) entry.amount = round2(entry.amount);
-  const off = round2(round2(takeHome) - round2(sum(lines, entry => entry.amount)));
-  const last = [...lines].reverse().find(entry => entry.type === "Car" || entry.type === "Gas");
-  if (off && last?.amount != null) last.amount = round2(last.amount + off);
-  return lines;
+  let balance = 0;
+  return rows.map(({ date, ride, jobId, income, ...costs }) => {
+    const expenses = round2(sum(PARTS, key => costs[key]));
+    const net = round2((income ?? 0) - expenses);
+    balance = round2(balance + net);
+    return { date, ride, jobId, income, gas: costs.gas, tolls: costs.tolls, parking: costs.parking, other: costs.other, car: costs.car, expenses, net, balance };
+  });
 }

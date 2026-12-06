@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Ledger } from "../../src/features/ledger";
-import { buildReport, pickedRange, viewRange } from "../../src/features/today/report";
+import { buildReport, pickedRange, rangeDates, viewRange } from "../../src/features/today/report";
 import { reportCsv, reportName } from "../../src/features/today/reportCsv";
 import { drawReport } from "../../src/features/today/reportPdf";
 import { dayTotals, periodLedger, periodTotals, rentalTotals } from "../../src/features/today/totals";
@@ -32,7 +32,7 @@ const ledger = (settings: Record<string, unknown> = {}) => Ledger.parse({
   ],
   purchases: [{ id: "g1", business_date: "2026-11-20", purchased_at: null, amount: 48.5, gallons: 12 }],
 });
-const total = (csv: string) => csv.trim().split("\r\n").slice(1).reduce((sum, row) => sum + Number(row.split(",").at(-4)), 0);
+const lastBalance = (csv: string) => Number(csv.trim().split("\r\n").at(-1)?.split(",").at(-1));
 
 describe("a report", () => {
   it("figures one day exactly as the day on Today", () => {
@@ -69,25 +69,61 @@ describe("a report", () => {
     expect(buildReport(pickedRange("2026-11-01", "2026-11-30", data), data, "2026-12-06").rental).not.toBeNull();
   });
 
-  it("writes a spreadsheet whose Amount column adds up to take-home, by the hour and by the day", () => {
+  it("writes a row a ride, with its own gas, tolls and car, and the balance running down to take-home", () => {
+    const data = ledger();
+    const rows = buildReport(pickedRange("2026-11-26", "2026-11-27", data), data, "2026-12-06").rows;
+    expect(rows.map(row => [row.date, row.ride, row.income, row.gas, row.tolls, row.parking, row.car, row.expenses, row.net, row.balance])).toEqual([
+      ["2026-11-26", "Borough Park → JFK", 85, 5.14, 6.94, 0, 15.63, 27.71, 57.29, 57.29],
+      ["2026-11-26", "JFK → Williamsburg", 65, 4.5, 0, 0, 13.03, 17.53, 47.47, 104.76],
+      ["2026-11-27", "Williamsburg → Monsey, the long way, with a stop", 150, 0, 0, 0, 24.74, 24.74, 125.26, 230.02],
+      ["2026-11-27", "Monsey → Lakewood", null, 0, 0, 0, 0, 0, 0, 230.02],
+      // Parking logged for the day, on no ride.
+      ["2026-11-27", "Day costs", null, 0, 0, 12, 0, 12, -12, 218.02],
+    ]);
+  });
+
+  it("splits a cost shared by rides, and keeps gas typed for the day and work drives on no ride on the day's row", () => {
+    const data = ledger();
+    data.expenses.push({ id: "e3", job_id: null, job_ids: ["j1", "j2"], business_date: "2026-11-26", category: "toll", amount: 10, review_state: "confirmed", source: "manual", notes: null } as never);
+    data.drives.push({ ...data.drives[0], id: "d4", job_id: null, category: "business_other", reported_fuel_cost: 2.25 } as never);
+    const rows = buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06").rows;
+    expect(rows.map(row => [row.ride, row.tolls, row.gas])).toEqual([["Borough Park → JFK", 11.94, 5.14], ["JFK → Williamsburg", 5, 4.5], ["Day costs", 0, 2.25]]);
+    data.expenses.push({ id: "f1", job_id: null, job_ids: [], business_date: "2026-11-26", category: "other", amount: 20, review_state: "confirmed", source: "manual_day_fuel", notes: null } as never);
+    const typed = buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06").rows;
+    expect(typed.map(row => [row.ride, row.gas])).toEqual([["Borough Park → JFK", 0], ["JFK → Williamsburg", 0], ["Day costs", 20]]);
+  });
+
+  it("ends the balance on take-home, by the hour and by the day, with a rental's gas receipts in place of Aximote's", () => {
     for (const settings of [{}, { carRecovery: "day" }]) {
       const data = ledger(settings);
       for (const range of [pickedRange("2026-11-26", "2026-11-26", data), pickedRange("2026-11-20", "2026-11-28", data), viewRange("rental", "2026-11-26", data, null), viewRange("all", "2026-12-06", data, null)]) {
         const report = buildReport(range, data, "2026-12-06");
-        expect(total(reportCsv(report))).toBeCloseTo(Math.round(report.takeHome * 100) / 100, 6);
+        expect(lastBalance(reportCsv(report))).toBeCloseTo(Math.round(report.takeHome * 100) / 100, 6);
       }
     }
+    const rental = buildReport(viewRange("rental", "2026-11-26", ledger(), null), ledger(), "2026-12-06").rows;
+    expect(rental.at(-1)).toMatchObject({ date: "2026-11-30", ride: "Gas receipts", gas: 38.86 });
+    // By the day, each rental day has the car on its own row, worked or not.
+    const byDay = buildReport(pickedRange("2026-11-20", "2026-11-21", ledger({ carRecovery: "day" })), ledger({ carRecovery: "day" }), "2026-12-06").rows;
+    expect(byDay.map(row => [row.date, row.ride, row.car])).toEqual([["2026-11-20", "Day costs", 83.33], ["2026-11-21", "Day costs", 83.34]]);
+  });
+
+  it("starts all time on the first day anything counts, the rental's first day when the car counts by the day", () => {
+    expect(rangeDates(viewRange("all", "2026-12-06", ledger(), null), ledger(), "2026-12-06")).toEqual({ start: "2026-11-26", end: "2026-12-06" });
+    const byDay = ledger({ carRecovery: "day" });
+    expect(rangeDates(viewRange("all", "2026-12-06", byDay, null), byDay, "2026-12-06")).toEqual({ start: "2026-11-01", end: "2026-12-06" });
   });
 
   it("quotes cells that need it and never starts one with a formula", () => {
     const data = ledger();
     const report = buildReport(pickedRange("2026-11-26", "2026-11-27", data), data, "2026-12-06");
-    const first = report.lines[0];
-    if (first) report.lines[0] = { ...first, description: '=HYPERLINK("x")' };
+    const first = report.rows[0];
+    if (first) report.rows[0] = { ...first, ride: '=HYPERLINK("x")' };
     const csv = reportCsv(report);
-    expect(csv.startsWith("﻿Date,Type,Description,Amount,Hours,Paid,Due\r\n")).toBe(true);
+    expect(csv.startsWith("\uFEFFDate,Ride,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance\r\n")).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
-    expect(csv).toContain("2026-11-27,Job,\"Williamsburg → Monsey, the long way, with a stop\",150.00,1.58,100.00,50.00");
+    expect(csv).toContain("2026-11-27,\"Williamsburg → Monsey, the long way, with a stop\",150.00,,,,,24.74,24.74,125.26,230.02");
+    expect(csv).toContain("2026-11-27,Monsey → Lakewood,,,,,,,0.00,0.00,230.02");
     expect(reportName("2026-11-26", "2026-11-26")).toBe("farelookup-2026-11-26");
     expect(reportName("2026-11-20", "2026-11-28")).toBe("farelookup-2026-11-20-to-2026-11-28");
   });
