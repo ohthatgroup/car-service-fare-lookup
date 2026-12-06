@@ -1,8 +1,8 @@
 import { rentalDailyRate, rentalRecoveryRate } from "../pricing";
-import { rentalOn, type Ledger, type RentalRow } from "../ledger";
+import { customerKey, rentalOn, tidyCustomer, type Ledger, type RentalRow } from "../ledger";
 import { flagsFor } from "./fixes";
 import { dayLabel, rangeLabel } from "./format";
-import { route } from "./JobSheet";
+import { expenseJobIds, route } from "./JobSheet";
 import { dateOffset, dayTotals, jobDrives, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals, type Period } from "./totals";
 import type { TodayView } from "./TodayScreen";
 
@@ -17,7 +17,7 @@ export type ReportRange =
  * row's net adds to the balance, which ends on take-home.
  */
 export type ReportRow = {
-  date: string; ride: string; jobId: string | null; income: number | null;
+  date: string; ride: string; jobId: string | null; customer: string | null; income: number | null;
   gas: number; tolls: number; parking: number; other: number; car: number; expenses: number; net: number; balance: number;
 };
 
@@ -236,8 +236,8 @@ const DAY_COSTS = "Day costs";
 function rideRows({ days, ledger, receipts, byDay, range, today, takeHome }: {
   days: readonly DayTotals[]; ledger: Ledger; receipts: number | null; byDay: boolean; range: ReportRange; today: string; takeHome: number;
 }): ReportRow[] {
-  type Raw = Costs & { date: string; ride: string; jobId: string | null; income: number | null; at: string };
-  const blank = (date: string, ride: string): Raw => ({ date, ride, jobId: null, income: null, at: "\uffff", gas: 0, tolls: 0, parking: 0, other: 0, car: 0 });
+  type Raw = Costs & { date: string; ride: string; jobId: string | null; customer: string | null; income: number | null; at: string };
+  const blank = (date: string, ride: string): Raw => ({ date, ride, jobId: null, customer: null, income: null, at: "\uffff", gas: 0, tolls: 0, parking: 0, other: 0, car: 0 });
   const raw: Raw[] = [];
   const dayRows = new Map<string, Raw>();
   const dayRow = (date: string) => {
@@ -260,7 +260,7 @@ function rideRows({ days, ledger, receipts, byDay, range, today, takeHome }: {
       const drives = jobDrives(job, ledger.drives).filter(drive => onDay.has(drive.id) && !taken.has(drive.id));
       drives.forEach(drive => taken.add(drive.id));
       const row: Raw = {
-        ...blank(day.date, route(job)), jobId: job.id, income: job.fare,
+        ...blank(day.date, route(job)), jobId: job.id, customer: tidyCustomer(job.customer) || null, income: job.fare,
         at: job.started_at ?? drives.map(drive => drive.started_at).filter(Boolean).sort()[0] ?? job.created_at ?? "",
         gas: day.manualFuel ? 0 : sum(drives, drive => gasOf(drive.id, drive.reported_fuel_cost)),
         car: byDay ? 0 : (carOf.get(job.id) ?? 0),
@@ -300,10 +300,40 @@ function rideRows({ days, ledger, receipts, byDay, range, today, takeHome }: {
     break;
   }
   let balance = 0;
-  return rows.map(({ date, ride, jobId, income, ...costs }) => {
+  return rows.map(({ date, ride, jobId, customer, income, ...costs }) => {
     const expenses = round2(sum(PARTS, key => costs[key]));
     const net = round2((income ?? 0) - expenses);
     balance = round2(balance + net);
-    return { date, ride, jobId, income, gas: costs.gas, tolls: costs.tolls, parking: costs.parking, other: costs.other, car: costs.car, expenses, net, balance };
+    return { date, ride, jobId, customer, income, gas: costs.gas, tolls: costs.tolls, parking: costs.parking, other: costs.other, car: costs.car, expenses, net, balance };
   });
+}
+
+/**
+ * The ledger as some customers' rides alone, for a report of just them: their jobs, the drives and gas on those jobs,
+ * the tolls and parking for them (a cost shared with other rides by its share), and their payments. Costs that belong
+ * to no ride (a day's own costs, gas receipts, rental payments) stay out, and the car counts by each ride's hours.
+ * Customers are named by customerKey; "" stands for rides with no customer.
+ */
+export function customersLedger(ledger: Ledger, keys: ReadonlySet<string>): Ledger {
+  const jobs = ledger.jobs.filter(job => keys.has(customerKey(job.customer)));
+  const ids = new Set(jobs.map(job => job.id));
+  const linked = new Set(jobs.flatMap(job => job.drive_ids ?? []));
+  const drives = ledger.drives.filter(drive => linked.has(drive.id) || (drive.job_id != null && ids.has(drive.job_id)));
+  const driveIds = new Set(drives.map(drive => drive.id));
+  const expenses = ledger.expenses.flatMap(row => {
+    const all = expenseJobIds(row);
+    const kept = all.filter(id => ids.has(id));
+    return kept.length ? [{ ...row, amount: (row.amount * kept.length) / all.length, job_id: kept.length === 1 ? (kept[0] ?? null) : null, job_ids: kept }] : [];
+  });
+  return {
+    ...ledger, settings: { ...ledger.settings, carRecovery: "hour" }, jobs, drives, expenses,
+    allocations: ledger.allocations.filter(row => driveIds.has(row.segment_id)),
+    payments: ledger.payments.filter(row => ids.has(row.job_id)),
+    purchases: [],
+  };
+}
+
+/** A range for a customers' report: a rental period's dates as plain days, since the rental's own figures aren't theirs. */
+export function customersRange(range: ReportRange): ReportRange {
+  return range.kind === "rental" ? { kind: "period", start: range.start, end: range.end, period: { start: range.start, end: range.end }, planned: null } : range;
 }

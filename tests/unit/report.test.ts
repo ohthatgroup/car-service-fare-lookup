@@ -2,7 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Ledger } from "../../src/features/ledger";
-import { buildReport, pickedRange, rangeDates, viewRange } from "../../src/features/today/report";
+import { buildReport, customersLedger, customersRange, pickedRange, rangeDates, viewRange } from "../../src/features/today/report";
+import { customerOptions, customersLabel } from "../../src/features/today/CustomersSheet";
+import { customerKey, customerNames, matchingCustomers, savedCustomer } from "../../src/features/ledger";
 import { reportCsv, reportName } from "../../src/features/today/reportCsv";
 import { reportLinkFor, SharedReport, snapshotOf } from "../../src/features/today/reportShare";
 import { drawReport } from "../../src/features/today/reportPdf";
@@ -134,10 +136,12 @@ describe("a report", () => {
     const first = report.rows[0];
     if (first) report.rows[0] = { ...first, ride: '=HYPERLINK("x")' };
     const csv = reportCsv(report);
-    expect(csv.startsWith("\uFEFFDate,Ride,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance\r\n")).toBe(true);
+    expect(csv.startsWith("\uFEFFDate,Ride,Customer,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance\r\n")).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
-    expect(csv).toContain("2026-11-27,\"Williamsburg → Monsey, the long way, with a stop\",150.00,,,,,24.74,24.74,125.26,230.02");
-    expect(csv).toContain("2026-11-27,Monsey → Lakewood,,,,,,,0.00,0.00,230.02");
+    expect(csv).toContain("2026-11-27,\"Williamsburg → Monsey, the long way, with a stop\",,150.00,,,,,24.74,24.74,125.26,230.02");
+    expect(csv).toContain("2026-11-27,Monsey → Lakewood,,,,,,,,0.00,0.00,230.02");
+    data.jobs[0] = { ...data.jobs[0], customer: "David Cohen" } as never;
+    expect(reportCsv(buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06"))).toContain("\r\n2026-11-26,Borough Park → JFK,David Cohen,85.00,");
     expect(reportName("2026-11-26", "2026-11-26")).toBe("farelookup-2026-11-26");
     expect(reportName("2026-11-20", "2026-11-28")).toBe("farelookup-2026-11-20-to-2026-11-28");
   });
@@ -228,5 +232,58 @@ describe("a report link", () => {
     expect(SharedReport.safeParse({ ...copy, rows: [{ ...copy.rows[0], net: "57" }] }).success).toBe(false);
     expect(SharedReport.safeParse(null).success).toBe(false);
     expect(reportLinkFor("https://farelookup.vercel.app", "a".repeat(32))).toBe("https://farelookup.vercel.app/r/" + "a".repeat(32));
+  });
+});
+
+describe("customers", () => {
+  const names = customerNames([
+    { customer: "David Cohen", business_date: "2026-11-20" },
+    { customer: "  david   cohen ", business_date: "2026-11-02" },
+    { customer: "Rivka Stern", business_date: "2026-11-21" },
+    { customer: "Cohen & Sons", business_date: "2026-11-22" },
+    { customer: null, business_date: "2026-11-23" },
+  ]);
+
+  it("knows each customer once, in any case or spacing, as last written", () => {
+    expect(names).toEqual(["Cohen & Sons", "David Cohen", "Rivka Stern"]);
+    expect(customerKey("  David   COHEN ")).toBe("david cohen");
+  });
+
+  it("offers names that fit from any word, in any case, never the one already typed", () => {
+    expect(matchingCustomers(names, "cohen")).toEqual(["Cohen & Sons", "David Cohen"]);
+    expect(matchingCustomers(names, "DAV")).toEqual(["David Cohen"]);
+    expect(matchingCustomers(names, "ster")).toEqual(["Rivka Stern"]);
+    expect(matchingCustomers(names, "david cohen")).toEqual([]);
+    expect(matchingCustomers(names, "  ")).toEqual([]);
+  });
+
+  it("saves a name already used in its own spelling, and a new one as typed", () => {
+    expect(savedCustomer(names, "david COHEN ")).toBe("David Cohen");
+    expect(savedCustomer(names, "  Moshe   Klein ")).toBe("Moshe Klein");
+    expect(savedCustomer(names, " ")).toBeNull();
+  });
+
+  it("reports some customers' rides alone: their fares, their own gas, tolls and car, and nothing of the day's", () => {
+    const data = ledger();
+    data.jobs = data.jobs.map(job => ({ ...job, customer: job.id === "j1" ? "David Cohen" : job.id === "j3" ? "david cohen" : job.id === "j2" ? "Rivka Stern" : null }));
+    data.expenses.push({ id: "e3", job_id: null, job_ids: ["j1", "j2"], business_date: "2026-11-26", category: "toll", amount: 10, review_state: "confirmed", source: "manual", notes: null } as never);
+    const options = customerOptions(data, "2026-11-26", "2026-11-27");
+    expect(options).toEqual([{ key: "david cohen", name: "david cohen" }, { key: "rivka stern", name: "Rivka Stern" }, { key: "", name: "No customer" }]);
+    const picked = new Set(["david cohen"]);
+    expect(customersLabel(options, picked)).toBe("david cohen");
+    expect(customersLabel(options, null)).toBe("All");
+    expect(customersLabel(options, new Set(["david cohen", ""]))).toBe("2 customers");
+    const report = buildReport(customersRange(pickedRange("2026-11-26", "2026-11-27", data)), customersLedger(data, picked), "2026-12-06");
+    expect(report.rows.map(row => [row.ride, row.customer, row.income, row.gas, row.tolls, row.parking, row.car])).toEqual([
+      ["Borough Park → JFK", "David Cohen", 85, 5.14, 11.94, 0, 15.63],
+      ["Williamsburg → Monsey, the long way, with a stop", "david cohen", 150, 0, 0, 0, 24.74],
+    ]);
+    expect(report.gross).toBe(235);
+    expect(report.rows.at(-1)?.balance).toBe(Math.round(report.takeHome * 100) / 100);
+    expect(report.money).toEqual({ paid: 185, cash: 85 });
+    // A rental's own figures aren't one customer's: the rental period becomes its days.
+    expect(customersRange(viewRange("rental", "2026-11-26", data, null)).kind).toBe("period");
+    // Rides with no customer.
+    expect(buildReport(pickedRange("2026-11-27", "2026-11-27", data), customersLedger(data, new Set([""])), "2026-12-06").rows.map(row => row.ride)).toEqual(["Monsey → Lakewood"]);
   });
 });

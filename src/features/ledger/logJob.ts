@@ -12,6 +12,8 @@ export type JobLog = {
   /** The fare was received on the job date (the usual case: paid at the ride). */
   paid: boolean;
   workingMinutes: number | null;
+  /** Who the ride was for, as saved: see savedCustomer. */
+  customer?: string | null;
 };
 
 const entry = (userId: string, id: string, now: Date, writes: OutboxWrite[]): OutboxEntry =>
@@ -29,7 +31,7 @@ export function jobEntry(log: JobLog, rentals: readonly RentalRow[], id: string 
     table: "fl2_jobs",
     row: {
       id, user_id: log.userId, business_date: log.date, pickup: log.pickup || null, destination: log.destination || null,
-      status: "completed", fare: log.fare, working_minutes: log.workingMinutes,
+      status: "completed", fare: log.fare, working_minutes: log.workingMinutes, customer: log.customer || null,
       review_state: log.workingMinutes == null ? "unverified" : "confirmed",
       rental_id: rental?.id ?? null, rental_hourly_snapshot: rental ? rentalRecoveryRate(rental) : null,
       source: "manual", source_key: id, created_at: now.toISOString(),

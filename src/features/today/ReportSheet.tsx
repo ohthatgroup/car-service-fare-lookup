@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
-import { Section, Segmented, Sheet } from "../../ui";
+import { Row, Section, Segmented, Sheet } from "../../ui";
 import type { Ledger } from "../ledger";
-import { buildReport, pickedRange, rangeDates, viewRange } from "./report";
+import { CustomersSheet, customerOptions, customersLabel } from "./CustomersSheet";
+import { buildReport, customersLedger, customersRange, pickedRange, rangeDates, viewRange } from "./report";
 import { reportCsv, reportName } from "./reportCsv";
 import { shareReport } from "./reportShare";
 import type { TodayView } from "./TodayScreen";
@@ -53,6 +54,9 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   const [format, setFormat] = useState<Format>("pdf");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // All customers, or the ones picked.
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const client = useQueryClient();
   // The PDF's code and fonts load as the sheet opens, so the file is made the moment Export is tapped.
   const pdf = useQuery({
@@ -68,11 +72,16 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   // A week or rental period still under way runs past today; its days ahead add nothing.
   const latest = dates.end > today ? dates.end : today;
   const valid = !!start && !!end && start <= end;
+  const options = customerOptions(ledger, start || dates.start, end || dates.end);
+  // A customer picked who has no rides in the days now chosen isn't part of the report.
+  const chosen = picked ? new Set([...picked].filter(key => options.some(option => option.key === key))) : null;
+  const ready = valid && (!chosen || chosen.size > 0);
 
   const run = async () => {
     setProblem(null);
     const range = start === dates.start && end === dates.end ? shown : pickedRange(start, end, ledger);
-    const report = buildReport(range, ledger, today);
+    const report = chosen ? buildReport(customersRange(range), customersLedger(ledger, chosen), today) : buildReport(range, ledger, today);
+    if (chosen) report.title = (report.title + " · " + customersLabel(options, chosen)).slice(0, 120);
     if (format === "link") {
       // The share sheet opens straight from the tap, so nothing waits before it.
       try {
@@ -91,26 +100,28 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
       file = new File([reportCsv(report)], name + ".csv", { type: "text/csv" });
     } else {
       setBusy(true);
-      const ready = pdf.data ?? (await pdf.refetch()).data;
+      const loaded = pdf.data ?? (await pdf.refetch()).data;
       setBusy(false);
-      if (!ready) return setProblem("No signal. Try again.");
-      file = new File([ready.draw(report, ready.fonts) as BlobPart], name + ".pdf", { type: "application/pdf" });
+      if (!loaded) return setProblem("No signal. Try again.");
+      file = new File([loaded.draw(report, loaded.fonts) as BlobPart], name + ".pdf", { type: "application/pdf" });
     }
     if (await deliver(file)) onClose();
   };
 
   const trailing: ReactNode = (
-    <button type="button" disabled={!valid || busy} onClick={() => void run()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">{format === "link" ? "Share" : "Export"}</button>
+    <button type="button" disabled={!ready || busy} onClick={() => void run()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">{format === "link" ? "Share" : "Export"}</button>
   );
   return (
     <Sheet open onClose={onClose} title="Report" trailing={trailing}>
       <Section>
         <DateRow label="From" value={start} max={end || latest} onChange={setStart} />
         <DateRow label="To" value={end} min={start} max={latest} onChange={setEnd} />
+        <Row label="Customers" detail={customersLabel(options, chosen)} onClick={() => setChoosing(true)} />
       </Section>
       <Section footer={problem ?? undefined}>
         <Segmented label="Format" value={format} options={FORMATS} onChange={setFormat} />
       </Section>
+      {choosing ? <CustomersSheet options={options} picked={chosen} onChange={setPicked} onClose={() => setChoosing(false)} /> : null}
     </Sheet>
   );
 }

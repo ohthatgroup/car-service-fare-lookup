@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Sheet, SwitchRow, type MenuItem } from "../../ui";
-import { edits, todayNY, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
+import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Sheet, SuggestField, SwitchRow, type MenuItem } from "../../ui";
+import { customerNames, edits, matchingCustomers, savedCustomer, todayNY, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
 import { dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
 import { hasElapsedTime, isCarTrip, jobDrives } from "./totals";
 
@@ -81,16 +81,18 @@ export function JobSheet({ job, ledger, userId, pending, onClose, onAction }: {
           ))}
         </Section>
       ) : null}
-      {editing ? <JobEditSheet job={job} ledger={ledger} hasPayment={payments.length > 0} onClose={() => setEditing(false)} /> : null}
+      {editing ? <JobEditSheet job={job} ledger={ledger} userId={userId} hasPayment={payments.length > 0} onClose={() => setEditing(false)} /> : null}
     </Sheet>
   );
 }
 
 const text = (value: number | null | undefined) => (value == null ? "" : String(Math.round(value * 1000) / 1000));
 
-/** Fare, driving and waiting time, and which of the day's drives were this job's. Saved through the old app's actuals call. */
-export function JobEditSheet({ job, ledger, hasPayment, onClose }: { job: JobRow; ledger: Ledger; hasPayment: boolean; onClose: () => void }) {
+/** Fare, driving and waiting time, which of the day's drives were this job's, and who it was for. Saved through the old app's actuals call. */
+export function JobEditSheet({ job, ledger, userId, hasPayment, onClose }: { job: JobRow; ledger: Ledger; userId: string; hasPayment: boolean; onClose: () => void }) {
   const edit = useLedgerEdit();
+  const names = customerNames(ledger.jobs);
+  const [customer, setCustomer] = useState(job.customer ?? "");
   const linked = jobDrives(job, ledger.drives).map(drive => drive.id);
   const [fare, setFare] = useState(text(job.fare));
   const [waiting, setWaiting] = useState(job.waiting_minutes ? text(job.waiting_minutes) : "");
@@ -115,7 +117,11 @@ export function JobEditSheet({ job, ledger, hasPayment, onClose }: { job: JobRow
     const drivingValue = parseFloat(driving);
     if (!(fareValue >= 0)) return;
     if (!(drivingValue >= 0)) return;
-    const ok = await edit.run(() => edits.saveActuals(job, { fare: fareValue, driving: drivingValue, waiting: parseFloat(waiting) || 0, driveIds, paid }, ledger.rentals, todayNY()));
+    const who = savedCustomer(names, customer);
+    const ok = await edit.run(async () => {
+      await edits.saveActuals(job, { fare: fareValue, driving: drivingValue, waiting: parseFloat(waiting) || 0, driveIds, paid }, ledger.rentals, todayNY());
+      if (who !== (job.customer || null)) await edits.setCustomer(job, userId, who);
+    });
     if (ok) onClose();
   };
   const ready = parseFloat(fare) >= 0 && parseFloat(driving) >= 0;
@@ -129,6 +135,7 @@ export function JobEditSheet({ job, ledger, hasPayment, onClose }: { job: JobRow
       <Section>
         <MoneyField label="Fare" value={fare} onChange={value => setFare(cleanMoney(value))} />
         {!hasPayment ? <SwitchRow label="Paid" checked={paid} onChange={setPaid} /> : null}
+        <SuggestField label="Customer" value={customer} onChange={setCustomer} placeholder="None" suggest={typed => matchingCustomers(names, typed)} />
       </Section>
       <Section footer={edit.problem ?? undefined}>
         <DurationField label="Driving" value={driving} onChange={setDriving} />
