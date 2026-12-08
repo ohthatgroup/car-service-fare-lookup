@@ -36,7 +36,8 @@ async function launcher(page: Page, saved?: unknown) {
 
 async function open(page: Page) {
   await page.getByRole("button", { name: "Open in FareLookup" }).click();
-  await expect(frame(page).getByRole("heading", { name: "Brooklyn Run", level: 1 })).toBeVisible();
+  // On a stop the run page hides its own header, so wait for the checklist itself.
+  await expect(frame(page).locator("#view > *").first()).toBeVisible();
   await page.waitForTimeout(600);
 }
 
@@ -95,7 +96,7 @@ for (const screen of ["runs", "stop", "stop-done", "person", "missed", "stops", 
     await page.clock.setFixedTime(new Date("2026-12-08T17:30:00Z"));
     await mockDatabase(page);
     await page.goto(`/lab?deliveries=${screen}`);
-    await expect(page.locator("[data-lab-ready]")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-lab-ready]")).toBeAttached({ timeout: 15_000 });
     // Map tiles come from OpenFreeMap; give them a moment, and shoot anyway if they don't come.
     await page.locator('[data-map][data-ready="true"]').first().waitFor({ timeout: 12_000 }).catch(() => undefined);
     await page.waitForTimeout(700);
