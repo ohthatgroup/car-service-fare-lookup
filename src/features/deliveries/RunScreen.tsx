@@ -1,0 +1,196 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Checkmark, Close, MoreMenu } from "../../ui";
+import { inRetryRound, lastMarkedStop, nextStop, openAt, tally, type Mark, type Marks, type Package, type Run, type Stop } from "./plan";
+import { RunMap } from "./RunMap";
+import type { MapView } from "./runMapGl";
+import { MissedSheet, StopsSheet } from "./RunSheets";
+import type { DeliveryOp } from "./store";
+
+type Place = { n: number; picked: boolean };
+type Undo = { label: string; ops: DeliveryOp[]; stop: number };
+
+/** A run under way: the map, and the current stop's card with a row for each package. */
+export function RunScreen({ run, marks, add, onExit, onEnd }: {
+  run: Run; marks: Marks; add: (op: DeliveryOp) => void; onExit: () => void; onEnd: () => void;
+}) {
+  const plan = run.plan;
+  const [picked, setPicked] = useState<Place | null>(null);
+  const [from, setFrom] = useState<Place | null>(null);
+  const [holding, setHolding] = useState<number | null>(null);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const [sheet, setSheet] = useState<{ kind: "stops" } | { kind: "missed"; stop: Stop; item: Package } | null>(null);
+  const timers = useRef<number[]>([]);
+  const advance = useRef<number | null>(null);
+  useEffect(() => () => {
+    timers.current.forEach(clearTimeout);
+    if (advance.current) clearTimeout(advance.current);
+  }, []);
+
+  const retryRound = inRetryRound(plan, marks);
+  const byNumber = (n: number | null | undefined) => plan.stops.find(stop => stop.n === n) ?? null;
+  const pickedStop = picked ? byNumber(picked.n) : null;
+  const lastStop = lastMarkedStop(plan, marks);
+  // A stop picked from the list or the map shows even when it's done, so its marks can be changed. After a reopen,
+  // a stop left half done comes back before the run moves past it.
+  const current = byNumber(holding)
+    ?? pickedStop
+    ?? (!from && lastStop && openAt(lastStop, marks, retryRound).length ? lastStop : null)
+    ?? nextStop(plan, marks, from ?? (lastStop ? { n: lastStop.n, picked: false } : null));
+  const currentDone = !!current && !openAt(current, marks, retryRound).length && holding !== current.n;
+  const counts = tally(plan, marks);
+
+  const later = (run: () => void, ms: number) => { timers.current.push(window.setTimeout(run, ms)); };
+
+  /** Marks a package. Once the stop has nothing left, the card stays a moment with its checks, then moves on. */
+  const mark = (stop: Stop, item: Package, next: Mark | null, photo?: string | null) => {
+    const before = marks.get(item.id) ?? null;
+    const op: DeliveryOp = next ? { kind: "mark", runId: run.id, mark: next, ...(photo !== undefined ? { photo } : {}) } : { kind: "unmark", runId: run.id, packageId: item.id };
+    add(op);
+    // A change that drops a saved photo can't be undone here (the phone doesn't hold the photo), so it offers no Undo.
+    const dropsPhoto = !!before?.hasPhoto && (!next || photo !== undefined);
+    if (dropsPhoto) setUndo(null);
+    else setUndo({ label: next ? (next.status === "delivered" ? "Delivered" : "Not delivered") : "Unmarked", stop: stop.n,
+      ops: [before ? { kind: "mark", runId: run.id, mark: before, ...(photo ? { photo: null } : {}) } : { kind: "unmark", runId: run.id, packageId: item.id }] });
+    later(() => setUndo(null), 5000);
+    const after = new Map(marks);
+    if (next) after.set(item.id, next);
+    else after.delete(item.id);
+    if (next && !openAt(stop, after, inRetryRound(plan, after)).length) {
+      setHolding(stop.n);
+      if (advance.current) clearTimeout(advance.current);
+      advance.current = window.setTimeout(() => {
+        advance.current = null;
+        setFrom({ n: stop.n, picked: picked?.n === stop.n && picked.picked });
+        setPicked(null);
+        setHolding(null);
+      }, 800);
+    }
+  };
+
+  /** Puts the last mark back as it was, and the card back on its stop. */
+  const takeBack = (last: Undo) => {
+    if (advance.current) clearTimeout(advance.current);
+    advance.current = null;
+    last.ops.forEach(add);
+    setUndo(null);
+    setHolding(null);
+    setPicked({ n: last.stop, picked: picked?.n === last.stop && picked.picked });
+  };
+
+  const pick = (n: number) => {
+    if (n === current?.n) return;
+    setHolding(null);
+    setPicked({ n, picked: true });
+  };
+
+  const view: MapView = useMemo(() => ({
+    pins: plan.stops.map(stop => ({ n: stop.n, at: stop.at, state: stop.n === current?.n ? "current" : openAt(stop, marks, retryRound).length ? "open" : "done" })),
+    leg: current && (!picked || picked.n !== current.n) ? current.leg ?? null : null,
+    from: lastStop && lastStop.n !== current?.n ? lastStop.at : null,
+    bottom: 300,
+  }), [plan, marks, retryRound, current, picked, lastStop]);
+
+  return (
+    <div className="fixed inset-0 z-30 overflow-hidden bg-bg">
+      <RunMap view={view} onPick={pick} />
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+        <button type="button" onClick={onExit} aria-label="Close" className="glass pointer-events-auto grid size-tap place-items-center rounded-full text-label-2">
+          <Close className="size-5" />
+        </button>
+        <span className="glass pointer-events-auto rounded-full px-4 py-2 text-subhead font-semibold tabular-nums">{counts.marked} of {counts.total}</span>
+        <div className="glass pointer-events-auto rounded-full">
+          <MoreMenu below items={[{ label: "Stops", onSelect: () => setSheet({ kind: "stops" }) }, { label: "End run", onSelect: onEnd }]} />
+        </div>
+      </div>
+      <div className="absolute inset-x-0 bottom-0 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+        {undo ? (
+          <div className="mx-auto mb-2 flex w-fit items-center gap-3 rounded-full bg-[#1c1c1e]/90 py-1.5 pr-1.5 pl-4 text-subhead text-white shadow-lg" role="status">
+            <span>{undo.label}</span>
+            <button type="button" className="min-h-9 rounded-full bg-white/15 px-3 font-semibold" onClick={() => takeBack(undo)}>Undo</button>
+          </div>
+        ) : null}
+        <div className="glass mx-auto max-w-xl rounded-[1.75rem] px-3 pt-4 pb-2 shadow-[0_8px_32px_rgb(0_0_0/0.18)]">
+          {current ? (
+            <StopCard stop={current} total={plan.stops.length} marks={marks} retryRound={retryRound}
+              onDelivered={(item) => {
+                const had = marks.get(item.id);
+                if (had?.status === "delivered") mark(current, item, null);
+                else mark(current, item, { packageId: item.id, status: "delivered", markedAt: new Date().toISOString() });
+              }}
+              onMissed={(item) => setSheet({ kind: "missed", stop: current, item })}
+            />
+          ) : null}
+          {current && currentDone ? (
+            <button type="button" onClick={() => { setFrom({ n: current.n, picked: picked?.n === current.n && picked.picked }); setPicked(null); }}
+              className="glass-tint mt-2 mb-1 min-h-[3.25rem] w-full rounded-full text-headline font-semibold">Next stop</button>
+          ) : null}
+          {current ? null : (
+            <div className="px-1 pb-2">
+              <h1 className="mb-3 text-title2 font-bold tracking-tight">All stops done</h1>
+              <button type="button" onClick={onEnd} className="glass-tint min-h-[3.25rem] w-full rounded-full text-headline font-semibold">End run</button>
+            </div>
+          )}
+        </div>
+      </div>
+      {sheet?.kind === "stops" ? <StopsSheet plan={plan} marks={marks} current={current?.n ?? null} onPick={n => { pick(n); setSheet(null); }} onClose={() => setSheet(null)} /> : null}
+      {sheet?.kind === "missed" ? (
+        <MissedSheet item={sheet.item} mark={marks.get(sheet.item.id) ?? null} onClose={() => setSheet(null)}
+          onSave={(next, photo) => { mark(sheet.stop, sheet.item, next, photo); setSheet(null); }}
+          onClear={() => { mark(sheet.stop, sheet.item, null); setSheet(null); }} />
+      ) : null}
+    </div>
+  );
+}
+
+function StopCard({ stop, total, marks, retryRound, onDelivered, onMissed }: {
+  stop: Stop; total: number; marks: Marks; retryRound: boolean; onDelivered: (item: Package) => void; onMissed: (item: Package) => void;
+}) {
+  return (
+    <>
+      <div className="mb-1 flex items-baseline justify-between gap-3 px-1">
+        <h1 className="text-title2 font-bold tracking-tight wrap-anywhere">{stop.label}</h1>
+        <span className="shrink-0 text-subhead text-label-2 tabular-nums">{stop.n} of {total}</span>
+      </div>
+      <div className="max-h-[48dvh] divide-y divide-separator/60 overflow-y-auto overscroll-contain">
+        {stop.packages.map(item => {
+          const mark = marks.get(item.id) ?? null;
+          // In the last round, packages already done stay shown but out of the way.
+          const settled = retryRound && !(mark?.status === "missed" && mark.retry);
+          return <PackageRow key={item.id} item={item} mark={mark} settled={settled} onDelivered={() => onDelivered(item)} onMissed={() => onMissed(item)} />;
+        })}
+      </div>
+    </>
+  );
+}
+
+function PackageRow({ item, mark, settled, onDelivered, onMissed }: { item: Package; mark: Mark | null; settled: boolean; onDelivered: () => void; onMissed: () => void }) {
+  const line = [item.door, item.unit ? "Unit " + item.unit : null, item.entrance ? "Check entrance" : null].filter(Boolean).join(" · ");
+  const detail = mark?.status === "missed" ? [mark.reason, mark.note].filter(Boolean).join(" · ") : null;
+  const body = (
+    <>
+      <span className={"block wrap-anywhere " + (mark ? "text-label-2" : "")}>{item.name}</span>
+      {line ? <span className="block text-subhead text-label-2 wrap-anywhere">{line}</span> : null}
+      {detail ? <span className="block text-subhead text-orange wrap-anywhere">{detail}</span> : null}
+    </>
+  );
+  const delivered = mark?.status === "delivered";
+  const missed = mark?.status === "missed";
+  return (
+    <div className={"flex min-h-tap items-center gap-1 " + (settled ? "opacity-50" : "")}>
+      {/* The rest of the row calls the person, so a call is one tap. */}
+      {item.phone ? (
+        <a href={"tel:" + item.phone} aria-label={"Call " + item.name} className="min-w-0 flex-1 rounded-xl px-1 py-2.5 active:bg-fill">{body}</a>
+      ) : (
+        <div className="min-w-0 flex-1 px-1 py-2.5">{body}</div>
+      )}
+      <button type="button" onClick={onMissed} disabled={settled} aria-label={(missed ? "Not delivered: " : "Not delivered ") + item.name} aria-pressed={missed}
+        className={"grid size-tap shrink-0 place-items-center rounded-full " + (missed ? "bg-orange text-white" : "bg-fill text-label-2")}>
+        <Close className="size-5" />
+      </button>
+      <button type="button" onClick={onDelivered} disabled={settled && !missed} aria-label={(delivered ? "Delivered: " : "Delivered ") + item.name} aria-pressed={delivered}
+        className={"grid size-tap shrink-0 place-items-center rounded-full " + (delivered ? "bg-green text-white" : "bg-tint/12 text-tint")}>
+        <Checkmark className="w-4.5" />
+      </button>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { CalendarIcon, GearIcon, ReportIcon, TagIcon } from "../ui";
+import { BoxIcon, CalendarIcon, GearIcon, TagIcon } from "../ui";
 import { useAccount } from "../features/account";
 
 const TABS = [
@@ -8,7 +8,7 @@ const TABS = [
   { to: "/today", label: "Today", Icon: CalendarIcon },
   { to: "/settings", label: "Settings", Icon: GearIcon },
 ] as const;
-const DELIVERIES_TAB = { to: "/deliveries", label: "Deliveries", Icon: ReportIcon } as const;
+const DELIVERIES_TAB = { to: "/deliveries", label: "Deliveries", Icon: BoxIcon } as const;
 
 /**
  * A signed-in driver's tab bar: a floating glass capsule at the bottom, as in iOS 26. Someone signed out
@@ -19,7 +19,8 @@ export function OwnerTabBar() {
   const path = useLocation({ select: location => location.pathname });
   const isOwner = account.status === "signedIn" && account.owner;
   const tabs = isOwner ? [TABS[0], TABS[1], DELIVERIES_TAB, TABS[2]] : TABS;
-  const shown = account.status === "signedIn" && tabs.some(tab => tab.to === path);
+  // Deliveries takes the whole screen, so the bar steps aside there.
+  const shown = account.status === "signedIn" && path !== "/deliveries" && tabs.some(tab => tab.to === path);
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);
