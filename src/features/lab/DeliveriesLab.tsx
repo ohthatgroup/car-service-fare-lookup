@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Checkmark, ChevronLeft, Ellipsis, Plus, PullDown, Row, Screen, SearchField, Section, Sheet, SwitchRow, WrapInput } from "../../ui";
-import { Ledger } from "../ledger";
-import { TodayContent, type TodaySearch } from "../today";
 // Made-up stops and people; the lab is left out of production builds.
 // eslint-disable-next-line no-restricted-imports
 import sample from "../../../tests/fixtures/delivery-sample.json";
-// eslint-disable-next-line no-restricted-imports
-import sampleLedger from "../../../tests/fixtures/ledger.json";
 
 type Person = { id: number; name: string; unit?: string; door?: string; phone: string };
 type Stop = { n: number; anchor: string; at: number[]; people: Person[] };
@@ -20,7 +16,8 @@ export default function DeliveriesLab({ screen }: { screen: string }) {
     switch (screen) {
       case "runs": return <Runs />;
       case "stop": return <RunScreen current={5} done={[1, 2, 3, 4, 5, 6]} missed={[6]} />;
-      case "stop-done": return <RunScreen current={5} done={[1, 2, 3, 4, 5, 6, 7, 8, 9]} missed={[6]} />;
+      case "stop-next": return <RunScreen current={5} done={[1, 2, 3, 4, 5, 6, 7]} missed={[6]} />;
+      case "pick": return <RunScreen current={7} done={[1, 2, 3, 4, 5, 6]} missed={[6]} picked />;
       case "person": return <RunScreen current={5} done={[1, 2, 3, 4, 5, 6, 7]} missed={[6]} sheet="person" />;
       case "missed": return <RunScreen current={5} done={[1, 2, 3, 4, 5, 6, 7]} missed={[6]} sheet="missed" />;
       case "stops": return <RunScreen current={5} done={[1, 2, 3, 4, 5, 6, 7]} missed={[6]} sheet="stops" />;
@@ -28,7 +25,6 @@ export default function DeliveriesLab({ screen }: { screen: string }) {
       case "import": return <ImportColumns />;
       case "addresses": return <ImportAddresses />;
       case "route": return <ImportRoute />;
-      case "today": return <TodayWithRun />;
       default: return <p className="p-4">Unknown screen</p>;
     }
   })();
@@ -56,12 +52,12 @@ function Runs() {
 
 /* ---------- The run: map, the stop's card, one main button ---------- */
 
-function RunScreen({ current, done, missed, sheet }: { current: number | null; done: number[]; missed: number[]; sheet?: "person" | "missed" | "stops" }) {
+function RunScreen({ current, done, missed, sheet, picked }: { current: number | null; done: number[]; missed: number[]; sheet?: "person" | "missed" | "stops"; picked?: boolean }) {
   const stop = (current ? STOPS.find(s => s.n === current) : null) ?? null;
   const complete = (s: Stop) => s.people.every(p => done.includes(p.id));
   return (
     <div className="fixed inset-0 bg-bg">
-      <RunMap focus={stop} done={STOPS.filter(complete).map(s => s.n)} />
+      <RunMap focus={stop} done={STOPS.filter(complete).map(s => s.n)} picked={picked} />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <button type="button" aria-label="Deliveries" className="glass pointer-events-auto grid size-tap place-items-center rounded-full text-tint"><ChevronLeft className="h-4" /></button>
         <span className="glass pointer-events-auto rounded-full px-4 py-2 text-subhead font-semibold tabular-nums">{done.length} of {TOTAL}</span>
@@ -80,40 +76,39 @@ function RunScreen({ current, done, missed, sheet }: { current: number | null; d
 }
 
 function StopCard({ stop, done, missed }: { stop: Stop; done: number[]; missed: number[] }) {
-  const left = stop.people.filter(p => !done.includes(p.id)).length;
+  // The first package not yet marked is the one the buttons act on; tapping another row picks it instead.
+  const current = stop.people.find(p => !done.includes(p.id));
   return (
     <>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h1 className="text-title2 font-bold tracking-tight wrap-anywhere">{stop.anchor}</h1>
         <span className="shrink-0 text-subhead text-label-2 tabular-nums">{stop.n} of {STOPS.length}</span>
       </div>
-      <div className="mb-3 divide-y divide-separator/60">
-        {stop.people.map(person => <PackageRow key={person.id} person={person} state={missed.includes(person.id) ? "missed" : done.includes(person.id) ? "done" : "open"} />)}
+      <div className="mb-3 space-y-1">
+        {stop.people.map(person => <PackageRow key={person.id} person={person} active={person.id === current?.id}
+          state={missed.includes(person.id) ? "missed" : done.includes(person.id) ? "done" : "open"} />)}
       </div>
-      <button type="button" className="glass-tint min-h-[3.25rem] w-full rounded-full text-headline font-semibold">
-        {left ? "Directions" : "Next stop"}
-      </button>
+      <div className="flex gap-2">
+        <button type="button" className="min-h-[3.25rem] flex-1 rounded-full bg-fill text-headline font-semibold text-red">Not delivered</button>
+        <button type="button" className="glass-tint min-h-[3.25rem] flex-[1.4] rounded-full text-headline font-semibold">Delivered</button>
+      </div>
     </>
   );
 }
 
-function PackageRow({ person, state }: { person: Person; state: "open" | "done" | "missed" }) {
+function PackageRow({ person, state, active }: { person: Person; state: "open" | "done" | "missed"; active: boolean }) {
   const line = [person.door, person.unit ? "Unit " + person.unit : null].filter(Boolean).join(" · ");
   return (
-    <div className="flex min-h-tap items-center gap-3 py-2">
-      <button
-        type="button"
-        aria-label={(state === "done" ? "Delivered: " : "Mark delivered: ") + person.name}
-        className={"grid size-[1.875rem] shrink-0 place-items-center rounded-full border-2 " +
-          (state === "done" ? "border-green bg-green text-white" : state === "missed" ? "border-orange bg-orange text-white" : "border-label-3")}
-      >
-        {state === "done" ? <Checkmark className="w-3.5" /> : state === "missed" ? <span className="text-footnote font-bold">!</span> : null}
-      </button>
+    <button type="button" className={"flex min-h-tap w-full items-center gap-3 rounded-2xl px-3 py-2 text-left " + (active ? "bg-tint/10" : "")}>
+      <span className={"grid size-6 shrink-0 place-items-center rounded-full " +
+        (state === "done" ? "bg-green text-white" : state === "missed" ? "bg-orange text-white" : active ? "border-2 border-tint" : "border-2 border-label-3")}>
+        {state === "done" ? <Checkmark className="w-3" /> : state === "missed" ? <span className="text-caption font-bold">!</span> : null}
+      </span>
       <span className="min-w-0 flex-1">
-        <span className={"block wrap-anywhere " + (state === "open" ? "" : "text-label-2")}>{person.name}</span>
+        <span className={"block wrap-anywhere " + (state === "open" ? (active ? "font-semibold" : "") : "text-label-2")}>{person.name}</span>
         {line ? <span className="block text-subhead text-label-2 wrap-anywhere">{line}</span> : null}
       </span>
-    </div>
+    </button>
   );
 }
 
@@ -272,37 +267,15 @@ function ImportRoute() {
         <Row label="Packages" detail={String(TOTAL)} />
         <Row label="Driving" detail={sample.minutes + " min · " + sample.miles + " mi"} />
       </Section>
-      <Section header="Job">
-        <Row label="Customer" detail="Fresh Market" onClick={noop} />
-        <Row label="Pay" detail="$120" onClick={noop} />
-      </Section>
     </ImportShell>
   );
-}
-
-/* ---------- Today, with the run as a job ---------- */
-
-const TODAY_LEDGER = Ledger.parse({
-  settings: { dailyHours: 8, weeklyHours: 45 },
-  rentals: sampleLedger.rentals,
-  jobs: [
-    ...sampleLedger.jobs,
-    { id: "run1", business_date: "2026-11-24", pickup: "Williamsburg", destination: "Deliveries · 14 packages", customer: "Fresh Market", status: "completed", review_state: "confirmed",
-      fare: 120, working_minutes: 160, waiting_minutes: null, driving_minutes: null, rental_id: "r1", rental_hourly_snapshot: 15.63, started_at: "2026-11-24T19:10:00Z", drive_ids: ["d3"] },
-  ],
-  drives: sampleLedger.segments, expenses: sampleLedger.expenses, purchases: sampleLedger.purchases, allocations: sampleLedger.allocations, payments: sampleLedger.payments,
-});
-
-function TodayWithRun() {
-  const [search, setSearch] = useState<TodaySearch>({ d: "2026-11-24" });
-  return <TodayContent search={search} onSearch={setSearch} today="2026-11-28" ledger={TODAY_LEDGER} />;
 }
 
 /* ---------- The map (drawn from the sample's streets; the real screen would use the app's street map) ---------- */
 
 const MAP = sample.map as { bounds: number[]; pins: number[][]; streets: string; legs: string[]; labels: [string, number, number, number][] };
 
-function RunMap({ focus, done, overview }: { focus: Stop | null; done: number[]; overview?: boolean }) {
+function RunMap({ focus, done, overview, picked }: { focus: Stop | null; done: number[]; overview?: boolean; picked?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number]>([393, 659]);
   useEffect(() => {
@@ -337,7 +310,7 @@ function RunMap({ focus, done, overview }: { focus: Stop | null; done: number[];
           <text key={name + x + y} x={x} y={y + U(3)} textAnchor="middle" fontSize={U(10)} fill="#8a8780" transform={`rotate(${angle} ${x} ${y})`}
             stroke="#ffffff" strokeWidth={U(2.5)} paintOrder="stroke" fontWeight={500}>{name}</text>
         ))}
-        {MAP.legs.map((d, i) => done.includes(i + 1) ? null : (
+        {MAP.legs.map((d, i) => done.includes(i + 1) || picked ? null : (
           <g key={i}>
             <path d={d} fill="none" stroke="#ffffff" strokeWidth={U(9)} strokeLinecap="round" strokeLinejoin="round" />
             <path d={d} fill="none" stroke="#007aff" strokeWidth={U(5)} strokeLinecap="round" strokeLinejoin="round" opacity={focus && i + 1 !== focus.n ? 0.35 : 0.9} />
@@ -356,7 +329,7 @@ function RunMap({ focus, done, overview }: { focus: Stop | null; done: number[];
           );
         })}
         {focus && !overview ? (() => {
-          const [x = 0, y = 0] = MAP.pins[focus.n - 1] ?? [];
+          const [x = 0, y = 0] = MAP.pins[picked ? 4 : focus.n - 1] ?? [];
           return <g><circle cx={x} cy={y} r={U(22)} fill="#007aff" opacity={0.15} /><circle cx={x} cy={y} r={U(8)} fill="#007aff" stroke="#fff" strokeWidth={U(3)} /></g>;
         })() : null}
       </svg>

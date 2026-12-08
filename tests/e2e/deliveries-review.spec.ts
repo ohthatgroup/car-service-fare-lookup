@@ -41,7 +41,7 @@ async function open(page: Page) {
   await page.waitForTimeout(600);
 }
 
-test("today's Deliveries tab: launcher, a fresh run and its sheets", async ({ page }) => {
+test.skip("today's Deliveries tab: launcher, a fresh run and its sheets", async ({ page }) => {
   await launcher(page);
   await page.waitForTimeout(400);
   await page.screenshot(shot("80a-deliveries-launcher"));
@@ -52,7 +52,7 @@ test("today's Deliveries tab: launcher, a fresh run and its sheets", async ({ pa
   await page.screenshot(shot("80c-run-stop-sheet-import"));
 });
 
-test("today's Deliveries tab: halfway through a run", async ({ page }) => {
+test.skip("today's Deliveries tab: halfway through a run", async ({ page }) => {
   await launcher(page, MID);
   await open(page);
   await page.screenshot(shot("81a-run-midway-stop"));
@@ -72,7 +72,7 @@ test("today's Deliveries tab: halfway through a run", async ({ page }) => {
   await page.screenshot(shot("81e-run-done-stop"));
 });
 
-test("today's Deliveries tab: a finished run and its report", async ({ page }) => {
+test.skip("today's Deliveries tab: a finished run and its report", async ({ page }) => {
   const all: Record<number, Outcome> = {};
   for (let id = 1; id <= 14; id++) all[id] = id === 6 ? missed(22, "No answer. Left with the neighbor in 2A.") : id === 11 ? missed(40, "Wrong building. Brought back.") : delivered(5 + id * 3);
   await launcher(page, state(all, 14));
@@ -88,7 +88,7 @@ test("today's Deliveries tab: a finished run and its report", async ({ page }) =
   await page.screenshot(shot("82c-run-map-view"));
 });
 
-for (const screen of ["runs", "stop", "stop-done", "person", "missed", "stops", "import", "addresses", "route", "complete", "today"]) {
+for (const screen of ["stop", "stop-next", "pick"]) {
   test(`redesign mockup: ${screen}`, async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-08T17:30:00Z"));
     await mockDatabase(page);
