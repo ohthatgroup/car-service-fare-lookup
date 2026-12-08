@@ -1,5 +1,21 @@
 import { useEffect, useRef, useState } from "react";
+import type { LngLat } from "./plan";
 import type { MapView, RunMapHandle } from "./runMapGl";
+
+/** Where the phone is, while the run is open. Null until the phone says, or if it isn't allowed to. */
+export function useHere(): LngLat | null {
+  const [here, setHere] = useState<LngLat | null>(null);
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+    const watch = navigator.geolocation.watchPosition(
+      position => setHere([Math.round(position.coords.longitude * 1e5) / 1e5, Math.round(position.coords.latitude * 1e5) / 1e5]),
+      () => undefined,
+      { enableHighAccuracy: true, maximumAge: 10000 },
+    );
+    return () => navigator.geolocation.clearWatch(watch);
+  }, []);
+  return here;
+}
 
 function webgl(): boolean {
   try {
