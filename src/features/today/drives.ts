@@ -1,5 +1,5 @@
 import { round2 } from "../pricing";
-import type { DriveRow, JobRow } from "../ledger";
+import { DAY_STARTS_AT, type DriveRow, type JobRow } from "../ledger";
 
 /** A drive as Aximote reports it, through /api/aximote. */
 export type AximoteTrip = {
@@ -89,7 +89,15 @@ export function newYorkInstant(date: string, hhmm = "00:00"): string {
 /** The UTC instant of New York midnight at the start of a day, right across daylight saving changes. */
 export const newYorkMidnight = (date: string): string => newYorkInstant(date);
 
-/** New York midnight to midnight for a day, as the proxy takes it. */
+/** A work day, as the proxy takes it: from DAY_STARTS_AT New York time that day to the same hour the next, so a drive after midnight is the night before's. */
+export function workDayRange(date: string): { since: string; until: string } {
+  const next = new Date(date + "T12:00:00Z");
+  next.setUTCDate(next.getUTCDate() + 1);
+  const at = String(DAY_STARTS_AT).padStart(2, "0") + ":00";
+  return { since: newYorkInstant(date, at), until: newYorkInstant(next.toISOString().slice(0, 10), at) };
+}
+
+/** New York midnight to midnight for a day. */
 export function nyDayRange(date: string): { since: string; until: string } {
   const next = new Date(date + "T12:00:00Z");
   next.setUTCDate(next.getUTCDate() + 1);

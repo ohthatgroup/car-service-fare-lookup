@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 import { useAccount } from "../account";
 import type { DriveRow } from "../ledger";
-import { nyDayRange, type AximoteTrip } from "./drives";
+import { workDayRange, type AximoteTrip } from "./drives";
 import { parseTrack, tripIdOf, type LngLat } from "./route";
 
 async function token(): Promise<string> {
@@ -19,7 +19,7 @@ async function failure(response: Response, fallback: string): Promise<Error> {
 
 /** A New York day's drives from Aximote, through the proxy, with the signed-in driver's own connection. */
 export async function fetchTrips(date: string): Promise<AximoteTrip[]> {
-  const response = await fetch("/api/aximote?" + new URLSearchParams(nyDayRange(date)).toString(), { headers: { Authorization: "Bearer " + (await token()) }, cache: "no-store" });
+  const response = await fetch("/api/aximote?" + new URLSearchParams(workDayRange(date)).toString(), { headers: { Authorization: "Bearer " + (await token()) }, cache: "no-store" });
   if (!response.ok) throw await failure(response, "Aximote didn’t answer. Try again.");
   return ((await response.json()) as { trips: AximoteTrip[] }).trips;
 }

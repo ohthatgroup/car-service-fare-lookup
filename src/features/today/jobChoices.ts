@@ -1,4 +1,4 @@
-import { todayNY, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { dateOffset, jobDrives } from "./totals";
 
 /** When a ride started: its own start time, else its first drive's; null when neither is known. */
@@ -14,14 +14,24 @@ export function jobEnd(job: JobRow, drives: readonly DriveRow[]): string | null 
   return ends.at(-1) ?? null;
 }
 
-/** Until this hour, New York time, a drive may still be the night before's work: the ride home after a late ride. */
-export const NIGHT_ENDS_AT = 6;
+/** From this hour, New York time, to the start of the next work day, a drive or a ride is overnight work. */
+export const NIGHT_STARTS_AT = 20;
+/** Overnight drives saved before the 4 AM work day began may still sit on their calendar day, so the night reaches to here. */
+const NIGHT_ENDS_AT = 6;
 
-/** Whether a drive started in the small hours, when the night before's rides are as likely as the day's own. */
-export function inSmallHours(at: string | null, day: string): boolean {
-  if (!at || todayNY(new Date(at)) !== day) return false;
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(at)));
-  return hour < NIGHT_ENDS_AT;
+const nyHour = (at: string) =>
+  Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(at)));
+
+/** Whether a drive is overnight, when a ride logged on the day before or the day after is as likely as the drive's own day's. */
+export function overnight(at: string | null): boolean {
+  if (!at) return false;
+  const hour = nyHour(at);
+  return hour >= NIGHT_STARTS_AT || hour < NIGHT_ENDS_AT;
+}
+
+/** The days whose rides an overnight drive may belong to: its own, the day before and the day after. */
+export function nightDays(at: string | null, day: string): string[] {
+  return overnight(at) ? [day, dateOffset(day, -1), dateOffset(day, 1)] : [day];
 }
 
 /** A place by its own name, before the street or town after a comma: "Beth Medrash, 152 Rodney Street" is "Beth Medrash". */
@@ -36,20 +46,22 @@ export type JobChoice = { job: JobRow; at: string | null };
 const gap = (a: string | null, b: string | null) => (a && b ? Math.abs(Date.parse(a) - Date.parse(b)) : Infinity);
 
 /**
- * The rides a drive most likely belongs to: those of its own day and, for a drive in the small hours, the night
- * before's too (a ride that ran past midnight, or the drive home after it). The ride whose start or end is nearest the
- * drive comes first, then those with no time. The ride already picked stays on the list, first, wherever it's from.
+ * The rides a drive most likely belongs to: those of its own day and, for an overnight drive, the day before's and the
+ * day after's too (a ride that ran past midnight, or the drive home after it). The ride whose start or end is nearest
+ * the drive comes first, then those with no time, the work day the drive falls in first. The ride already picked stays
+ * on the list, first, wherever it's from.
  */
 export function dayChoices(ledger: Ledger, day: string, at: string | null, picked: string | null): JobChoice[] {
-  const night = inSmallHours(at, day) ? dateOffset(day, -1) : null;
-  // The night before's rides come first among those with no time to place them, for a drive in the small hours.
-  const rank = (job: JobRow) => (job.business_date === night ? 0 : job.business_date === day ? 1 : 2);
+  const days = nightDays(at, day);
+  // Among rides with no time, the drive's own work day first (the night before's, for a drive saved on its calendar day).
+  const own = at ? workDay(new Date(at)) : day;
+  const rank = (job: JobRow) => (job.business_date === own ? 0 : job.business_date === day ? 1 : 2);
   const choices = ledger.jobs
-    .filter(job => job.status === "completed" && (job.business_date === day || job.business_date === night || job.id === picked))
+    .filter(job => job.status === "completed" && (days.includes(job.business_date) || job.id === picked))
     .map(job => ({ job, at: jobStart(job, ledger.drives), near: Math.min(gap(jobStart(job, ledger.drives), at), gap(jobEnd(job, ledger.drives), at)) }));
   return choices.sort((a, b) =>
     (b.job.id === picked ? 1 : 0) - (a.job.id === picked ? 1 : 0) ||
-    (a.job.business_date === day || a.job.business_date === night ? 0 : 1) - (b.job.business_date === day || b.job.business_date === night ? 0 : 1) ||
+    (days.includes(a.job.business_date) ? 0 : 1) - (days.includes(b.job.business_date) ? 0 : 1) ||
     a.near - b.near ||
     (a.at ? 0 : 1) - (b.at ? 0 : 1) || rank(a.job) - rank(b.job) || (a.at ?? "").localeCompare(b.at ?? ""))
     .map(({ job, at: start }) => ({ job, at: start }));

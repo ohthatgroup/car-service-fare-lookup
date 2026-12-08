@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Sheet, SuggestField, SwitchRow, type MenuItem } from "../../ui";
-import { customerNames, edits, matchingCustomers, savedCustomer, todayNY, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
+import { customerNames, edits, matchingCustomers, savedCustomer, workDay, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
 import { dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
 import { hasElapsedTime, isCarTrip, jobDrives } from "./totals";
 
@@ -119,7 +119,7 @@ export function JobEditSheet({ job, ledger, userId, hasPayment, onClose }: { job
     if (!(drivingValue >= 0)) return;
     const who = savedCustomer(names, customer);
     const ok = await edit.run(async () => {
-      await edits.saveActuals(job, { fare: fareValue, driving: drivingValue, waiting: parseFloat(waiting) || 0, driveIds, paid }, ledger.rentals, todayNY());
+      await edits.saveActuals(job, { fare: fareValue, driving: drivingValue, waiting: parseFloat(waiting) || 0, driveIds, paid }, ledger.rentals, workDay());
       if (who !== (job.customer || null)) await edits.setCustomer(job, userId, who);
     });
     if (ok) onClose();
