@@ -133,3 +133,8 @@ describe("drop-off photos in the report", () => {
     expect(text).toContain("/Im1 Do");
   });
 });
+
+test("the real run page, whose scripts end on a new line, reads the same", () => {
+  const spaced = page.replaceAll(";</script>", ";\n</script>").replaceAll("window.RUN_MAP=", "window.RUN_MAP = ");
+  expect(planFromPage(spaced)).toEqual(plan);
+});
