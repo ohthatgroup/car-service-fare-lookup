@@ -1,6 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { CalendarIcon, GearIcon, TagIcon } from "../ui";
+import { CalendarIcon, GearIcon, ReportIcon, TagIcon } from "../ui";
 import { useAccount } from "../features/account";
 
 const TABS = [
@@ -8,6 +8,7 @@ const TABS = [
   { to: "/today", label: "Today", Icon: CalendarIcon },
   { to: "/settings", label: "Settings", Icon: GearIcon },
 ] as const;
+const DELIVERIES_TAB = { to: "/deliveries", label: "Deliveries", Icon: ReportIcon } as const;
 
 /**
  * A signed-in driver's tab bar: a floating glass capsule at the bottom, as in iOS 26. Someone signed out
@@ -16,15 +17,17 @@ const TABS = [
 export function OwnerTabBar() {
   const account = useAccount();
   const path = useLocation({ select: location => location.pathname });
-  const shown = account.status === "signedIn" && (path === "/" || path === "/today" || path === "/settings");
+  const isOwner = account.status === "signedIn" && account.owner;
+  const tabs = isOwner ? [TABS[0], TABS[1], DELIVERIES_TAB, TABS[2]] : TABS;
+  const shown = account.status === "signedIn" && tabs.some(tab => tab.to === path);
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);
   if (!shown) return null;
   return (
     <nav aria-label="Sections" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-      <div className="glass pointer-events-auto mx-auto grid max-w-sm grid-cols-3 rounded-full p-1">
-        {TABS.map(({ to, label, Icon }) => {
+      <div className={"glass pointer-events-auto mx-auto grid max-w-sm rounded-full p-1 " + (isOwner ? "grid-cols-4" : "grid-cols-3")}>
+        {tabs.map(({ to, label, Icon }) => {
           const active = path === to;
           return (
             <Link key={to} to={to} aria-current={active ? "page" : undefined}

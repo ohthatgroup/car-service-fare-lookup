@@ -6,6 +6,7 @@ import { useAccount } from "../features/account";
 const TodayScreen = lazy(() => import("../features/today").then(module => ({ default: module.TodayScreen })));
 const SharedReportScreen = lazy(() => import("../features/today").then(module => ({ default: module.SharedReportScreen })));
 const DriveSync = lazy(() => import("../features/today").then(module => ({ default: module.DriveSync })));
+const DeliveriesScreen = lazy(() => import("../features/deliveries/DeliveriesScreen"));
 const SettingsScreen = lazy(() => import("../features/settings").then(module => ({ default: module.SettingsScreen })));
 import { OwnerTabBar } from "./OwnerTabBar";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
@@ -103,8 +104,19 @@ const settingsRoute = createRoute({
   },
 });
 
+const deliveriesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/deliveries",
+  component: function DeliveriesRoute() {
+    const account = useAccount();
+    if (account.status === "loading") return null;
+    if (account.status !== "signedIn" || !account.owner) return <Navigate to="/" replace />;
+    return <Suspense fallback={null}><DeliveriesScreen /></Suspense>;
+  },
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, settingsRoute, sharedReportRoute, labRoute()] : [quoteRoute, todayRoute, settingsRoute, sharedReportRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, labRoute()] : [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute]),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,
