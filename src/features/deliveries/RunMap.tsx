@@ -51,7 +51,12 @@ export function RunMap({ view, onPick }: { view: MapView; onPick: (n: number) =>
     };
   }, [failed]);
   if (failed) return <PinsOnly view={view} onPick={onPick} />;
-  return <div ref={ref} data-map className="run-map absolute inset-0" />;
+  // The map styles its own box as relative, so the box that fills the screen is the one around it.
+  return (
+    <div className="absolute inset-0">
+      <div ref={ref} data-map className="run-map size-full" />
+    </div>
+  );
 }
 
 function PinsOnly({ view, onPick }: { view: MapView; onPick: (n: number) => void }) {
