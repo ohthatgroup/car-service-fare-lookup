@@ -89,6 +89,8 @@ export const ExpenseRow = z.object({
   review_state: z.string(),
   source: z.string(),
   notes: z.string().nullable(),
+  /** The phone-made key a row logged through the outbox was sent with, so a queued copy isn't counted beside it. */
+  source_key: z.string().nullable().optional().transform(v => v ?? null),
 });
 export type ExpenseRow = z.infer<typeof ExpenseRow>;
 
@@ -98,13 +100,19 @@ export const PurchaseRow = z.object({
   purchased_at: z.string().nullable(),
   amount: num,
   gallons: optionalNum,
+  /** The phone-made key a row logged through the outbox was sent with, so a queued copy isn't counted beside it. */
+  source_key: z.string().nullable().optional().transform(v => v ?? null),
 });
 export type PurchaseRow = z.infer<typeof PurchaseRow>;
 
 export const AllocationRow = z.object({ segment_id: z.string(), allocated_cost: num, method: z.string() });
 export type AllocationRow = z.infer<typeof AllocationRow>;
 
-export const PaymentRow = z.object({ id: z.string(), job_id: z.string(), received_on: z.string().nullable(), amount: num });
+export const PaymentRow = z.object({
+  id: z.string(), job_id: z.string(), received_on: z.string().nullable(), amount: num,
+  /** The phone-made key a row logged through the outbox was sent with, so a queued copy isn't counted beside it. */
+  source_key: z.string().nullable().optional().transform(v => v ?? null),
+});
 export type PaymentRow = z.infer<typeof PaymentRow>;
 
 export const ReconciliationRow = z.object({ business_date: z.string(), state: z.string(), reviewed_at: z.string().nullable(), notes: z.string().nullable() });

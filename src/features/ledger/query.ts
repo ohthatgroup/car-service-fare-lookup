@@ -61,10 +61,10 @@ export async function fetchLedger(userId: string): Promise<Ledger> {
       .eq("user_id", userId).order("business_date", { ascending: false }).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_segments").select("id,job_id,business_date,started_at,ended_at,category,source,source_key,origin,destination,distance_mi,duration_minutes,reported_fuel_cost,fuel_gallons")
       .eq("user_id", userId).order("business_date", { ascending: false }).order("id").range(a, b)),
-    everyRow((a, b) => supabase.from("fl2_expenses").select("id,job_id,job_ids,business_date,category,amount,review_state,source,notes").eq("user_id", userId).order("id").range(a, b)),
-    everyRow((a, b) => supabase.from("fl2_fuel_purchases").select("id,business_date,purchased_at,amount,gallons").eq("user_id", userId).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_expenses").select("id,job_id,job_ids,business_date,category,amount,review_state,source,notes,source_key").eq("user_id", userId).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_fuel_purchases").select("id,business_date,purchased_at,amount,gallons,source_key").eq("user_id", userId).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_fuel_allocations").select("segment_id,allocated_cost,method").eq("user_id", userId).order("segment_id").range(a, b)),
-    everyRow((a, b) => supabase.from("fl2_payments").select("id,job_id,received_on,amount").eq("user_id", userId).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_payments").select("id,job_id,received_on,amount,source_key").eq("user_id", userId).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_reconciliations").select("business_date,state,reviewed_at,notes").eq("user_id", userId).order("business_date").range(a, b)),
   ]);
   const error = rentals.error ?? jobs.error ?? drives.error ?? expenses.error ?? purchases.error ?? allocations.error ?? payments.error ?? reconciliations.error;

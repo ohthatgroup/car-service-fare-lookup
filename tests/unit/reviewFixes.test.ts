@@ -31,3 +31,17 @@ describe("fixes from the Dec 8 review", () => {
     expect(doc.lines("WW", "regular", 12, 1)).toEqual(["W", "W"]);
   });
 });
+
+describe("a queued toll whose send landed though its answer was lost", () => {
+  it("is counted once: the saved row carries the key it was sent with", async () => {
+    const { costEntry, Ledger, withPending } = await import("../../src/features/ledger");
+    const entry = costEntry({ userId: "u", date: "2026-12-07", category: "toll", amount: 6.94, jobIds: [] }, "key-1");
+    const saved = Ledger.parse({
+      settings: {}, rentals: [], jobs: [], drives: [], payments: [], purchases: [],
+      expenses: [{ id: "3f1c0f0e-0000-4000-8000-000000000001", job_id: null, business_date: "2026-12-07", category: "toll", amount: 6.94, review_state: "confirmed", source: "manual", notes: null, source_key: "key-1" }],
+    });
+    expect(withPending(saved, [entry]).expenses).toHaveLength(1);
+    const notYet = Ledger.parse({ ...saved, expenses: [] });
+    expect(withPending(notYet, [entry]).expenses).toHaveLength(1);
+  });
+});
