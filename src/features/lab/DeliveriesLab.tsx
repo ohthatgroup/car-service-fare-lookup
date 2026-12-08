@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LngLatBounds, Map, Marker, setWorkerUrl } from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { Checkmark, ChevronLeft, Ellipsis, Plus, PullDown, Row, Screen, SearchField, Section, Sheet, SwitchRow, WrapInput } from "../../ui";
 import { Ledger } from "../ledger";
 import { TodayContent, type TodaySearch } from "../today";
@@ -11,13 +8,9 @@ import sample from "../../../tests/fixtures/delivery-sample.json";
 // eslint-disable-next-line no-restricted-imports
 import sampleLedger from "../../../tests/fixtures/ledger.json";
 
-setWorkerUrl(workerUrl);
-
-type LngLat = [number, number];
 type Person = { id: number; name: string; unit?: string; door?: string; phone: string };
 type Stop = { n: number; anchor: string; at: number[]; people: Person[] };
 const STOPS = sample.stops as Stop[];
-const LEGS = sample.legs as LngLat[][];
 const TOTAL = STOPS.reduce((sum, stop) => sum + stop.people.length, 0);
 const noop = () => undefined;
 
@@ -305,52 +298,68 @@ function TodayWithRun() {
   return <TodayContent search={search} onSearch={setSearch} today="2026-11-28" ledger={TODAY_LEDGER} />;
 }
 
-/* ---------- The map ---------- */
+/* ---------- The map (drawn from the sample's streets; the real screen would use the app's street map) ---------- */
+
+const MAP = sample.map as { bounds: number[]; pins: number[][]; streets: string; legs: string[]; labels: [string, number, number, number][] };
 
 function RunMap({ focus, done, overview }: { focus: Stop | null; done: number[]; overview?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<[number, number]>([393, 659]);
   useEffect(() => {
-    const container = box.current;
-    if (!container) return;
-    const all = [sample.start as LngLat, ...STOPS.map(s => s.at as LngLat)];
-    const bounds = all.reduce((b, p) => b.extend(p), new LngLatBounds(all[0], all[0]));
-    const map = new Map({
-      container,
-      style: "https://tiles.openfreemap.org/styles/positron",
-      ...(focus && !overview ? { center: focus.at as LngLat, zoom: 15.6 } : { bounds, fitBoundsOptions: { padding: overview ? 28 : { top: 90, bottom: 300, left: 40, right: 40 } } }),
-      attributionControl: { compact: true },
-      dragRotate: false,
-      pitchWithRotate: false,
-    });
-    // The current stop sits in the open space above the card.
-    if (focus && !overview) map.setPadding({ top: 60, bottom: 330, left: 0, right: 0 });
-    const remaining = STOPS.filter(s => !done.includes(s.n)).map(s => s.n);
-    const lines = LEGS.filter((_, i) => remaining.includes(i + 1));
-    map.on("load", () => {
-      map.addSource("legs", { type: "geojson", data: { type: "FeatureCollection", features: lines.map(line => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } })) } });
-      map.addLayer({ id: "legs-casing", type: "line", source: "legs", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 8 } });
-      map.addLayer({ id: "legs", type: "line", source: "legs", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#007aff", "line-width": 4.5, "line-opacity": 0.85 } });
-    });
-    map.once("idle", () => { container.dataset.ready = "true"; });
-    for (const stop of STOPS) {
-      const finished = done.includes(stop.n);
-      const chosen = focus?.n === stop.n;
-      const pin = document.createElement("div");
-      pin.className = "grid place-items-center rounded-full font-semibold text-white ring-2 ring-white shadow tabular-nums " +
-        (chosen ? "size-9 bg-tint text-subhead" : finished ? "size-6 bg-[#8e8e93] text-caption" : "size-7 bg-[#1c1c1e] text-footnote");
-      pin.textContent = finished && !chosen ? "✓" : String(stop.n);
-      new Marker({ element: pin }).setLngLat(stop.at as LngLat).addTo(map);
-    }
-    const start = document.createElement("div");
-    start.className = "size-4 rounded-[4px] bg-green ring-2 ring-white shadow";
-    new Marker({ element: start }).setLngLat(sample.start as LngLat).addTo(map);
-    if (focus && !overview) {
-      const here = document.createElement("div");
-      here.className = "size-4 rounded-full bg-[#007aff] ring-[3px] ring-white shadow-[0_0_0_10px_rgb(0_122_255/0.18)]";
-      const prev = STOPS.find(s => s.n === focus.n - 1);
-      if (prev) new Marker({ element: here }).setLngLat(prev.at as LngLat).addTo(map);
-    }
-    return () => map.remove();
-  }, [focus, done, overview]);
-  return <div ref={box} data-map className="absolute inset-0" />;
+    const element = box.current;
+    if (element) setSize([element.clientWidth || 393, element.clientHeight || 659]);
+  }, []);
+  const [w, h] = size;
+  let view: [number, number, number, number];
+  if (focus && !overview) {
+    const [x = 0, y = 0] = MAP.pins[focus.n] ?? [];
+    const vw = 150, vh = vw * h / w;
+    view = [x - vw / 2, y - vh * 0.3, vw, vh];
+  } else {
+    const xs = MAP.pins.map(p => p[0] ?? 0), ys = MAP.pins.map(p => p[1] ?? 0);
+    const pad = 24;
+    let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+    // The card covers the bottom of a full-screen map, so leave room for it.
+    if (!overview) y1 += (y1 - y0) * 0.9;
+    const scale = Math.max((x1 - x0) / w, (y1 - y0) / h);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    x0 = cx - scale * w / 2; y0 = cy - scale * h / 2; x1 = scale * w; y1 = scale * h;
+    view = [x0, y0, x1, y1];
+  }
+  const unit = view[2] / w;
+  const U = (px: number) => px * unit;
+  return (
+    <div ref={box} data-map data-ready="true" className="absolute inset-0 overflow-hidden bg-[#f6f4ef]">
+      <svg viewBox={view.join(" ")} preserveAspectRatio="xMidYMid slice" className="size-full" aria-hidden="true">
+        <path d={MAP.streets} fill="none" stroke="#dcd9d2" strokeWidth={U(9)} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={MAP.streets} fill="none" stroke="#ffffff" strokeWidth={U(7)} strokeLinecap="round" strokeLinejoin="round" />
+        {MAP.labels.map(([name, x, y, angle]) => (
+          <text key={name + x + y} x={x} y={y + U(3)} textAnchor="middle" fontSize={U(10)} fill="#8a8780" transform={`rotate(${angle} ${x} ${y})`}
+            stroke="#ffffff" strokeWidth={U(2.5)} paintOrder="stroke" fontWeight={500}>{name}</text>
+        ))}
+        {MAP.legs.map((d, i) => done.includes(i + 1) ? null : (
+          <g key={i}>
+            <path d={d} fill="none" stroke="#ffffff" strokeWidth={U(9)} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={d} fill="none" stroke="#007aff" strokeWidth={U(5)} strokeLinecap="round" strokeLinejoin="round" opacity={focus && i + 1 !== focus.n ? 0.35 : 0.9} />
+          </g>
+        ))}
+        {(() => { const [x = 0, y = 0] = MAP.pins[0] ?? []; return <rect x={x - U(7)} y={y - U(7)} width={U(14)} height={U(14)} rx={U(3)} fill="#34c759" stroke="#fff" strokeWidth={U(2.5)} />; })()}
+        {STOPS.map(stop => {
+          const [x = 0, y = 0] = MAP.pins[stop.n] ?? [];
+          const finished = done.includes(stop.n), chosen = focus?.n === stop.n;
+          const r = U(chosen ? 17 : finished ? 10 : 13);
+          return (
+            <g key={stop.n}>
+              <circle cx={x} cy={y} r={r} fill={chosen ? "#007aff" : finished ? "#8e8e93" : "#1c1c1e"} stroke="#fff" strokeWidth={U(2.5)} />
+              <text x={x} y={y + U(chosen ? 5.5 : 4.5)} textAnchor="middle" fontSize={U(chosen ? 15 : finished ? 11 : 13)} fontWeight={700} fill="#fff">{finished && !chosen ? "✓" : stop.n}</text>
+            </g>
+          );
+        })}
+        {focus && !overview ? (() => {
+          const [x = 0, y = 0] = MAP.pins[focus.n - 1] ?? [];
+          return <g><circle cx={x} cy={y} r={U(22)} fill="#007aff" opacity={0.15} /><circle cx={x} cy={y} r={U(8)} fill="#007aff" stroke="#fff" strokeWidth={U(3)} /></g>;
+        })() : null}
+      </svg>
+    </div>
+  );
 }

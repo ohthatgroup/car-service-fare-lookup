@@ -50,14 +50,6 @@ test("today's Deliveries tab: launcher, a fresh run and its sheets", async ({ pa
   await frame(page).locator('.drive-map-controls button[aria-label="All stops"]').click();
   await page.waitForTimeout(300);
   await page.screenshot(shot("80c-run-stop-sheet-import"));
-  await frame(page).getByRole("button", { name: "Close" }).click();
-  await frame(page).getByRole("button", { name: "Map", exact: true }).click();
-  await page.waitForTimeout(400);
-  await page.screenshot(shot("80d-run-map-view"));
-  await page.screenshot({ ...shot("80d2-run-map-view-full"), fullPage: false });
-  await frame(page).locator("body").evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.waitForTimeout(300);
-  await page.screenshot(shot("80d3-run-map-view-bottom"));
 });
 
 test("today's Deliveries tab: halfway through a run", async ({ page }) => {
@@ -89,6 +81,11 @@ test("today's Deliveries tab: a finished run and its report", async ({ page }) =
   await frame(page).getByRole("button", { name: "View delivery report" }).click();
   await page.waitForTimeout(400);
   await page.screenshot(shot("82b-run-report"));
+  await frame(page).locator("#delivery-report").getByRole("button", { name: "Close" }).click();
+  // The route overview: its button sits behind the stop map while a run is under way, so it shows here.
+  await frame(page).getByRole("button", { name: "Map", exact: true }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot(shot("82c-run-map-view"));
 });
 
 for (const screen of ["runs", "stop", "stop-done", "person", "missed", "stops", "import", "addresses", "route", "complete", "today"]) {
