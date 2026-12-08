@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { cleanMoney, DurationField, MoneyField, Section, Sheet, SuggestField, SwitchRow } from "../../ui";
-import { customerNames, jobEntry, matchingCustomers, savedCustomer, todayNY, useLedger, useOutbox } from "../ledger";
+import { customerNames, jobEntry, matchingCustomers, savedCustomer, workDay, useLedger, useOutbox } from "../ledger";
 
 export type Logged = "sent" | "saved";
 
@@ -10,7 +10,7 @@ export function LogJobSheet({ open, onClose, from, to, fare, onLogged }: {
 }) {
   const ledger = useLedger();
   const outbox = useOutbox();
-  const today = todayNY();
+  const today = workDay();
   const [amount, setAmount] = useState(fare == null ? "" : String(fare));
   const [date, setDate] = useState(today);
   const [paid, setPaid] = useState(true);

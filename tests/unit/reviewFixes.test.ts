@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { money } from "../../src/lib/money";
 import { embedFont, PdfDoc } from "../../src/lib/pdf";
 import { parseTtf } from "../../src/lib/ttf";
-import { newYorkInstant, newYorkMidnight } from "../../src/features/today/drives";
+import { newYorkInstant, newYorkMidnight, workDayRange } from "../../src/features/today/drives";
+import { workDay } from "../../src/features/ledger";
+import { syncDates } from "../../src/features/today/sync";
 
 describe("fixes from the Dec 8 review", () => {
   it("rounds money to the cent before choosing whether to show cents", () => {
@@ -43,5 +45,28 @@ describe("a queued toll whose send landed though its answer was lost", () => {
     expect(withPending(saved, [entry]).expenses).toHaveLength(1);
     const notYet = Ledger.parse({ ...saved, expenses: [] });
     expect(withPending(notYet, [entry]).expenses).toHaveLength(1);
+  });
+});
+
+describe("the work day runs from 4 AM to 4 AM", () => {
+  it("puts anything before 4 AM on the night before", () => {
+    expect(workDay(new Date("2026-12-07T05:57:00Z"))).toBe("2026-12-06"); // 12:57 AM
+    expect(workDay(new Date("2026-12-07T08:59:00Z"))).toBe("2026-12-06"); // 3:59 AM
+    expect(workDay(new Date("2026-12-07T09:00:00Z"))).toBe("2026-12-07"); // 4:00 AM
+    expect(workDay(new Date("2026-12-07T04:30:00Z"))).toBe("2026-12-06"); // 11:30 PM
+    // Daylight saving: 4 AM on Nov 1 is 09:00Z (EST).
+    expect(workDay(new Date("2026-11-01T08:30:00Z"))).toBe("2026-10-31");
+    expect(workDay(new Date("2026-11-01T09:00:00Z"))).toBe("2026-11-01");
+  });
+
+  it("fetches a day's drives from 4 AM to 4 AM", () => {
+    expect(workDayRange("2026-12-06")).toEqual({ since: "2026-12-06T09:00:00.000Z", until: "2026-12-07T09:00:00.000Z" });
+    expect(workDayRange("2026-10-31")).toEqual({ since: "2026-10-31T08:00:00.000Z", until: "2026-11-01T09:00:00.000Z" });
+  });
+
+  it("syncs from the work day of the newest drive", () => {
+    const drive = { id: "d", job_id: null, business_date: "2026-12-06", started_at: "2026-12-07T05:57:00Z", ended_at: null, category: "unclassified", source: "aximote", source_key: "api:1",
+      origin: null, destination: null, distance_mi: 1, duration_minutes: 1, reported_fuel_cost: null, fuel_gallons: null };
+    expect(syncDates([drive], "2026-12-08")).toEqual(["2026-12-06", "2026-12-07", "2026-12-08"]);
   });
 });
