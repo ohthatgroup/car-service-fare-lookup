@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Ledger } from "../../src/features/ledger";
-import { dayChoices, jobEnd, overnight, jobStart, searchChoices, shortPlace, shortRoute } from "../../src/features/today/jobChoices";
+import { dayChoices, inSmallHours, jobEnd, jobStart, searchChoices, shortPlace, shortRoute } from "../../src/features/today/jobChoices";
 import { returnFrom, toMatch } from "../../src/features/today/sync";
 
 const job = (id: string, date: string, pickup: string, destination: string, started: string | null, customer: string | null = null) =>
@@ -70,9 +70,8 @@ describe("a drive in the small hours, after a ride that ran past midnight", () =
   it("lists the night before's rides too, the one that ended nearest the drive first", () => {
     const ledger = night();
     expect(jobEnd(ledger.jobs[1] as never, ledger.drives)).toBe("2026-12-07T05:40:00Z");
-    expect(overnight("2026-12-07T05:57:00Z")).toBe(true);
-    expect(overnight("2026-12-07T03:00:00Z")).toBe(true);
-    expect(overnight("2026-12-07T17:00:00Z")).toBe(false);
+    expect(inSmallHours("2026-12-07T05:57:00Z", "2026-12-07")).toBe(true);
+    expect(inSmallHours("2026-12-07T17:00:00Z", "2026-12-07")).toBe(false);
     expect(dayChoices(ledger, "2026-12-07", "2026-12-07T05:57:00Z", null).map(choice => choice.job.id)).toEqual(["late", "eve", "morning", "notime"]);
     // Later in the day, only the day's own rides.
     expect(dayChoices(ledger, "2026-12-07", "2026-12-07T17:00:00Z", null).map(choice => choice.job.id)).toEqual(["morning"]);
@@ -99,17 +98,6 @@ describe("a drive in the small hours, after a ride that ran past midnight", () =
     expect(toMatch("2026-12-07", later).find(entry => entry.drive.id === "back")?.suggested).toEqual({ jobId: "late", kind: "empty_return" });
     const soon = Ledger.parse({ ...ledger, jobs: [...ledger.jobs, { ...morning, created_at: "2026-12-07T07:15:00Z" }] });
     expect(toMatch("2026-12-07", soon).find(entry => entry.drive.id === "back")?.suggested.jobId).toBe("logged");
-  });
-
-  it("works the same for a drive saved on the night before's work day, and offers the next day's rides to a late drive", () => {
-    const ledger = night();
-    // From 4 AM to 4 AM: the 12:57 AM drive is Sunday's.
-    const moved = Ledger.parse({ ...ledger, drives: ledger.drives.map(drive => (drive.id === "back" ? { ...drive, business_date: "2026-12-06" } : drive)) });
-    expect(dayChoices(moved, "2026-12-06", "2026-12-07T05:57:00Z", null).map(choice => choice.job.id)).toEqual(["late", "eve", "morning", "notime"]);
-    expect(toMatch("2026-12-06", moved).find(entry => entry.drive.id === "back")?.suggested).toEqual({ jobId: "late", kind: "empty_return" });
-    // 10 PM Sunday: Monday's rides are offered too, nearest first.
-    expect(dayChoices(moved, "2026-12-06", "2026-12-07T03:00:00Z", null).map(choice => choice.job.id)).toEqual(["late", "eve", "morning", "notime"]);
-    expect(dayChoices(moved, "2026-12-06", "2026-12-06T17:00:00Z", null).map(choice => choice.job.id)).toEqual(["eve", "late", "notime"]);
   });
 
   it("suggests nothing when another ride started in between", () => {

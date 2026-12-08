@@ -6,7 +6,7 @@
 // Shabbos, which is where the week turns) and marks the week as an estimate, where the old app left it out. A job
 // with no start time and no drives is placed by when it was logged, when that was the same day.
 import { rentalDays, rentalRecoveryRate, round2 } from "../pricing";
-import { rentalOn, todayNY, workDay, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger";
+import { rentalOn, todayNY, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger";
 
 export const MANUAL_FUEL = "manual_day_fuel";
 export const RENTAL_PAYMENT = "rental_payment";
@@ -125,7 +125,7 @@ export type Period = { start: string | null; end: string | null; opens?: number 
 /** The rows that fall in a period. A work week opens at Saturday nightfall and closes at Friday candle lighting. */
 /** When a job was logged, if that was on its own day (a job is logged when it's done). Older imported rows don't qualify. */
 function loggedThatDay(job: { business_date: string; created_at: string | null }) {
-  return job.created_at && workDay(new Date(job.created_at)) === job.business_date ? job.created_at : undefined;
+  return job.created_at && todayNY(new Date(job.created_at)) === job.business_date ? job.created_at : undefined;
 }
 
 export function periodLedger(period: Period, ledger: Ledger) {

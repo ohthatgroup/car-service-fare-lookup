@@ -1,4 +1,4 @@
-import { DAY_STARTS_AT, edits, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { edits, todayNY, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import type { Choice } from "./sync";
 import { driveNeedsMatch, isCarTrip, jobDrives } from "./totals";
 
@@ -58,8 +58,8 @@ export const DAY_ENDS_AT = 20;
  * today from DAY_ENDS_AT with no job still scheduled.
  */
 export function dayIsOver(date: string, ledger: Ledger, now = new Date()): boolean {
-  const today = workDay(now);
+  const today = todayNY(now);
   if (date !== today) return date < today;
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(now));
-  return (hour >= DAY_ENDS_AT || hour < DAY_STARTS_AT) && !ledger.jobs.some(job => job.business_date === date && job.status === "scheduled");
+  return hour >= DAY_ENDS_AT && !ledger.jobs.some(job => job.business_date === date && job.status === "scheduled");
 }

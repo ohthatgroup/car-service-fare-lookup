@@ -822,7 +822,7 @@ for (const theme of ["light", "dark"] as const) {
       });
     }
 
-    // The drive home after a ride that ran past midnight: the work day runs to 4 AM, so it's the night before's drive, suggested as that ride's drive back; the next day's rides are offered too.
+    // The drive home after a ride that ran past midnight: it's the next day's drive, but the night before's ride is offered and suggested.
     test("matching the drive home after midnight", async ({ page }) => {
       test.skip(theme === "dark", "light is enough");
       // 9 AM on Friday the 27th.
@@ -850,17 +850,17 @@ for (const theme of ["light", "dark"] as const) {
           { source_key: "api:v1:n2", started_at: "2026-11-27T05:57:00Z", ended_at: "2026-11-27T07:13:00Z", distance_mi: 47.6, duration_minutes: 76, fuel_gallons: 3.4, origin: "JFK", destination: "Borough Park" },
         ] } });
       });
-      await page.goto("/today?d=2026-11-26");
+      await page.goto("/today?d=2026-11-27");
       await page.getByRole("button", { name: "Match drives, 1" }).click();
-      const timeline = page.getByRole("dialog", { name: "Thu, Nov 26" });
+      const timeline = page.getByRole("dialog", { name: "Fri, Nov 27" });
       await timeline.getByRole("button", { name: /^Match the 12:57/ }).click();
       const match = page.getByRole("dialog", { name: "Match drive" });
       await expect(match).toContainText("Monsey → JFK");
-      await expect(match).toContainText("Drive back empty");
+      await expect(match).toContainText("Drive back empty · Thu, Nov 26");
       await snap(page, "61-night-1-match");
       await match.getByRole("button", { name: "Change" }).click();
       const change = page.getByRole("dialog", { name: /^12:57.*drive$/ });
-      // Thursday night's ride first, then Friday's, which an overnight drive may also belong to.
+      // Thursday night's ride first, then Friday's.
       await expect(change.getByRole("button", { name: /^Monsey → JFK/ })).toHaveAttribute("aria-pressed", "true");
       await expect(change.getByRole("button", { name: /^Borough Park → LGA/ })).toBeVisible();
       await snap(page, "61-night-2-change");

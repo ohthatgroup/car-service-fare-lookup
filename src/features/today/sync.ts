@@ -1,9 +1,9 @@
 import { supabase } from "../../lib/supabase";
-import { workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { todayNY, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips } from "./aximote";
 import { isRecorded, matchDrives, tripFuelCost, type AximoteTrip, type DriveKind } from "./drives";
-import { jobEnd, jobStart, nightDays } from "./jobChoices";
-import { driveNeedsMatch, isCarTrip } from "./totals";
+import { inSmallHours, jobEnd, jobStart } from "./jobChoices";
+import { dateOffset, driveNeedsMatch, isCarTrip } from "./totals";
 
 /** How far back a sync looks when the last saved drive is older; older days fill in when their Drives sheet opens. */
 export const SYNC_DAYS = 14;
@@ -18,7 +18,7 @@ export function syncDates(drives: readonly DriveRow[], today: string): string[] 
     .filter(drive => drive.source === "aximote" && drive.started_at)
     .reduce<string | null>((best, drive) => (!best || (drive.started_at ?? "") > best ? drive.started_at : best), null);
   const floor = shiftDay(today, -(SYNC_DAYS - 1));
-  const from = latest ? workDay(new Date(latest)) : today;
+  const from = latest ? todayNY(new Date(latest)) : today;
   const dates: string[] = [];
   const yesterday = shiftDay(today, -1);
   const start = from < floor ? floor : !latest ? today : from > yesterday ? yesterday : from;
@@ -54,8 +54,8 @@ export function unclassifiedRow(trip: AximoteTrip, date: string, userId: string,
 
 /** Saves a day's new drives as unclassified. The database's unique key on each drive keeps a second save from doubling it. */
 export async function saveTrips(trips: readonly AximoteTrip[], date: string, ledger: Ledger, userId: string): Promise<number> {
-  // Only drives that started that work day (from 4 AM to 4 AM), the day each is saved under.
-  const sameDay = trips.filter(trip => workDay(new Date(trip.started_at)) === date);
+  // Only drives that started that New York day, the day each is saved under.
+  const sameDay = trips.filter(trip => todayNY(new Date(trip.started_at)) === date);
   const rows = newTrips(sameDay, ledger.drives).map(trip => unclassifiedRow(trip, date, userId, ledger.settings.gasPrice));
   if (!rows.length) return 0;
   const { data, error } = await supabase.from("fl2_segments")
@@ -65,7 +65,7 @@ export async function saveTrips(trips: readonly AximoteTrip[], date: string, led
 }
 
 /** Fetches every day since the newest saved drive and saves what's new. Returns how many drives were added. */
-export async function syncDrives(ledger: Ledger, userId: string, today = workDay()): Promise<number> {
+export async function syncDrives(ledger: Ledger, userId: string, today = todayNY()): Promise<number> {
   let added = 0;
   for (const date of syncDates(ledger.drives, today)) added += await saveTrips(await fetchTrips(date), date, ledger, userId);
   return added;
@@ -86,13 +86,13 @@ export const RETURN_WITHIN_MINUTES = 120;
 
 /**
  * The ride a drive is most likely the drive back from: the ride whose last drive ended latest before it, within
- * RETURN_WITHIN_MINUTES, the day before's and after's included for an overnight drive, when no other ride started between.
+ * RETURN_WITHIN_MINUTES, the night before's included for a drive in the small hours, when no other ride started between.
  */
 export function returnFrom(drive: DriveRow, date: string, ledger: Ledger): JobRow | null {
   if (!drive.started_at) return null;
   const start = Date.parse(drive.started_at);
-  const days = nightDays(drive.started_at, date);
-  const jobs = ledger.jobs.filter(job => job.status === "completed" && days.includes(job.business_date));
+  const night = inSmallHours(drive.started_at, date) ? dateOffset(date, -1) : null;
+  const jobs = ledger.jobs.filter(job => job.status === "completed" && (job.business_date === date || job.business_date === night));
   const ended = jobs
     .map(job => ({ job, end: jobEnd(job, ledger.drives) }))
     .filter((entry): entry is { job: JobRow; end: string } => !!entry.end && Date.parse(entry.end) <= start && start - Date.parse(entry.end) <= RETURN_WITHIN_MINUTES * 60_000)
