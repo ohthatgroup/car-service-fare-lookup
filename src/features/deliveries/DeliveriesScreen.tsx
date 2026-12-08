@@ -3,10 +3,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Close, Row, Section } from "../../ui";
 import { useAccount } from "../account";
-import { tally, type Mark, type Run } from "./plan";
+import { tally, type Run } from "./plan";
 import { ReportScreen } from "./ReportScreen";
 import { RunScreen } from "./RunScreen";
-import { fetchMarks } from "./store";
+import { fetchMarks, withPending, type DeliveryOp } from "./store";
 import { useDeliveries } from "./useDeliveries";
 
 /** The Deliveries tab takes the whole screen: the run under way, or the runs before. X goes back to the app. */
@@ -29,7 +29,7 @@ export default function DeliveriesScreen() {
     );
   }
   const past = report && !report.ending ? deliveries.runs.find(run => run.id === report.runId) : null;
-  if (past) return <PastReport run={past} onBack={() => setReport(null)} />;
+  if (past) return <PastReport run={past} pending={deliveries.pending} onBack={() => setReport(null)} />;
   if (active && deliveries.marksStatus !== "ready") {
     return (
       <div className="fixed inset-0 z-30 bg-bg">
@@ -56,7 +56,7 @@ export default function DeliveriesScreen() {
         {deliveries.status === "error" ? <p role="alert" className="px-4 text-subhead text-red">No signal. Deliveries show when it's back.</p> : null}
         {deliveries.runs.length ? (
           <Section>
-            {deliveries.runs.map(run => <PastRow key={run.id} run={run} onOpen={() => setReport({ runId: run.id, ending: false })} />)}
+            {deliveries.runs.map(run => <PastRow key={run.id} run={run} pending={deliveries.pending} onOpen={() => setReport({ runId: run.id, ending: false })} />)}
           </Section>
         ) : null}
       </main>
@@ -64,21 +64,21 @@ export default function DeliveriesScreen() {
   );
 }
 
-function useRunMarks(run: Run) {
+function useRunMarks(run: Run, pending: readonly DeliveryOp[]) {
   const account = useAccount();
   const userId = account.status === "signedIn" ? account.userId : null;
   const query = useQuery({ queryKey: ["deliveries", userId, "marks", run.id], queryFn: () => fetchMarks(run.id), enabled: !!userId });
-  return { marks: new Map<number, Mark>((query.data ?? []).map(mark => [mark.packageId, mark])), ready: !!query.data };
+  return { marks: withPending(query.data ?? [], pending, run.id), ready: !!query.data };
 }
 
-function PastRow({ run, onOpen }: { run: Run; onOpen: () => void }) {
-  const { marks, ready } = useRunMarks(run);
+function PastRow({ run, pending, onOpen }: { run: Run; pending: readonly DeliveryOp[]; onOpen: () => void }) {
+  const { marks, ready } = useRunMarks(run, pending);
   const counts = tally(run.plan, marks);
   const date = new Date(run.runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return <Row label={run.name} subtitle={date + " · " + run.plan.stops.length + " stops"} detail={ready ? counts.delivered + " of " + counts.total : undefined} onClick={onOpen} />;
 }
 
-function PastReport({ run, onBack }: { run: Run; onBack: () => void }) {
-  const { marks, ready } = useRunMarks(run);
+function PastReport({ run, pending, onBack }: { run: Run; pending: readonly DeliveryOp[]; onBack: () => void }) {
+  const { marks, ready } = useRunMarks(run, pending);
   return <ReportScreen run={run} marks={marks} ready={ready} onBack={onBack} />;
 }

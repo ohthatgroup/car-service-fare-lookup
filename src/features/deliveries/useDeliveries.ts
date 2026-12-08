@@ -77,6 +77,8 @@ export type Deliveries = {
   runs: Run[];
   /** The run under way's saved marks: "ready" once they're on the phone, so nothing is marked over unseen. */
   marksStatus: "loading" | "ready" | "error";
+  /** Changes still waiting to go, laid over any run's saved marks so a finished run's report is right too. */
+  pending: DeliveryOp[];
   active: Run | null;
   marks: ReadonlyMap<number, Mark>;
   waiting: number;
@@ -145,6 +147,7 @@ export function useDeliveries(): Deliveries {
     active,
     marks,
     waiting: waiting.length,
+    pending: waiting.map(entry => entry.op),
     failed: waiting.find(entry => entry.lastError)?.lastError ?? null,
     add(op) {
       if (!userId) return;

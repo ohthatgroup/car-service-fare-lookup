@@ -258,6 +258,8 @@
 .run-pin { display: grid; place-items: center; border-radius: 9999px; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); cursor: pointer; padding: 0; }
 .run-pin-current { width: 2.25rem; height: 2.25rem; font-size: 0.9375rem; background: var(--sys-tint); }
 .run-pin-open { width: 1.625rem; height: 1.625rem; font-size: 0.75rem; background: #1c1c1e; }
+/* Every pin a stop can be picked from takes a 44 point tap, whatever size it draws. */
+.run-pin-current::after, .run-pin-open::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-50%, -50%); border-radius: 9999px; }
 .run-pin-done { width: 0.75rem; height: 0.75rem; font-size: 0; background: #8e8e93; pointer-events: none; }
 .run-map .maplibregl-ctrl-attrib { font-size: 10px; }
 @media (prefers-color-scheme: dark) {
