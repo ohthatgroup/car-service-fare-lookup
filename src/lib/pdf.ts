@@ -54,6 +54,11 @@ export class Page {
     );
   }
 
+  /** A JPEG the document holds (see PdfDoc.jpeg), drawn into the box given. */
+  image(name: string, x: number, top: number, width: number, height: number) {
+    this.ops.push("q " + [width, 0, 0, height, x, this.y(top + height)].map(num).join(" ") + " cm /" + name + " Do Q");
+  }
+
   /** A filled circle. */
   circle(cx: number, top: number, r: number, fill: Rgb) {
     this.rect(cx - r, top - r, r * 2, r * 2, fill, r);
@@ -111,6 +116,7 @@ type FontUse = { ref: string; font: Font; embedded: EmbeddedFont; glyphs: Map<nu
 export class PdfDoc {
   readonly pages: Page[] = [];
   private readonly fonts = new Map<string, FontUse>();
+  private readonly images: { name: string; data: Uint8Array; width: number; height: number }[] = [];
 
   constructor(fonts: Record<string, EmbeddedFont>, readonly pageWidth = 612, readonly pageHeight = 792, private readonly title = "") {
     Object.entries(fonts).forEach(([key, embedded], index) =>
@@ -121,6 +127,15 @@ export class PdfDoc {
     const used = this.fonts.get(key);
     if (!used) throw new Error("No font " + key);
     return used;
+  }
+
+  /** Takes in a JPEG to draw on pages; returns its name for Page.image, and its size in pixels. Null if it isn't a JPEG. */
+  jpeg(data: Uint8Array): { name: string; width: number; height: number } | null {
+    const size = jpegSize(data);
+    if (!size) return null;
+    const name = "Im" + (this.images.length + 1);
+    this.images.push({ name, data, ...size });
+    return { name, ...size };
   }
 
   page(): Page {
@@ -209,7 +224,9 @@ export class PdfDoc {
       fontRefs.push("/" + use.ref + " " + add("<< /Type /Font /Subtype /Type0 /BaseFont /" + font.name + " /Encoding /Identity-H /DescendantFonts [" + cid
         + " 0 R] /ToUnicode " + unicode + " 0 R >>") + " 0 R");
     }
-    const resources = "<< /Font << " + fontRefs.join(" ") + " >> >>";
+    const imageRefs = this.images.map(image => "/" + image.name + " " + add(...stream("/Type /XObject /Subtype /Image /Width " + image.width + " /Height " + image.height
+      + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode", image.data)) + " 0 R");
+    const resources = "<< /Font << " + fontRefs.join(" ") + " >>" + (imageRefs.length ? " /XObject << " + imageRefs.join(" ") + " >>" : "") + " >>";
     const kids = this.pages.map(page => {
       const content = add(...stream("", page.ops.join("\n")));
       return add("<< /Type /Page /Parent " + tree + " 0 R /MediaBox [0 0 " + this.pageWidth + " " + this.pageHeight + "] /Resources " + resources + " /Contents " + content + " 0 R >>");
@@ -256,4 +273,23 @@ function toUnicode(glyphs: Map<number, string>): string {
   return "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"
     + "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n" + blocks.join("\n")
     + "\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+}
+
+/** A JPEG's width and height in pixels, from its frame header; null if the bytes aren't a colour JPEG. */
+export function jpegSize(data: Uint8Array): { width: number; height: number } | null {
+  if (data[0] !== 0xff || data[1] !== 0xd8) return null;
+  let at = 2;
+  while (at + 9 < data.length) {
+    if (data[at] !== 0xff) return null;
+    const marker = data[at + 1] ?? 0;
+    const length = ((data[at + 2] ?? 0) << 8) | (data[at + 3] ?? 0);
+    // A frame header (SOF0 to SOF15, except the DHT, JPG and DAC markers) holds the size.
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const height = ((data[at + 5] ?? 0) << 8) | (data[at + 6] ?? 0);
+      const width = ((data[at + 7] ?? 0) << 8) | (data[at + 8] ?? 0);
+      return data[at + 9] === 3 && width && height ? { width, height } : null;
+    }
+    at += 2 + length;
+  }
+  return null;
 }

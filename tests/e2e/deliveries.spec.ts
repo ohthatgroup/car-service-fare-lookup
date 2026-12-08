@@ -188,6 +188,41 @@ test("a stop picked from the list comes next; End run shows the report, Restart 
   await expect(page.getByRole("button", { name: /Brooklyn/ })).toBeVisible();
 });
 
+test("a half done stop comes back after a reopen; a done stop picked from the list opens to change it; photos show in the report", async ({ page }) => {
+  const db = freshDb();
+  await owner(page, db);
+  await page.goto("/deliveries");
+  await expect(page.getByText("0 of 14")).toBeVisible();
+  const pickStop = async (name: RegExp) => {
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Stops" }).click();
+    await page.getByRole("button", { name: /^Show/ }).click();
+    await page.getByRole("menuitemradio", { name: "All stops" }).click();
+    await page.getByRole("button", { name }).click();
+  };
+  await pickStop(/417 Wythe Ave/);
+  await expect(stopTitle(page)).toHaveText(/417 Wythe Ave/);
+  await page.getByRole("button", { name: /^Delivered / }).first().click();
+  await expect.poll(() => db.marks.length).toBe(1);
+  await page.reload();
+  await expect(page.getByText("1 of 14")).toBeVisible();
+  await expect(stopTitle(page)).toHaveText(/417 Wythe Ave/);
+  await page.getByRole("button", { name: /^Delivered / }).nth(1).click();
+  await expect(stopTitle(page)).not.toHaveText(/417 Wythe Ave/);
+  // The done stop opens again, with its marks to change and a way on.
+  await pickStop(/417 Wythe Ave/);
+  await expect(stopTitle(page)).toHaveText(/417 Wythe Ave/);
+  await page.getByRole("button", { name: "Next stop" }).click();
+  await expect(stopTitle(page)).not.toHaveText(/417 Wythe Ave/);
+  // A not delivered package with a photo shows it in the report.
+  db.marks.push({ run_id: db.runs[0]?.id, package_id: 1, status: "missed", reason: "No answer", note: null, retry: false, marked_at: AT(20), photo: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAADAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCOiiivmj7A/9k=" });
+  await page.reload();
+  await expect(page.getByText("3 of 14")).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "End run" }).click();
+  await expect(page.getByRole("img", { name: /^Drop-off photo for / })).toBeVisible();
+});
+
 test("another driver cannot open the Deliveries tab or its direct URL", async ({ page }) => {
   await mockDatabase(page, new Map(), emptyLedger());
   await signInAs(page, DRIVER_ID, "other.driver@example.com");

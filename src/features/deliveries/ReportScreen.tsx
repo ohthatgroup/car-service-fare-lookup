@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronLeft, MoreMenu, Row, Section, Sheet } from "../../ui";
 import { tally, type Marks, type Run } from "./plan";
 import { markLine, reportCsv, reportLines, runTime } from "./report";
+import { fetchPhotos } from "./store";
 
 /** Hands a file to the phone's share sheet (Save to Files, Mail, Print), or downloads it where there's none. */
 async function deliver(file: File) {
@@ -30,6 +32,9 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const counts = tally(run.plan, marks);
+  const withPhotos = [...marks.values()].some(mark => mark.hasPhoto);
+  // Drop-off photos load with the report, when it has any.
+  const photos = useQuery({ queryKey: ["deliveries", "photos", run.id, counts.marked], queryFn: () => fetchPhotos(run.id), enabled: withPhotos }).data ?? new Map<number, string>();
   const lines = reportLines(run.plan, marks);
   const title = run.name + " · " + new Date(run.runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const fileName = title.replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -37,7 +42,7 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
   const shareCsv = () => void deliver(new File([reportCsv(run.plan, marks)], fileName + ".csv", { type: "text/csv" }));
   const sharePdf = () => {
     setProblem(null);
-    import("./reportPdf").then(({ reportPdf }) => reportPdf(title, run.plan, marks))
+    import("./reportPdf").then(({ reportPdf }) => reportPdf(title, run.plan, marks, photos))
       .then(bytes => deliver(new File([bytes as BlobPart], fileName + ".pdf", { type: "application/pdf" })))
       .catch((error: unknown) => setProblem(error instanceof Error ? error.message : "The PDF didn't make."));
   };
@@ -58,7 +63,15 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
         {problem ? <p role="alert" className="mb-4 px-4 text-subhead text-red">{problem}</p> : null}
         {groups.map(([heading, rows]) => rows.length ? (
           <Section key={heading} header={heading}>
-            {rows.map(line => <Row key={line.id} label={line.stop + "  " + line.name} subtitle={line.address + " · " + markLine(line.mark)} />)}
+            {rows.map(line => {
+              const photo = photos.get(line.id);
+              return (
+                <div key={line.id}>
+                  <Row label={line.stop + "  " + line.name} subtitle={line.address + " · " + markLine(line.mark)} />
+                  {photo ? <img src={photo} alt={"Drop-off photo for " + line.name} className="mx-4 mb-3 max-h-48 rounded-xl" /> : null}
+                </div>
+              );
+            })}
           </Section>
         ) : null)}
       </main>

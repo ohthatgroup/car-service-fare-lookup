@@ -113,3 +113,23 @@ describe("marks on the phone", () => {
     expect(lines[2]).toContain('"Not delivered","No answer","\'=SUM(A1)"');
   });
 });
+
+describe("drop-off photos in the report", () => {
+  const jpeg = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAADAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCOiiivmj7A/9k="), ch => ch.charCodeAt(0));
+
+  test("reads a photo's size and draws it into the PDF", async () => {
+    const { embedFont, jpegSize, PdfDoc } = await import("../../src/lib/pdf");
+    const { parseTtf } = await import("../../src/lib/ttf");
+    expect(jpegSize(jpeg)).toEqual({ width: 4, height: 3 });
+    expect(jpegSize(new Uint8Array([1, 2, 3]))).toBeNull();
+    const font = await embedFont(parseTtf(new Uint8Array(readFileSync("api/_fonts/Geist-Medium.ttf")), "Geist-Medium"));
+    const doc = new PdfDoc({ regular: font });
+    const picture = doc.jpeg(jpeg);
+    expect(picture).toMatchObject({ name: "Im1", width: 4, height: 3 });
+    doc.page().image("Im1", 40, 40, 120, 90);
+    const text = new TextDecoder("latin1").decode(doc.bytes());
+    expect(text).toContain("/XObject << /Im1");
+    expect(text).toContain("/Filter /DCTDecode");
+    expect(text).toContain("/Im1 Do");
+  });
+});

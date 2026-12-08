@@ -21,7 +21,7 @@ async function font(url: string, name: string) {
   return embedFont(parseTtf(new Uint8Array(await response.arrayBuffer()), name));
 }
 
-export async function reportPdf(title: string, plan: Plan, marks: Marks): Promise<Uint8Array> {
+export async function reportPdf(title: string, plan: Plan, marks: Marks, photos: ReadonlyMap<number, string> = new Map()): Promise<Uint8Array> {
   const [regular, bold] = await Promise.all([font(geistMedium, "Geist-Medium"), font(geistBold, "Geist-Bold")]);
   const doc = new PdfDoc({ regular, bold }, W, H, title);
   let page: Page = doc.page();
@@ -54,13 +54,18 @@ export async function reportPdf(title: string, plan: Plan, marks: Marks): Promis
     y += 18;
     for (const row of rows) {
       const detail = doc.lines(markLine(row.mark), "regular", 10, W - M * 2 - 60);
-      const height = 22 + 14 + detail.length * 13 + 8;
+      const src = photos.get(row.id);
+      const picture = src ? doc.jpeg(Uint8Array.from(atob(src.split(",")[1] ?? ""), ch => ch.charCodeAt(0))) : null;
+      const scale = picture ? Math.min(240 / picture.width, 160 / picture.height) : 0;
+      const photoHeight = picture ? picture.height * scale + 10 : 0;
+      const height = 22 + 14 + detail.length * 13 + 8 + photoHeight;
       if (y + height > BOTTOM) { fresh(); text(heading.toUpperCase() + " (CONTINUED)", M + 16, y + 10, 9, { color: LABEL_2 }); y += 18; }
       page.rect(M, y, W - M * 2, height, SURFACE, 10);
       page.circle(M + 18, y + 14, 4, row.mark?.status === "delivered" ? GREEN : row.mark ? ORANGE : SEPARATOR);
       text(row.stop + "  " + row.name, M + 32, y + 18, 11.5, { bold: true });
       text(row.address, M + 32, y + 33, 10, { color: LABEL_2 });
       detail.forEach((line, i) => text(line, M + 32, y + 47 + i * 13, 10, { color: row.mark?.status === "missed" ? ORANGE : LABEL_2 }));
+      if (picture) page.image(picture.name, M + 32, y + 22 + 14 + detail.length * 13 + 8, picture.width * scale, picture.height * scale);
       y += height + 6;
     }
     y += 14;

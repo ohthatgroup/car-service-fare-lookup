@@ -30,9 +30,13 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
   const byNumber = (n: number | null | undefined) => plan.stops.find(stop => stop.n === n) ?? null;
   const pickedStop = picked ? byNumber(picked.n) : null;
   const lastStop = lastMarkedStop(plan, marks);
+  // A stop picked from the list or the map shows even when it's done, so its marks can be changed. After a reopen,
+  // a stop left half done comes back before the run moves past it.
   const current = byNumber(holding)
-    ?? (pickedStop && openAt(pickedStop, marks, retryRound).length ? pickedStop : null)
+    ?? pickedStop
+    ?? (!from && lastStop && openAt(lastStop, marks, retryRound).length ? lastStop : null)
     ?? nextStop(plan, marks, from ?? (lastStop ? { n: lastStop.n, picked: false } : null));
+  const currentDone = !!current && !openAt(current, marks, retryRound).length && holding !== current.n;
   const counts = tally(plan, marks);
 
   const later = (run: () => void, ms: number) => { timers.current.push(window.setTimeout(run, ms)); };
@@ -112,7 +116,12 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
               }}
               onMissed={(item) => setSheet({ kind: "missed", stop: current, item })}
             />
-          ) : (
+          ) : null}
+          {current && currentDone ? (
+            <button type="button" onClick={() => { setFrom({ n: current.n, picked: picked?.n === current.n && picked.picked }); setPicked(null); }}
+              className="glass-tint mt-2 mb-1 min-h-[3.25rem] w-full rounded-full text-headline font-semibold">Next stop</button>
+          ) : null}
+          {current ? null : (
             <div className="px-1 pb-2">
               <h1 className="mb-3 text-title2 font-bold tracking-tight">All stops done</h1>
               <button type="button" onClick={onEnd} className="glass-tint min-h-[3.25rem] w-full rounded-full text-headline font-semibold">End run</button>
