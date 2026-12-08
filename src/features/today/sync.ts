@@ -2,8 +2,8 @@ import { supabase } from "../../lib/supabase";
 import { todayNY, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips } from "./aximote";
 import { isRecorded, matchDrives, tripFuelCost, type AximoteTrip, type DriveKind } from "./drives";
-import { inSmallHours, jobEnd, jobStart } from "./jobChoices";
-import { dateOffset, driveNeedsMatch, isCarTrip } from "./totals";
+import { jobEnd, jobStart, nightDays } from "./jobChoices";
+import { driveNeedsMatch, isCarTrip } from "./totals";
 
 /** How far back a sync looks when the last saved drive is older; older days fill in when their Drives sheet opens. */
 export const SYNC_DAYS = 14;
@@ -86,13 +86,13 @@ export const RETURN_WITHIN_MINUTES = 120;
 
 /**
  * The ride a drive is most likely the drive back from: the ride whose last drive ended latest before it, within
- * RETURN_WITHIN_MINUTES, the night before's included for a drive in the small hours, when no other ride started between.
+ * RETURN_WITHIN_MINUTES, the day before's and after's included for an overnight drive, when no other ride started between.
  */
 export function returnFrom(drive: DriveRow, date: string, ledger: Ledger): JobRow | null {
   if (!drive.started_at) return null;
   const start = Date.parse(drive.started_at);
-  const night = inSmallHours(drive.started_at, date) ? dateOffset(date, -1) : null;
-  const jobs = ledger.jobs.filter(job => job.status === "completed" && (job.business_date === date || job.business_date === night));
+  const days = nightDays(drive.started_at, date);
+  const jobs = ledger.jobs.filter(job => job.status === "completed" && days.includes(job.business_date));
   const ended = jobs
     .map(job => ({ job, end: jobEnd(job, ledger.drives) }))
     .filter((entry): entry is { job: JobRow; end: string } => !!entry.end && Date.parse(entry.end) <= start && start - Date.parse(entry.end) <= RETURN_WITHIN_MINUTES * 60_000)
