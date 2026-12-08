@@ -46,8 +46,11 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     const before = marks.get(item.id) ?? null;
     const op: DeliveryOp = next ? { kind: "mark", runId: run.id, mark: next, ...(photo !== undefined ? { photo } : {}) } : { kind: "unmark", runId: run.id, packageId: item.id };
     add(op);
-    setUndo({ label: next ? (next.status === "delivered" ? "Delivered" : "Not delivered") : "Unmarked", stop: stop.n,
-      ops: [before ? { kind: "mark", runId: run.id, mark: before } : { kind: "unmark", runId: run.id, packageId: item.id }] });
+    // A change that drops a saved photo can't be undone here (the phone doesn't hold the photo), so it offers no Undo.
+    const dropsPhoto = !!before?.hasPhoto && (!next || photo !== undefined);
+    if (dropsPhoto) setUndo(null);
+    else setUndo({ label: next ? (next.status === "delivered" ? "Delivered" : "Not delivered") : "Unmarked", stop: stop.n,
+      ops: [before ? { kind: "mark", runId: run.id, mark: before, ...(photo ? { photo: null } : {}) } : { kind: "unmark", runId: run.id, packageId: item.id }] });
     later(() => setUndo(null), 5000);
     const after = new Map(marks);
     if (next) after.set(item.id, next);

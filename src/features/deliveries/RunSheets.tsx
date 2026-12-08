@@ -73,7 +73,7 @@ export function MissedSheet({ item, mark, onSave, onClear, onClose }: {
   const hasPhoto = photo !== undefined ? !!photo : !!was?.hasPhoto;
   const save = () => onSave({ packageId: item.id, status: "missed", reason, note: note.trim() || null, retry, markedAt: was?.markedAt ?? new Date().toISOString() }, photo);
   return (
-    <Sheet open onClose={onClose} title="Not delivered" trailing={<button type="button" onClick={save} className="min-h-tap px-1 font-semibold text-tint">Save</button>}>
+    <Sheet open onClose={onClose} title="Not delivered" trailing={<button type="button" onClick={save} disabled={photoState === "working"} className="min-h-tap px-1 font-semibold text-tint disabled:text-label-3">Save</button>}>
       <p className="mb-3 px-4 text-center text-subhead text-label-2 wrap-anywhere">{item.name}</p>
       <Section>
         {REASONS.map(option => (
