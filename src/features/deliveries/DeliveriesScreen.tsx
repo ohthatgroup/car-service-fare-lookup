@@ -68,17 +68,17 @@ function useRunMarks(run: Run) {
   const account = useAccount();
   const userId = account.status === "signedIn" ? account.userId : null;
   const query = useQuery({ queryKey: ["deliveries", userId, "marks", run.id], queryFn: () => fetchMarks(run.id), enabled: !!userId });
-  return new Map<number, Mark>((query.data ?? []).map(mark => [mark.packageId, mark]));
+  return { marks: new Map<number, Mark>((query.data ?? []).map(mark => [mark.packageId, mark])), ready: !!query.data };
 }
 
 function PastRow({ run, onOpen }: { run: Run; onOpen: () => void }) {
-  const marks = useRunMarks(run);
+  const { marks, ready } = useRunMarks(run);
   const counts = tally(run.plan, marks);
   const date = new Date(run.runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return <Row label={run.name} subtitle={date + " · " + run.plan.stops.length + " stops"} detail={counts.delivered + " of " + counts.total} onClick={onOpen} />;
+  return <Row label={run.name} subtitle={date + " · " + run.plan.stops.length + " stops"} detail={ready ? counts.delivered + " of " + counts.total : undefined} onClick={onOpen} />;
 }
 
 function PastReport({ run, onBack }: { run: Run; onBack: () => void }) {
-  const marks = useRunMarks(run);
-  return <ReportScreen run={run} marks={marks} onBack={onBack} />;
+  const { marks, ready } = useRunMarks(run);
+  return <ReportScreen run={run} marks={marks} ready={ready} onBack={onBack} />;
 }

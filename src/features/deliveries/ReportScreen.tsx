@@ -26,8 +26,8 @@ async function deliver(file: File) {
 }
 
 /** A run's report: the counts and every package. At the end of a run it offers Finish, or Restart from the first stop. */
-export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
-  run: Run; marks: Marks; onBack: () => void; onFinish?: () => void; onRestart?: () => void;
+export function ReportScreen({ run, marks, onBack, onFinish, onRestart, ready = true }: {
+  run: Run; marks: Marks; onBack: () => void; onFinish?: () => void; onRestart?: () => void; ready?: boolean;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
       <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]">
         <header className="mb-3 flex items-center justify-between gap-3">
           <button type="button" onClick={onBack} aria-label="Back" className="glass grid size-tap place-items-center rounded-full text-tint"><ChevronLeft className="h-4" /></button>
-          <div className="glass rounded-full"><MoreMenu below items={[{ label: "Share PDF", onSelect: sharePdf }, { label: "Share CSV", onSelect: shareCsv }]} /></div>
+          {ready ? <div className="glass rounded-full"><MoreMenu below items={[{ label: "Share PDF", onSelect: sharePdf }, { label: "Share CSV", onSelect: shareCsv }]} /></div> : null}
         </header>
         <h1 className="mb-4 text-large-title font-bold tracking-tight wrap-anywhere">{title}</h1>
         <div className="mb-7 grid grid-cols-3 gap-2 text-center">

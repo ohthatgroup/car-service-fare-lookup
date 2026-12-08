@@ -94,9 +94,6 @@ export function useDeliveries(): Deliveries {
   const userId = account.status === "signedIn" ? account.userId : null;
   const queryClient = useQueryClient();
   const runsQuery = useQuery({ queryKey: ["deliveries", userId, "runs"], queryFn: fetchRuns, enabled: !!userId });
-  const runs = useMemo(() => runsQuery.data ?? [], [runsQuery.data]);
-  const active = runs.find(run => !run.finishedAt) ?? null;
-  const marksQuery = useQuery({ queryKey: ["deliveries", userId, "marks", active?.id], queryFn: () => fetchMarks(active?.id ?? ""), enabled: !!userId && !!active });
   const raw = useSyncExternalStore(
     listener => {
       listeners.add(listener);
@@ -105,6 +102,13 @@ export function useDeliveries(): Deliveries {
     () => snapshot,
   );
   const waiting = useMemo(() => (raw && userId ? readQueue(localStorage).filter(entry => entry.userId === userId) : []), [raw, userId]);
+  // A Finish still waiting to go keeps its run finished, even when the database is read again before it lands.
+  const runs = useMemo(() => {
+    const finishing = new Map(waiting.flatMap(entry => (entry.op.kind === "finish" ? [[entry.op.runId, entry.op.at] as const] : [])));
+    return (runsQuery.data ?? []).map(run => (!run.finishedAt && finishing.has(run.id) ? { ...run, finishedAt: finishing.get(run.id) ?? null } : run));
+  }, [runsQuery.data, waiting]);
+  const active = runs.find(run => !run.finishedAt) ?? null;
+  const marksQuery = useQuery({ queryKey: ["deliveries", userId, "marks", active?.id], queryFn: () => fetchMarks(active?.id ?? ""), enabled: !!userId && !!active });
   const marks = useMemo(() => (active ? withPending(marksQuery.data ?? [], waiting.map(entry => entry.op), active.id) : new Map<number, Mark>()), [active, marksQuery.data, waiting]);
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["deliveries", userId] });
