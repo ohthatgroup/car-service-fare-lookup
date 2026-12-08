@@ -75,6 +75,8 @@ async function importOldRuns(userId: string): Promise<boolean> {
 export type Deliveries = {
   status: "loading" | "ready" | "error";
   runs: Run[];
+  /** The run under way's saved marks: "ready" once they're on the phone, so nothing is marked over unseen. */
+  marksStatus: "loading" | "ready" | "error";
   active: Run | null;
   marks: ReadonlyMap<number, Mark>;
   waiting: number;
@@ -111,7 +113,12 @@ export function useDeliveries(): Deliveries {
     const sendNow = () => void sendWaiting(userId, () => void queryClient.invalidateQueries({ queryKey: ["deliveries", userId] }));
     sendNow();
     window.addEventListener("online", sendNow);
-    return () => window.removeEventListener("online", sendNow);
+    // A send that failed with signal (a slow or busy server) is tried again on its own while anything waits.
+    const again = waiting.length ? window.setInterval(() => { if (navigator.onLine) sendNow(); }, 15000) : undefined;
+    return () => {
+      window.removeEventListener("online", sendNow);
+      window.clearInterval(again);
+    };
   }, [userId, queryClient, waiting.length]);
 
   // The first run, from before deliveries were part of the app, is brought in once.
@@ -130,6 +137,7 @@ export function useDeliveries(): Deliveries {
   return {
     status: runsQuery.isError && !runsQuery.data ? "error" : runsQuery.data ? "ready" : "loading",
     runs,
+    marksStatus: !active || marksQuery.data ? "ready" : marksQuery.isError ? "error" : "loading",
     active,
     marks,
     waiting: waiting.length,
@@ -147,6 +155,9 @@ export function useDeliveries(): Deliveries {
         queryClient.setQueryData<Run[]>(["deliveries", userId, "runs"], list => list?.map(run => (run.id === op.runId ? { ...run, finishedAt: op.at } : run)));
       }
     },
-    retry: refresh,
+    retry() {
+      if (userId) void sendWaiting(userId, refresh);
+      refresh();
+    },
   };
 }

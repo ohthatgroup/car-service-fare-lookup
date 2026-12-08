@@ -32,11 +32,12 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const counts = tally(run.plan, marks);
-  const withPhotos = [...marks.values()].some(mark => mark.hasPhoto);
-  // Drop-off photos load with the report, when it has any. They stay out of the phone's saved copy (too big), and
-  // come as pairs, which survive the cache where a Map wouldn't.
-  const photoPairs = useQuery({ queryKey: ["delivery-photos", run.id, counts.marked], queryFn: async () => [...(await fetchPhotos(run.id))], enabled: withPhotos }).data;
-  const photos = useMemo(() => new Map(Array.isArray(photoPairs) ? photoPairs : []), [photoPairs]);
+  // Drop-off photos load with the report, when it has any, again whenever a photo mark changes. They stay out of the
+  // phone's saved copy (too big), come as pairs (which survive the cache where a Map wouldn't), and show only for
+  // marks that still have one.
+  const photoMarks = [...marks.values()].filter(mark => mark.hasPhoto).map(mark => mark.packageId + "@" + mark.markedAt).sort().join(",");
+  const photoPairs = useQuery({ queryKey: ["delivery-photos", run.id, photoMarks], queryFn: async () => [...(await fetchPhotos(run.id))], enabled: !!photoMarks }).data;
+  const photos = useMemo(() => new Map(Array.isArray(photoPairs) && photoMarks ? photoPairs.filter(([id]) => marks.get(id)?.hasPhoto) : []), [photoPairs, photoMarks, marks]);
   const lines = reportLines(run.plan, marks);
   const title = run.name + " · " + new Date(run.runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const fileName = title.replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();

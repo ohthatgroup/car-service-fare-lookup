@@ -12,7 +12,7 @@ const AT = (minute: number) => `2026-12-08T17:${String(minute).padStart(2, "0")}
 
 type Row = Record<string, unknown>;
 /** The delivery tables, answered as the database would, with every write kept. */
-type DeliveryDb = { runs: Row[]; marks: Row[]; writes: { table: string; method: string; body: unknown; url: string }[]; offline: boolean; oldRuns: Row[] };
+type DeliveryDb = { runs: Row[]; marks: Row[]; writes: { table: string; method: string; body: unknown; url: string }[]; offline: boolean; oldRuns: Row[]; marksDown?: boolean };
 
 async function deliveryDb(page: Page, db: DeliveryDb) {
   await page.route(/\/rest\/v1\/(fl2_delivery_runs|fl2_delivery_marks|owner_delivery_runs)/, async route => {
@@ -22,6 +22,7 @@ async function deliveryDb(page: Page, db: DeliveryDb) {
     const method = request.method();
     if (db.offline) return route.abort("internetdisconnected");
     if (table === "owner_delivery_runs") return route.fulfill({ json: db.oldRuns });
+    if (db.marksDown && table === "fl2_delivery_marks" && method === "GET") return route.fulfill({ status: 503, json: { message: "busy" } });
     const rows = table === "fl2_delivery_runs" ? db.runs : db.marks;
     const filters = [...url.searchParams].filter(([, value]) => value.startsWith("eq.")).map(([key, value]) => [key, value.slice(3)] as const);
     const matches = (row: Row) => filters.every(([key, value]) => String(row[key]) === value);
@@ -231,6 +232,22 @@ test("a half done stop comes back after a reopen; a done stop picked from the li
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "End run" }).click();
   await expect(page.getByRole("img", { name: /^Drop-off photo for / })).toBeVisible();
+});
+
+test("the run waits for its saved marks before anything can be marked", async ({ page }) => {
+  const db = freshDb();
+  await owner(page, db, { done: [1], outcomes: { 1: { status: "delivered", at: AT(5), note: "" } }, last: 1 });
+  await page.goto("/deliveries");
+  await expect(page.getByText("1 of 14")).toBeVisible();
+  // A phone with nothing saved, while the marks can't be read: no stop to mark over them.
+  db.marksDown = true;
+  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith("fl2-query")) localStorage.removeItem(key); });
+  await page.reload();
+  await expect(page.getByRole("alert")).toHaveText("No signal. The run opens when it's back.", { timeout: 15000 });
+  await expect(page.getByRole("button", { name: /^Delivered / })).toHaveCount(0);
+  db.marksDown = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("1 of 14")).toBeVisible();
 });
 
 test("another driver cannot open the Deliveries tab or its direct URL", async ({ page }) => {

@@ -30,6 +30,20 @@ export default function DeliveriesScreen() {
   }
   const past = report && !report.ending ? deliveries.runs.find(run => run.id === report.runId) : null;
   if (past) return <PastReport run={past} onBack={() => setReport(null)} />;
+  if (active && deliveries.marksStatus !== "ready") {
+    return (
+      <div className="fixed inset-0 z-30 bg-bg">
+        <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+          <header className="mb-3 flex items-center justify-between gap-3">
+            <button type="button" onClick={exit} aria-label="Close" className="glass grid size-tap place-items-center rounded-full text-label-2"><Close className="size-5" /></button>
+            {deliveries.marksStatus === "error" ? <button type="button" onClick={deliveries.retry} className="glass min-h-tap rounded-full px-4 text-headline font-semibold">Try again</button> : null}
+          </header>
+          <h1 className="mb-4 text-large-title font-bold tracking-tight">{active.name}</h1>
+          {deliveries.marksStatus === "error" ? <p role="alert" className="px-4 text-subhead text-red">No signal. The run opens when it's back.</p> : null}
+        </main>
+      </div>
+    );
+  }
   if (active) return <RunScreen key={active.id} run={active} marks={marks} add={deliveries.add} onExit={exit} onEnd={() => setReport({ runId: active.id, ending: true })} />;
 
   return (
