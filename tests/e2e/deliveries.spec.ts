@@ -241,7 +241,11 @@ test("the run waits for its saved marks before anything can be marked", async ({
   await expect(page.getByText("1 of 14")).toBeVisible();
   // A phone with nothing saved, while the marks can't be read: no stop to mark over them.
   db.marksDown = true;
-  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith("fl2-query")) localStorage.removeItem(key); });
+  // The phone's saved copy is dropped before the app starts, so the marks have to come from the database.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("drop-saved-copy")) for (const key of Object.keys(localStorage)) if (key.startsWith("fl2-query")) localStorage.removeItem(key);
+  });
+  await page.evaluate(() => sessionStorage.setItem("drop-saved-copy", "1"));
   await page.reload();
   await expect(page.getByRole("alert")).toHaveText("No signal. The run opens when it's back.", { timeout: 15000 });
   await expect(page.getByRole("button", { name: /^Delivered / })).toHaveCount(0);
