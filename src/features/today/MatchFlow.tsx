@@ -291,8 +291,8 @@ function ChangeSheet({ drive, date, ledger, userId, jobs, customers, sentJobs, i
   ];
   const add = (made: JobDraft) => {
     setDraft(made);
-    // A drive on a new job is most likely the ride itself.
-    setChoice(current => ({ jobId: made.id, kind: current.kind ?? "passenger" }));
+    // A drive on a new job is most likely the ride itself, not the drive back from it, whatever was suggested before.
+    setChoice(current => ({ jobId: made.id, kind: current.kind && current.kind !== "empty_return" ? current.kind : "passenger" }));
     setAdding(false);
   };
   return (
