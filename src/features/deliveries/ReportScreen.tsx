@@ -65,7 +65,7 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
       {ending ? (
         <div className="fixed inset-x-0 bottom-0 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
           <div className="mx-auto flex max-w-xl gap-2">
-            <button type="button" onClick={() => setConfirm(true)} className="glass min-h-[3.25rem] flex-1 rounded-full text-headline font-semibold text-tint">Restart</button>
+            <button type="button" onClick={() => setConfirm(true)} className="min-h-[3.25rem] flex-1 rounded-full bg-surface text-headline font-semibold text-tint shadow-[0_4px_16px_rgb(0_0_0/0.12)]">Restart</button>
             <button type="button" onClick={onFinish} className="glass-tint min-h-[3.25rem] flex-[1.4] rounded-full text-headline font-semibold">Finish</button>
           </div>
         </div>
