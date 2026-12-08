@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 import { buildCatalog } from "./catalog";
-import { CatalogData } from "./types";
+import { BaseRule, FareRow, GridCell, type CatalogData } from "./types";
+
+/** The rows that read right; one bad row (a community price added with odd numbers) can't blank the whole list. */
+function validRows<T>(schema: { safeParse: (row: unknown) => { success: true; data: T } | { success: false } }, rows: readonly unknown[] | null): T[] {
+  return (rows ?? []).flatMap(row => {
+    const parsed = schema.safeParse(row);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
 
 export async function fetchCatalog(): Promise<CatalogData> {
   const [fares, grid, rules] = await Promise.all([
@@ -14,7 +22,7 @@ export async function fetchCatalog(): Promise<CatalogData> {
   ]);
   const error = fares.error ?? grid.error ?? rules.error;
   if (error) throw new Error("Couldn’t load prices: " + error.message);
-  return CatalogData.parse({ fares: fares.data, grid: grid.data, rules: rules.data });
+  return { fares: validRows(FareRow, fares.data), grid: validRows(GridCell, grid.data), rules: validRows(BaseRule, rules.data) };
 }
 
 /**

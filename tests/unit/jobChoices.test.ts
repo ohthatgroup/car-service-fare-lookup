@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Ledger } from "../../src/features/ledger";
-import { dayChoices, jobStart, searchChoices, shortPlace, shortRoute } from "../../src/features/today/jobChoices";
+import { dayChoices, inSmallHours, jobEnd, jobStart, searchChoices, shortPlace, shortRoute } from "../../src/features/today/jobChoices";
+import { returnFrom, toMatch } from "../../src/features/today/sync";
 
 const job = (id: string, date: string, pickup: string, destination: string, started: string | null, customer: string | null = null) =>
   ({ id, business_date: date, pickup, destination, status: "completed", review_state: "confirmed", fare: 95, working_minutes: 60, started_at: started, customer });
@@ -45,5 +46,63 @@ describe("choosing the ride a drive was for", () => {
     expect(shortPlace("Congregation Yetev Lev D'Satmar, 152 Rodney Street, Williamsburg")).toBe("Congregation Yetev Lev D'Satmar");
     expect(shortRoute({ pickup: "Beth Medrash, 152 Rodney Street", destination: "JFK" })).toBe("Beth Medrash → JFK");
     expect(shortRoute({ pickup: null, destination: null })).toBe("Job");
+  });
+});
+
+describe("a drive in the small hours, after a ride that ran past midnight", () => {
+  // Sunday Dec 6: a ride in the evening and one that ended at 12:40 AM. Monday Dec 7: a morning ride.
+  const night = () => Ledger.parse({
+    settings: {}, rentals: [],
+    jobs: [
+      job("eve", "2026-12-06", "Borough Park", "Monsey", "2026-12-06T23:00:00Z"),
+      { ...job("late", "2026-12-06", "Monsey", "JFK", null), drive_ids: ["p1"] },
+      job("notime", "2026-12-06", "Lakewood", "LGA", null),
+      job("morning", "2026-12-07", "Williamsburg", "EWR", "2026-12-07T14:00:00Z"),
+    ],
+    drives: [
+      { id: "p1", job_id: "late", business_date: "2026-12-06", category: "passenger", source: "aximote", source_key: "api:1", started_at: "2026-12-07T04:10:00Z", ended_at: "2026-12-07T05:40:00Z", distance_mi: 40, duration_minutes: 90 },
+      { id: "back", job_id: null, business_date: "2026-12-07", category: "unclassified", source: "aximote", source_key: "api:2", started_at: "2026-12-07T05:57:00Z", ended_at: "2026-12-07T07:13:00Z", distance_mi: 47, duration_minutes: 76 },
+      { id: "noon", job_id: null, business_date: "2026-12-07", category: "unclassified", source: "aximote", source_key: "api:3", started_at: "2026-12-07T17:00:00Z", ended_at: "2026-12-07T17:30:00Z", distance_mi: 5, duration_minutes: 30 },
+    ],
+    payments: [], expenses: [], purchases: [],
+  });
+
+  it("lists the night before's rides too, the one that ended nearest the drive first", () => {
+    const ledger = night();
+    expect(jobEnd(ledger.jobs[1] as never, ledger.drives)).toBe("2026-12-07T05:40:00Z");
+    expect(inSmallHours("2026-12-07T05:57:00Z", "2026-12-07")).toBe(true);
+    expect(inSmallHours("2026-12-07T17:00:00Z", "2026-12-07")).toBe(false);
+    expect(dayChoices(ledger, "2026-12-07", "2026-12-07T05:57:00Z", null).map(choice => choice.job.id)).toEqual(["late", "eve", "morning", "notime"]);
+    // Later in the day, only the day's own rides.
+    expect(dayChoices(ledger, "2026-12-07", "2026-12-07T17:00:00Z", null).map(choice => choice.job.id)).toEqual(["morning"]);
+  });
+
+  it("puts the night before's rides with no time ahead of the day's when nothing is timed", () => {
+    const ledger = Ledger.parse({ ...night(), jobs: [job("today", "2026-12-07", "A", "B", null), job("last", "2026-12-06", "C", "D", null)], drives: [] });
+    expect(dayChoices(ledger, "2026-12-07", "2026-12-07T05:57:00Z", null).map(choice => choice.job.id)).toEqual(["last", "today"]);
+  });
+
+  it("suggests the drive home as the drive back empty from the ride it followed", () => {
+    const ledger = night();
+    const suggested = toMatch("2026-12-07", ledger);
+    expect(suggested.find(entry => entry.drive.id === "back")?.suggested).toEqual({ jobId: "late", kind: "empty_return" });
+    // Hours after any ride ended, nothing is suggested.
+    expect(suggested.find(entry => entry.drive.id === "noon")?.suggested.jobId ?? null).toBeNull();
+    expect(returnFrom(ledger.drives[2] as never, "2026-12-07", ledger)).toBeNull();
+  });
+
+  it("takes the drive home over a ride logged the next morning, but not over a ride it led straight to", () => {
+    const ledger = night();
+    const morning = { ...job("logged", "2026-12-07", "Borough Park", "LGA", null), created_at: "2026-12-07T13:30:00Z" };
+    const later = Ledger.parse({ ...ledger, jobs: [...ledger.jobs, morning] });
+    expect(toMatch("2026-12-07", later).find(entry => entry.drive.id === "back")?.suggested).toEqual({ jobId: "late", kind: "empty_return" });
+    const soon = Ledger.parse({ ...ledger, jobs: [...ledger.jobs, { ...morning, created_at: "2026-12-07T07:15:00Z" }] });
+    expect(toMatch("2026-12-07", soon).find(entry => entry.drive.id === "back")?.suggested.jobId).toBe("logged");
+  });
+
+  it("suggests nothing when another ride started in between", () => {
+    const ledger = night();
+    const busy = Ledger.parse({ ...ledger, jobs: [...ledger.jobs, job("between", "2026-12-07", "JFK", "Borough Park", "2026-12-07T05:50:00Z")] });
+    expect(returnFrom(busy.drives[1] as never, "2026-12-07", busy)).toBeNull();
   });
 });

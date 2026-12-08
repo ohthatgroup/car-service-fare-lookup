@@ -2,12 +2,17 @@ import { supabase } from "../../lib/supabase";
 import { todayNY, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips } from "./aximote";
 import { isRecorded, matchDrives, tripFuelCost, type AximoteTrip, type DriveKind } from "./drives";
-import { driveNeedsMatch, isCarTrip } from "./totals";
+import { inSmallHours, jobEnd, jobStart } from "./jobChoices";
+import { dateOffset, driveNeedsMatch, isCarTrip } from "./totals";
 
 /** How far back a sync looks when the last saved drive is older; older days fill in when their Drives sheet opens. */
 export const SYNC_DAYS = 14;
 
-/** The days to look at: from the day of the newest saved Aximote drive through today, at most SYNC_DAYS of them, and always today. */
+/**
+ * The days to look at: from the day of the newest saved Aximote drive through today, at most SYNC_DAYS of them, and
+ * always yesterday and today once any drive is saved: a drive still going at midnight is saved under the day it started,
+ * once it ends.
+ */
 export function syncDates(drives: readonly DriveRow[], today: string): string[] {
   const latest = drives
     .filter(drive => drive.source === "aximote" && drive.started_at)
@@ -15,7 +20,8 @@ export function syncDates(drives: readonly DriveRow[], today: string): string[] 
   const floor = shiftDay(today, -(SYNC_DAYS - 1));
   const from = latest ? todayNY(new Date(latest)) : today;
   const dates: string[] = [];
-  const start = from < floor ? floor : from > today ? today : from;
+  const yesterday = shiftDay(today, -1);
+  const start = from < floor ? floor : !latest ? today : from > yesterday ? yesterday : from;
   for (let date = start; date <= today; date = shiftDay(date, 1)) dates.push(date);
   return dates;
 }
@@ -75,9 +81,33 @@ function asTrip(drive: DriveRow): AximoteTrip {
   };
 }
 
+/** How soon after a ride's last drive a drive that heads off on no other ride is taken for the drive back empty. */
+export const RETURN_WITHIN_MINUTES = 120;
+
+/**
+ * The ride a drive is most likely the drive back from: the ride whose last drive ended latest before it, within
+ * RETURN_WITHIN_MINUTES, the night before's included for a drive in the small hours, when no other ride started between.
+ */
+export function returnFrom(drive: DriveRow, date: string, ledger: Ledger): JobRow | null {
+  if (!drive.started_at) return null;
+  const start = Date.parse(drive.started_at);
+  const night = inSmallHours(drive.started_at, date) ? dateOffset(date, -1) : null;
+  const jobs = ledger.jobs.filter(job => job.status === "completed" && (job.business_date === date || job.business_date === night));
+  const ended = jobs
+    .map(job => ({ job, end: jobEnd(job, ledger.drives) }))
+    .filter((entry): entry is { job: JobRow; end: string } => !!entry.end && Date.parse(entry.end) <= start && start - Date.parse(entry.end) <= RETURN_WITHIN_MINUTES * 60_000)
+    .sort((a, b) => b.end.localeCompare(a.end))[0];
+  if (!ended) return null;
+  const between = jobs.some(job => job.id !== ended.job.id && (() => {
+    const at = jobStart(job, ledger.drives);
+    return !!at && at > ended.end && Date.parse(at) <= start;
+  })());
+  return between ? null : ended.job;
+}
+
 /**
  * A day's drives still to match, each with a suggested job and kind: the job it ended before for an unclassified drive,
- * as a new drive is matched, and the kind it already has otherwise.
+ * as a new drive is matched, else the ride it's the drive back from, and the kind it already has otherwise.
  */
 export function toMatch(date: string, ledger: Ledger): { drive: DriveRow; suggested: Choice }[] {
   const drives = ledger.drives
@@ -90,7 +120,15 @@ export function toMatch(date: string, ledger: Ledger): { drive: DriveRow; sugges
   const proposals = matchDrives(unclassified.map(asTrip), jobs, ledger.drives.filter(drive => !ids.has(drive.id)));
   return drives.map(drive => {
     const proposal = proposals.find(p => p.trip.source_key === drive.id);
-    const suggested: Choice = proposal
+    // The drive back from the last ride wins over a ride logged hours later, which it can't have been the drive to.
+    const next = proposal?.jobId ? jobs.find(job => job.id === proposal.jobId) : undefined;
+    const nextAt = next ? (jobStart(next, ledger.drives) ?? next.created_at) : null;
+    const end = drive.ended_at ?? drive.started_at;
+    const farOff = !next || !nextAt || !end || Date.parse(nextAt) - Date.parse(end) > RETURN_WITHIN_MINUTES * 60_000;
+    const back = drive.category === "unclassified" && farOff ? returnFrom(drive, date, ledger) : null;
+    const suggested: Choice = back
+      ? { jobId: back.id, kind: "empty_return" }
+      : proposal
       ? { jobId: proposal.jobId, kind: proposal.kind }
       : { jobId: drive.job_id, kind: drive.category === "unclassified" ? null : (drive.category as DriveKind) };
     return { drive, suggested };

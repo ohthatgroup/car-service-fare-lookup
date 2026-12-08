@@ -78,6 +78,19 @@ export const edits = {
     if (!data?.length) throw new Error("This job changed. Pull down to refresh.");
     const payments = await supabase.from("fl2_payments").delete().eq("user_id", userId).eq("job_id", job.id);
     fail(payments.error);
+    // Its drives and costs stay, back on their own day: drives to match again, costs counted by their date.
+    const drives = await supabase.from("fl2_segments").update({ job_id: null, category: "unclassified" })
+      .eq("user_id", userId).eq("job_id", job.id).neq("category", "personal");
+    fail(drives.error);
+    const linked = await supabase.from("fl2_expenses").select("id, job_id, job_ids").eq("user_id", userId)
+      .or(`job_id.eq.${job.id},job_ids.cs.{${job.id}}`);
+    fail(linked.error);
+    for (const row of (linked.data ?? []).filter(row => row.job_id === job.id || (row.job_ids ?? []).includes(job.id))) {
+      const kept = (row.job_ids ?? []).filter(id => id !== job.id);
+      const { error } = await supabase.from("fl2_expenses").update({ job_id: kept.length === 1 ? (kept[0] ?? null) : null, job_ids: kept })
+        .eq("id", row.id).eq("user_id", userId);
+      fail(error);
+    }
   },
   async updatePayment(id: string, userId: string, change: { amount: number; received_on: string }) {
     const { error } = await supabase.from("fl2_payments").update(change).eq("id", id).eq("user_id", userId);
@@ -132,7 +145,7 @@ export const edits = {
   },
 };
 
-/** Runs one change, refreshes the ledger after it, and keeps the error to show. */
+/** Runs one change, refreshes the ledger after it, whether or not it all went through, and keeps the error to show. */
 export function useLedgerEdit() {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -142,12 +155,13 @@ export function useLedgerEdit() {
     setProblem(null);
     try {
       await change();
-      await queryClient.invalidateQueries({ queryKey: ["ledger"] });
       return true;
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That didn’t save. Try again.");
       return false;
     } finally {
+      // Refreshed even when a later step failed: the steps before it may already be saved.
+      await queryClient.invalidateQueries({ queryKey: ["ledger"] }).catch(() => undefined);
       setBusy(false);
     }
   };

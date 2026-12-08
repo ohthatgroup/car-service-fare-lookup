@@ -78,9 +78,12 @@ export type ReportShareResult = "shared" | "copied" | "cancelled";
  */
 export async function shareReport(report: Report, origin = window.location.origin): Promise<ReportShareResult> {
   if (!navigator.onLine) throw new Error("No signal. Try again.");
+  // Checked as the link's page will read it, so a link never goes out to a page that can't show it.
+  const snapshot = SharedReport.safeParse(snapshotOf(report));
+  if (!snapshot.success) throw new Error("This report is too long for a link. Pick fewer days.");
   const code = crypto.randomUUID().replaceAll("-", "");
   const url = reportLinkFor(origin, code);
-  const saved = saveReport(code, snapshotOf(report));
+  const saved = saveReport(code, snapshot.data);
   if (navigator.share) {
     const opened = navigator.share({ title: report.title, url }).then(
       () => "shared" as const,

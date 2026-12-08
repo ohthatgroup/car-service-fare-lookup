@@ -1,6 +1,7 @@
 /** "$1,020", "$85.50", "-$12.50". Whole dollars drop the cents, as on the printed sheets. */
 export function money(value: unknown): string {
-  const v = Number(value) || 0;
+  // To the cent first, so a sum like 45 + 0.05 + 0.05 + 0.9 reads "$46", not "$46.00".
+  const v = Math.round((Number(value) || 0) * 100) / 100 || 0;
   const abs = Math.abs(v);
   const text = Number.isInteger(v) ? String(abs) : abs.toFixed(2);
   const [whole = "0", cents] = text.split(".");
