@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, MoreMenu, Row, Section, Sheet } from "../../ui";
 import { tally, type Marks, type Run } from "./plan";
 import { markLine, reportCsv, reportLines, runTime } from "./report";
@@ -33,8 +33,10 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart }: {
   const [problem, setProblem] = useState<string | null>(null);
   const counts = tally(run.plan, marks);
   const withPhotos = [...marks.values()].some(mark => mark.hasPhoto);
-  // Drop-off photos load with the report, when it has any.
-  const photos = useQuery({ queryKey: ["deliveries", "photos", run.id, counts.marked], queryFn: () => fetchPhotos(run.id), enabled: withPhotos }).data ?? new Map<number, string>();
+  // Drop-off photos load with the report, when it has any. They stay out of the phone's saved copy (too big), and
+  // come as pairs, which survive the cache where a Map wouldn't.
+  const photoPairs = useQuery({ queryKey: ["delivery-photos", run.id, counts.marked], queryFn: async () => [...(await fetchPhotos(run.id))], enabled: withPhotos }).data;
+  const photos = useMemo(() => new Map(Array.isArray(photoPairs) ? photoPairs : []), [photoPairs]);
   const lines = reportLines(run.plan, marks);
   const title = run.name + " · " + new Date(run.runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const fileName = title.replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();

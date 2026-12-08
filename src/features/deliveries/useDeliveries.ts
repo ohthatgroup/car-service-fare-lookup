@@ -58,7 +58,11 @@ async function importOldRuns(userId: string): Promise<boolean> {
     if (localStorage.getItem(flag)) continue;
     const ids = new Set(packagesOf(plan).map(item => item.id));
     const old = marksFromProgress(localStorage.getItem("brooklyn-run." + date + ".v1"), ids, date + "T12:00:00.000Z");
+    // A mark already saved from another phone wins unless the old page's is newer.
+    const kept = new Map((await fetchMarks(runId)).map(mark => [mark.packageId, Date.parse(mark.markedAt)]));
     for (const { mark, photoKey } of old) {
+      const there = kept.get(mark.packageId);
+      if (there !== undefined && there >= Date.parse(mark.markedAt)) continue;
       const photo = photoKey ? await oldPhoto(photoKey) : null;
       push(localStorage, { id: crypto.randomUUID(), userId, tries: 0, op: { kind: "mark", runId, mark, ...(photo ? { photo } : {}) } });
     }

@@ -94,6 +94,16 @@ test("the first run comes in with the phone's marks, and the run takes the whole
   await page.waitForTimeout(500);
   expect(db.runs).toHaveLength(1);
   expect(db.writes.filter(write => write.table === "fl2_delivery_marks")).toHaveLength(4);
+  // Another phone with the old page's marks doesn't undo a newer mark saved since.
+  const four = db.marks.find(mark => mark.package_id === 4);
+  Object.assign(four ?? {}, { status: "delivered", note: null, marked_at: AT(25) });
+  await page.evaluate(() => { localStorage.removeItem("fl2-legacy-marks:brooklyn-2026-12-08"); localStorage.removeItem("fl2-legacy-runs-checked"); });
+  await page.reload();
+  await expect(page.getByText("4 of 14")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("fl2-legacy-marks:brooklyn-2026-12-08"))).toBeTruthy();
+  await page.waitForTimeout(500);
+  expect(db.marks.find(mark => mark.package_id === 4)).toMatchObject({ status: "delivered", marked_at: AT(25) });
+  expect(db.writes.filter(write => write.table === "fl2_delivery_marks")).toHaveLength(4);
 });
 
 test("marking every package moves to the next stop; Not delivered keeps a reason; a call is one tap", async ({ page }) => {
