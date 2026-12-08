@@ -22,7 +22,7 @@ async function deliveryDb(page: Page, db: DeliveryDb) {
     const method = request.method();
     if (db.offline) return route.abort("internetdisconnected");
     if (table === "owner_delivery_runs") return route.fulfill({ json: db.oldRuns });
-    if (db.marksDown && table === "fl2_delivery_marks" && method === "GET") return route.fulfill({ status: 503, json: { message: "busy" } });
+    if (db.marksDown && table === "fl2_delivery_marks" && method === "GET") return route.fulfill({ status: 400, json: { message: "unreadable" } });
     const rows = table === "fl2_delivery_runs" ? db.runs : db.marks;
     const filters = [...url.searchParams].filter(([, value]) => value.startsWith("eq.")).map(([key, value]) => [key, value.slice(3)] as const);
     const matches = (row: Row) => filters.every(([key, value]) => String(row[key]) === value);
