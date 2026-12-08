@@ -35,6 +35,10 @@ export const TagIcon = ({ className }: IconProps) => (
 export const ReportIcon = ({ className }: IconProps) => (
   <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></svg>
 );
+/** A package: deliveries. */
+export const BoxIcon = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5" /></svg>
+);
 export const CalendarIcon = ({ className }: IconProps) => (
   <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
 );

@@ -116,6 +116,89 @@ export type Database = {
         }
         Relationships: []
       }
+      fl2_delivery_marks: {
+        Row: {
+          has_photo: boolean | null
+          marked_at: string
+          note: string | null
+          package_id: number
+          photo: string | null
+          reason: string | null
+          retry: boolean
+          run_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          has_photo?: never
+          marked_at: string
+          note?: string | null
+          package_id: number
+          photo?: string | null
+          reason?: string | null
+          retry?: boolean
+          run_id: string
+          status: string
+          user_id?: string
+        }
+        Update: {
+          has_photo?: never
+          marked_at?: string
+          note?: string | null
+          package_id?: number
+          photo?: string | null
+          reason?: string | null
+          retry?: boolean
+          run_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fl2_delivery_marks_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "fl2_delivery_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fl2_delivery_runs: {
+        Row: {
+          created_at: string
+          finished_at: string | null
+          id: string
+          name: string
+          plan: Json
+          run_date: string
+          source: string
+          source_key: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          name: string
+          plan: Json
+          run_date: string
+          source?: string
+          source_key?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          name?: string
+          plan?: Json
+          run_date?: string
+          source?: string
+          source_key?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       fl2_expenses: {
         Row: {
           amount: number
