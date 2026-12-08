@@ -1,5 +1,5 @@
 import type { Actuals, DriveRow, JobRow } from "../ledger";
-import { hasElapsedTime, jobDrives } from "./totals";
+import { jobDrives } from "./totals";
 
 /**
  * A job's actuals after one drive moves in or out of it. Driving time is re-summed from its drives when they
@@ -13,7 +13,8 @@ export function relinkActuals(job: JobRow, drives: readonly DriveRow[], driveId:
   if (ids.length === current.length && ids.every(id => current.includes(id))) return null;
   const picked = drives.filter(drive => ids.includes(drive.id));
   const waiting = job.waiting_minutes ?? 0;
-  const timed = picked.length > 0 && picked.every(drive => drive.duration_minutes != null && !hasElapsedTime(drive));
+  // The drives' own minutes, added up, are the driving time whenever every drive has them (the owner's rule, Dec 8).
+  const timed = picked.length > 0 && picked.every(drive => drive.duration_minutes != null);
   const driving = timed
     ? picked.reduce((total, drive) => total + (drive.duration_minutes ?? 0), 0)
     : (job.driving_minutes ?? Math.max(0, (job.working_minutes ?? 0) - waiting));

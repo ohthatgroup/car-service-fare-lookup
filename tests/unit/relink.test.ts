@@ -17,8 +17,8 @@ describe("moving a drive between jobs", () => {
     expect(relinkActuals(job({ drive_ids: ["d1", "d2"] }), [drive("d1", { duration_minutes: 45 }), drive("d2")], "d2", false)?.driveIds).toEqual(["d1"]);
   });
 
-  it("keeps driving time when a drive timed the whole stop", () => {
-    expect(relinkActuals(job(), [drive("d1", { duration_minutes: 45 }), drive("d2", { source_key: "api:v:2" })], "d2", true)?.driving).toBe(45);
+  it("adds up the drive times, Aximote's included, as matching does", () => {
+    expect(relinkActuals(job(), [drive("d1", { duration_minutes: 45 }), drive("d2", { source_key: "api:v:2" })], "d2", true)?.driving).toBe(45 + (drive("d2", { source_key: "api:v:2" }).duration_minutes ?? 0));
   });
 
   it("does nothing when nothing changes or there's no fare", () => {

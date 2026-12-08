@@ -1,20 +1,29 @@
 import { createRootRoute, createRoute, createRouter, Navigate, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { lazy } from "react";
+import { lazy, Suspense } from "react";
 import { z } from "zod";
 import { useAccount } from "../features/account";
-import { SettingsScreen } from "../features/settings";
-import { DriveSync, SharedReportScreen, TodayScreen } from "../features/today";
+// The driver's own screens load only when opened, so someone checking a price downloads just the price list.
+const TodayScreen = lazy(() => import("../features/today").then(module => ({ default: module.TodayScreen })));
+const SharedReportScreen = lazy(() => import("../features/today").then(module => ({ default: module.SharedReportScreen })));
+const DriveSync = lazy(() => import("../features/today").then(module => ({ default: module.DriveSync })));
+const SettingsScreen = lazy(() => import("../features/settings").then(module => ({ default: module.SettingsScreen })));
 import { OwnerTabBar } from "./OwnerTabBar";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
 import { fareFromHash, SharedFareScreen } from "../features/share";
 import { parseSearch, stringifySearch } from "./searchParams";
+
+/** Drive sync runs for a signed-in driver only, so its code loads only then. */
+function SignedInSync() {
+  const account = useAccount();
+  return account.status === "signedIn" ? <Suspense fallback={null}><DriveSync /></Suspense> : null;
+}
 
 const rootRoute = createRootRoute({
   component: () => (
     <>
       <Outlet />
       <OwnerTabBar />
-      <DriveSync />
+      <SignedInSync />
     </>
   ),
 });
@@ -34,7 +43,7 @@ const todayRoute = createRoute({
     const navigate = useNavigate({ from: "/today" });
     if (account.status === "loading") return null;
     if (account.status !== "signedIn") return <Navigate to="/" replace />;
-    return <TodayScreen search={search} onSearch={next => void navigate({ search: next, replace: true })} />;
+    return <Suspense fallback={null}><TodayScreen search={search} onSearch={next => void navigate({ search: next, replace: true })} /></Suspense>;
   },
 });
 
@@ -73,7 +82,7 @@ const sharedReportRoute = createRoute({
   path: "/report/$code",
   component: function SharedReportRoute() {
     const { code } = sharedReportRoute.useParams();
-    return <SharedReportScreen code={code} />;
+    return <Suspense fallback={null}><SharedReportScreen code={code} /></Suspense>;
   },
 });
 
@@ -90,7 +99,7 @@ const settingsRoute = createRoute({
     const account = useAccount();
     if (account.status === "loading") return null;
     if (account.status !== "signedIn") return <Navigate to="/" replace />;
-    return <SettingsScreen />;
+    return <Suspense fallback={null}><SettingsScreen /></Suspense>;
   },
 });
 

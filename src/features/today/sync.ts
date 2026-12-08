@@ -67,7 +67,16 @@ export async function saveTrips(trips: readonly AximoteTrip[], date: string, led
 /** Fetches every day since the newest saved drive and saves what's new. Returns how many drives were added. */
 export async function syncDrives(ledger: Ledger, userId: string, today = workDay()): Promise<number> {
   let added = 0;
-  for (const date of syncDates(ledger.drives, today)) added += await saveTrips(await fetchTrips(date), date, ledger, userId);
+  let problem: unknown = null;
+  // One day that fails doesn't hold up the others; the failure is still reported once they're done.
+  for (const date of syncDates(ledger.drives, today)) {
+    try {
+      added += await saveTrips(await fetchTrips(date), date, ledger, userId);
+    } catch (error) {
+      problem ??= error;
+    }
+  }
+  if (problem) throw problem;
   return added;
 }
 

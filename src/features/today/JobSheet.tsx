@@ -3,7 +3,7 @@ import { money } from "../../lib/money";
 import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Sheet, SuggestField, SwitchRow, type MenuItem } from "../../ui";
 import { customerNames, edits, matchingCustomers, savedCustomer, workDay, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
 import { dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
-import { hasElapsedTime, isCarTrip, jobDrives } from "./totals";
+import { isCarTrip, jobDrives } from "./totals";
 
 export const route = (job: { pickup: string | null; destination: string | null }) => [job.pickup, job.destination].filter(Boolean).join(" → ") || "Job";
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -106,8 +106,8 @@ export function JobEditSheet({ job, ledger, userId, hasPayment, onClose }: { job
     const next = on ? [...driveIds, id] : driveIds.filter(other => other !== id);
     setDriveIds(next);
     const picked = choices.filter(drive => next.includes(drive.id));
-    // The drives' own minutes become the driving time, as in the old app, when Aximote timed only the driving.
-    if (picked.every(drive => drive.duration_minutes != null && !hasElapsedTime(drive))) {
+    // The drives' own minutes, added up, become the driving time whenever every drive has them, as when matching.
+    if (picked.every(drive => drive.duration_minutes != null)) {
       setDriving(picked.length ? text(picked.reduce((total, drive) => total + (drive.duration_minutes ?? 0), 0)) : "");
     }
   };
