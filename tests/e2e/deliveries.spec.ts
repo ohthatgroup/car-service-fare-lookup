@@ -207,7 +207,7 @@ test("a half done stop comes back after a reopen; a done stop picked from the li
   await page.reload();
   await expect(page.getByText("1 of 14")).toBeVisible();
   await expect(stopTitle(page)).toHaveText(/417 Wythe Ave/);
-  await page.getByRole("button", { name: /^Delivered / }).nth(1).click();
+  await page.getByRole("button", { name: /^Delivered / }).first().click();
   await expect(stopTitle(page)).not.toHaveText(/417 Wythe Ave/);
   // The done stop opens again, with its marks to change and a way on.
   await pickStop(/417 Wythe Ave/);
