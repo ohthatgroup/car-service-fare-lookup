@@ -24,6 +24,12 @@ export type Layer =
 
 export type Open = (layer: Layer) => void;
 
+/** A payment, cost or gas receipt logged with no signal and not sent yet: it has no row on the server to edit. */
+export function waitingToSend(layer: Layer): boolean {
+  const row = layer.kind === "payment" ? layer.payment : layer.kind === "cost" ? layer.expense : layer.kind === "purchase" ? layer.purchase : null;
+  return !!row?.id.startsWith("pending:");
+}
+
 /** Day costs entered as one amount a day open their own sheet, not the general cost sheet. */
 export function normalize(layer: Layer): Layer {
   if (layer.kind !== "cost") return layer;

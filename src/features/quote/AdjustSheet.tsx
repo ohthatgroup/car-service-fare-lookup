@@ -79,7 +79,7 @@ export function AdjustSheet({ open, onClose, trip, listPrice, listLabel, total, 
         footer={listPrice != null ? (
           <>
             {listLabel} {money(listPrice)}
-            {custom != null ? <> · <button type="button" className="text-tint" onClick={() => { onChange({ ...value, customPrice: null }); setResets(count => count + 1); }}>Use it</button></> : null}
+            {custom != null ? <> · <button type="button" className="relative text-tint after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-['']" onClick={() => { onChange({ ...value, customPrice: null }); setResets(count => count + 1); }}>Use it</button></> : null}
           </>
         ) : undefined}
       >

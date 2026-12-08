@@ -65,8 +65,8 @@ function FareCard({ fare }: { fare: PublicFare }) {
       <p className="mt-1.5 text-subhead font-medium text-label-2">{fare.round ? "Round trip" : "One way"}</p>
       {lines.length > 1 ? (
         <dl className="mt-4 border-t border-separator/60 pt-3 text-subhead" aria-label="Price breakdown">
-          {lines.map(line => (
-            <div key={line.label} className="flex justify-between gap-3 py-0.5">
+          {lines.map((line, index) => (
+            <div key={index} className="flex justify-between gap-3 py-0.5">
               <dt className="text-label-2">{lineLabel(line.label)}</dt>
               <dd className="tabular-nums">{money(line.amount)}</dd>
             </div>

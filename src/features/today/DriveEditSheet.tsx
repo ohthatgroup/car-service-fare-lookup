@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet, WrapInput, WrapSelect } from "../../ui";
 import { edits, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
-import { DRIVE_KINDS, newYorkMidnight, type DriveKind } from "./drives";
+import { DRIVE_KINDS, newYorkInstant, type DriveKind } from "./drives";
 import { driveFacts, driveTitle } from "./format";
 import { JobPickerSheet } from "./JobPicker";
 import { route } from "./JobSheet";
@@ -12,10 +12,7 @@ import { jobDrives } from "./totals";
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** "14:05" on a New York day as an instant. */
-function nyInstant(date: string, hhmm: string): string {
-  const [h = 0, m = 0] = hhmm.split(":").map(Number);
-  return new Date(Date.parse(newYorkMidnight(date)) + (h * 60 + m) * 60_000).toISOString();
-}
+const nyInstant = newYorkInstant;
 
 
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {

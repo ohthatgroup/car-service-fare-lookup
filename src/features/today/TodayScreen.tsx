@@ -13,7 +13,7 @@ import { RentalSheet } from "../settings/RentalSheet";
 import { dayIsOver } from "./match";
 import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from "./EditSheets";
 import { JobSheet, route as jobRoute } from "./JobSheet";
-import { normalize, type Layer, type Open } from "./layers";
+import { normalize, waitingToSend, type Layer, type Open } from "./layers";
 import { ReportSheet } from "./ReportSheet";
 import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./TransactionsSheet";
 import { rentalDailyRate, rentalRecoveryRate } from "../pricing";
@@ -42,7 +42,10 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   const data = ledger.data ? withPending(ledger.data, outbox.entries) : null;
   const date = search.d ?? today;
   const userId = ledger.userId;
-  const open: Open = layer => setLayers(current => [...current, { ...normalize(layer), key: Date.now() + Math.random() }]);
+  const open: Open = layer => {
+    if (waitingToSend(layer)) return;
+    setLayers(current => [...current, { ...normalize(layer), key: Date.now() + Math.random() }]);
+  };
   const close = (key: number) => setLayers(current => current.filter(layer => layer.key !== key));
   return (
     <>

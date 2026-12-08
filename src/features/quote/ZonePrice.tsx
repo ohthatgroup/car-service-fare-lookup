@@ -20,9 +20,14 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
   const amount = quote ? quoteAmount(quote) : "—";
   const lines = quote ? quote.lines.filter(line => line.label !== "List price") : [];
   const owner = useLedger().userId != null;
+  // A price set for one corner of the zone is for that corner: another corner starts from its own list price.
+  const pick = (change: { gr?: string; gc?: string }) => {
+    if (adjust.customPrice) onAdjust({ ...adjust, customPrice: null });
+    onChange(change);
+  };
   return (
     <>
-      <PriceHero amount={amount} caption={label} lines={lines} />
+      <PriceHero amount={amount} caption={label + (adjust.customPrice ? " · your price" : "")} lines={lines} />
       {quote ? (
         <QuoteActions
           fare={{ from: grid.base, to: label + " · " + r + " × " + c, amount, lines, showLines: adjust.shareBreakdown, basis: quote.lines.some(line => line.label === "List price") ? { source: "custom" } : { source: "zone", price: plainPrice(printed ?? "") } }}
@@ -36,8 +41,8 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
         />
       ) : null}
       <Section header="Where in the zone">
-        <ZoneSelect label="Street or avenue" value={r} options={grid.rows} onChange={value => onChange({ gr: value })} />
-        <ZoneSelect label="Cross street" value={c} options={grid.cols} onChange={value => onChange({ gc: value })} />
+        <ZoneSelect label="Street or avenue" value={r} options={grid.rows} onChange={value => pick({ gr: value })} />
+        <ZoneSelect label="Cross street" value={c} options={grid.cols} onChange={value => pick({ gc: value })} />
       </Section>
     </>
   );

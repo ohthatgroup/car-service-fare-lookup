@@ -28,8 +28,8 @@ export function PriceHero({ amount, caption, lines, details, footnote, pair }: {
       )}
       {details ?? (breakdown.length > 1 ? (
         <dl className="mt-4 border-t border-separator/60 pt-3 text-subhead">
-          {breakdown.map(line => (
-            <div key={line.label} className="flex justify-between gap-3 py-0.5">
+          {breakdown.map((line, index) => (
+            <div key={index} className="flex justify-between gap-3 py-0.5">
               <dt className="text-label-2">{line.label}</dt>
               <dd className="tabular-nums">{money(line.amount)}</dd>
             </div>

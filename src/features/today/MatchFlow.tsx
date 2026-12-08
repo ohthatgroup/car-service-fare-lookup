@@ -204,7 +204,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   const jobs = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
   if (!entry) return null;
   const { drive, suggested } = entry;
-  const job = jobs.find(other => other.id === suggested.jobId);
+  // The suggested ride may be the night before's, for the drive back after a late ride.
+  const job = ledger.jobs.find(other => other.id === suggested.jobId && other.status === "completed");
   const ready = choiceComplete(suggested);
 
   const confirm = async (choice: Choice, draft: JobDraft | null = null) => {
@@ -246,7 +247,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         <DriveRoute key={drive.id} drive={drive} userId={userId} />
         <div className="mt-3 rounded-2xl bg-fill px-4 py-3">
           <p className="wrap-anywhere text-headline font-semibold">{suggested.kind === "personal" ? "No job" : job ? route(job) : "No job"}</p>
-          <p className="text-subhead text-label-2">{kindLabel(suggested.kind) ?? "Not sure"}</p>
+          <p className="text-subhead text-label-2">{[kindLabel(suggested.kind) ?? "Not sure", suggested.kind !== "personal" && job && job.business_date !== date ? dayLabel(job.business_date) : null].filter(Boolean).join(" · ")}</p>
         </div>
         {problem ? <p role="alert" className="mt-2 text-footnote text-red">{problem}</p> : null}
         <button type="button" disabled={saving} onClick={() => (ready ? void confirm(suggested) : setChanging(true))}

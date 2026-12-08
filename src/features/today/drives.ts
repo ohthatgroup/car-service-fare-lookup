@@ -78,12 +78,16 @@ function newYorkOffset(instant: number): number {
   return instant - wall;
 }
 
-/** The UTC instant of New York midnight at the start of a day, right across daylight saving changes. */
-export function newYorkMidnight(date: string): string {
-  const naive = Date.parse(date + "T00:00:00Z");
+/** The UTC instant of a New York wall-clock time ("14:05") on a day, right across daylight saving changes. */
+export function newYorkInstant(date: string, hhmm = "00:00"): string {
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
+  const naive = Date.parse(date + "T00:00:00Z") + (h * 60 + m) * 60_000;
   const guess = naive + newYorkOffset(naive + 5 * 3_600_000);
   return new Date(naive + newYorkOffset(guess)).toISOString();
 }
+
+/** The UTC instant of New York midnight at the start of a day, right across daylight saving changes. */
+export const newYorkMidnight = (date: string): string => newYorkInstant(date);
 
 /** New York midnight to midnight for a day, as the proxy takes it. */
 export function nyDayRange(date: string): { since: string; until: string } {

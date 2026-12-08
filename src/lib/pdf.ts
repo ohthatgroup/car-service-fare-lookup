@@ -158,7 +158,7 @@ export class PdfDoc {
       let rest = word;
       while (this.width(rest, font, size) > max) {
         const chars = [...rest];
-        let take = chars.length - 1;
+        let take = Math.max(1, chars.length - 1);
         while (take > 1 && this.width(chars.slice(0, take).join(""), font, size) > max) take--;
         out.push(chars.slice(0, take).join(""));
         rest = chars.slice(take).join("");

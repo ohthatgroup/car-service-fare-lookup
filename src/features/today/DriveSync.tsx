@@ -5,7 +5,7 @@ import { syncDrives } from "./sync";
 
 /**
  * Saves new Aximote drives for a driver with Aximote connected whenever the app is open: when it opens, when it comes back to the
- * front, and every few minutes while it's in use. They're saved unclassified, to match later. Draws nothing.
+ * front, and every quarter hour while it's on screen. They're saved unclassified, to match later. Draws nothing.
  */
 export function DriveSync() {
   const queryClient = useQueryClient();
@@ -24,7 +24,7 @@ export function DriveSync() {
     // Only against a ledger fresh from the server, so a drive saved a moment ago isn't sent twice.
     enabled: aximote.connected && !!data && !!userId && !ledger.isFetching && !ledger.isPlaceholderData,
     staleTime: 2 * 60_000,
-    refetchInterval: 5 * 60_000,
+    refetchInterval: 15 * 60_000,
     refetchOnWindowFocus: true,
     retry: false,
   });

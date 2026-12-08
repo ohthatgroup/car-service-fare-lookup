@@ -32,8 +32,8 @@ export function VoteCard({ proposal }: { proposal: Proposal }) {
         <span className="text-footnote tabular-nums text-label-2">{proposal.votes} of {VOTES_NEEDED} votes</span>
       </div>
       <div className="mt-2 flex gap-2">
-        <button type="button" aria-pressed={mine === 1} onClick={() => void cast(1)} className="min-h-9 flex-1 rounded-full bg-fill font-medium text-tint aria-pressed:bg-tint aria-pressed:text-white">Agree</button>
-        <button type="button" aria-pressed={mine === -1} onClick={() => void cast(-1)} className="min-h-9 flex-1 rounded-full bg-fill font-medium text-tint aria-pressed:bg-tint aria-pressed:text-white">Disagree</button>
+        <button type="button" aria-pressed={mine === 1} onClick={() => void cast(1)} className="min-h-tap flex-1 rounded-full bg-fill font-medium text-tint aria-pressed:bg-tint aria-pressed:text-white">Agree</button>
+        <button type="button" aria-pressed={mine === -1} onClick={() => void cast(-1)} className="min-h-tap flex-1 rounded-full bg-fill font-medium text-tint aria-pressed:bg-tint aria-pressed:text-white">Disagree</button>
       </div>
       {problem ? <p role="alert" className="mt-1.5 text-footnote text-red">{problem}</p> : null}
     </div>

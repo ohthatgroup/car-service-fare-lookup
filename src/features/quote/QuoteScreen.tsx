@@ -144,7 +144,8 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
   if (!match) {
     return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={setAdjust} notListed={<NotListed catalog={catalog} from={from} to={to} />} />;
   }
-  const trip: TripType = search.trip === "round" ? "round" : "oneway";
+  // An old link may ask for a round trip on a route the sheet prices one way only.
+  const trip: TripType = search.trip === "round" && match.fare.round_trip ? "round" : "oneway";
   return (
     <SheetPrice
       catalog={catalog}

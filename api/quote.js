@@ -82,7 +82,7 @@ async function resolveShare(code){
   const extras = ((custom != null ? ["CUSTOM $" + trimNum(custom)] : []).concat(ex.parts)).join(" · ");
   if(row.grid){
     const cells = await db("grid_cells?base=eq." + encodeURIComponent(row.grid.base) +
-      "&row_index=eq." + row.grid.row + "&col_index=eq." + row.grid.col + "&select=price");
+      "&row_index=eq." + encodeURIComponent(String(row.grid.row)) + "&col_index=eq." + encodeURIComponent(String(row.grid.col)) + "&select=price");
     const cell = cells && cells[0];
     const p = cell ? plainPrice(cell.price) : null;
     const base = custom != null ? custom : p;
@@ -123,8 +123,17 @@ async function resolveShare(code){
 async function resolveCode(code){
   const share = code.match(/^v([a-z0-9]{32})$/i);
   if(share){
-    const fare = await db("rpc/fl_get_public_fare?p_code=" + encodeURIComponent(share[1]));
-    if(!fare || typeof fare.amount !== "string" || !fare.amount) return null;
+    /* The phone opens the share sheet before its save lands, and WhatsApp asks for the preview at once,
+       so a code not there yet is looked up again for a moment before giving up. */
+    let fare = null;
+    for(let tries = 0; tries < 4; tries++){
+      if(tries) await new Promise(done => setTimeout(done, 750));
+      fare = await db("rpc/fl_get_public_fare?p_code=" + encodeURIComponent(share[1])).catch(() => null);
+      if(fare && typeof fare.amount === "string" && fare.amount) break;
+      fare = null;
+    }
+    /* Still missing: the page still opens the shared fare by its code, which the app reads once it's saved. */
+    if(!fare) return {route:"",amount:"",appParams:{view:"shared",code:share[1]},missing:true};
     const route = [fare.from,fare.to].filter(value => typeof value === "string" && value).join(" → ");
     return {route,amount:fare.amount,appParams:{view:"shared",code:share[1]}};
   }
@@ -202,18 +211,18 @@ async function resolveCode(code){
 
 module.exports = async (req, res) => {
   const q = req.query || {};
-  const host = req.headers.host || "fare-lookup.vercel.app";
+  const host = req.headers.host || "farelookup.vercel.app";
   const origin = "https://" + host;
 
-  let route = "", amount = "", appParams = null, extrasTxt = "", isMonth = false, snap = null;
+  let route = "", amount = "", appParams = null, extrasTxt = "", isMonth = false, snap = null, missing = false;
   if(q.code){
     try {
       const res2 = await resolveCode(String(q.code));
-      if(res2){ route = res2.route; amount = String(res2.amount || ""); appParams = res2.appParams; extrasTxt = res2.extras || ""; isMonth = !!res2.isMonth; snap = res2.snap || null; }
+      if(res2){ route = res2.route; amount = String(res2.amount || ""); appParams = res2.appParams; extrasTxt = res2.extras || ""; isMonth = !!res2.isMonth; snap = res2.snap || null; missing = !!res2.missing; }
     } catch(e){ /* fall through to a generic page */ }
   }
   if(!appParams){
-    route = q.gf ? q.gf + " zone fare" : (q.f || "") + " → " + (q.t || "");
+    route = q.gf ? q.gf + " zone fare" : q.f && q.t ? q.f + " → " + q.t : String(q.f || q.t || "");
     amount = String(q.a || "").slice(0, 24);
     appParams = {};
     for(const k of ["f", "t", "trip", "mv", "ap", "gf", "gr", "gc"]) if(q[k]) appParams[k] = q[k];
@@ -281,6 +290,7 @@ module.exports = async (req, res) => {
     "</body></html>";
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=300");
+  // A fare not found yet isn't kept, so the next look finds it once it's saved.
+  res.setHeader("Cache-Control", missing ? "no-store" : "public, max-age=300");
   res.status(200).send(html);
 };
