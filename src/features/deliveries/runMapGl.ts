@@ -12,7 +12,7 @@ setWorkerUrl(workerUrl);
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 
 export type MapPin = { n: number; at: LngLat; state: "current" | "open" | "done" };
-export type MapView = { pins: MapPin[]; leg: LngLat[] | null; from: LngLat | null; bottom: number };
+export type MapView = { pins: MapPin[]; leg: LngLat[] | null; from: LngLat | null; here: LngLat | null; bottom: number };
 
 export type RunMapHandle = { update(view: MapView): void; remove(): void };
 
@@ -23,6 +23,9 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
   map.on("error", () => { if (!loaded) onError(); });
   const markers = new globalThis.Map<number, { marker: Marker; element: HTMLButtonElement }>();
   let latest = view;
+  let hereMarker: Marker | null = null;
+  let framed: number | null = null;
+  let framedHere = false;
 
   const draw = (next: MapView) => {
     latest = next;
@@ -38,7 +41,9 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
       const { element } = entry;
       element.textContent = String(pin.n);
       element.setAttribute("aria-label", "Stop " + pin.n);
-      element.className = "run-pin run-pin-" + pin.state;
+      // Only the pin's own classes change: the map keeps its own on the element, which hold the pin to its place.
+      element.classList.remove("run-pin-current", "run-pin-open", "run-pin-done");
+      element.classList.add("run-pin", "run-pin-" + pin.state);
       element.style.zIndex = pin.state === "current" ? "2" : pin.state === "open" ? "1" : "0";
     }
     if (loaded) {
@@ -46,10 +51,24 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
       const data = { type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: next.leg ?? [] } };
       if (source && "setData" in source) (source as { setData: (value: typeof data) => void }).setData(data);
     }
+    if (next.here) {
+      if (!hereMarker) {
+        const dot = document.createElement("div");
+        dot.classList.add("run-here");
+        dot.setAttribute("aria-label", "You");
+        hereMarker = new Marker({ element: dot }).setLngLat(next.here).addTo(map);
+      } else hereMarker.setLngLat(next.here);
+    }
     const current = next.pins.find(pin => pin.state === "current");
     if (!current) return;
-    // The current stop and where the driver last was, both in the open space above the card.
-    const points = [current.at, ...(next.from ? [next.from] : [])];
+    const stopChanged = current.n !== framed;
+    framed = current.n;
+    // A new stop is framed with the driver (or, before the phone knows where they are, the last stop), above the card.
+    // Moving about doesn't reframe, so the map stays where the driver put it.
+    if (!stopChanged && !(next.here && !framedHere)) return;
+    framedHere = !!next.here;
+    const near = next.here && distanceKm(next.here, current.at) < 8 ? next.here : null;
+    const points = [current.at, ...(near ? [near] : next.from ? [next.from] : [])];
     const bounds = points.reduce((box, point) => box.extend(point), new LngLatBounds(current.at, current.at));
     map.fitBounds(bounds, { padding: { top: 110, bottom: next.bottom + 40, left: 50, right: 50 }, maxZoom: 16.5, duration: loaded ? 600 : 0 });
   };
@@ -57,6 +76,7 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
   map.once("idle", () => { container.dataset.ready = "true"; });
   map.on("load", () => {
     loaded = true;
+    framed = null;
     container.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
     map.addSource("leg", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: latest.leg ?? [] } } });
     const round = { "line-join": "round", "line-cap": "round" } as const;
@@ -66,4 +86,11 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
   });
   draw(view);
   return { update: draw, remove: () => map.remove() };
+}
+
+function distanceKm(a: LngLat, b: LngLat): number {
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad, dLng = (b[0] - a[0]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
 }

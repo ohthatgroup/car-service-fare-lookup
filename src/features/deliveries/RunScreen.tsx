@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Checkmark, Close, MoreMenu } from "../../ui";
 import { inRetryRound, lastMarkedStop, nextStop, openAt, tally, type Mark, type Marks, type Package, type Run, type Stop } from "./plan";
-import { RunMap } from "./RunMap";
+import { RunMap, useHere } from "./RunMap";
 import type { MapView } from "./runMapGl";
 import { MissedSheet, StopsSheet } from "./RunSheets";
 import type { DeliveryOp } from "./store";
@@ -83,12 +83,14 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     setPicked({ n, picked: true });
   };
 
+  const here = useHere();
   const view: MapView = useMemo(() => ({
     pins: plan.stops.map(stop => ({ n: stop.n, at: stop.at, state: stop.n === current?.n ? "current" : openAt(stop, marks, retryRound).length ? "open" : "done" })),
-    leg: current && (!picked || picked.n !== current.n) ? current.leg ?? null : null,
+    leg: current?.leg ?? null,
     from: lastStop && lastStop.n !== current?.n ? lastStop.at : null,
+    here,
     bottom: 300,
-  }), [plan, marks, retryRound, current, picked, lastStop]);
+  }), [plan, marks, retryRound, current, lastStop, here]);
 
   return (
     <div className="fixed inset-0 z-30 overflow-hidden bg-bg">
