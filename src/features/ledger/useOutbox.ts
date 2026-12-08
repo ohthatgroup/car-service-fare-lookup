@@ -53,6 +53,10 @@ export function useOutbox() {
     waiting: waiting.length,
     entries: waiting,
     failed: waiting.find(entry => entry.lastError)?.lastError ?? null,
+    /** Sends what's waiting now, rather than when signal comes back or the app is next opened. */
+    retry() {
+      if (userId) void send(userId, () => void queryClient.invalidateQueries({ queryKey: ["ledger", userId] }));
+    },
     add(entry: OutboxEntry) {
       enqueue(localStorage, entry);
       notify();

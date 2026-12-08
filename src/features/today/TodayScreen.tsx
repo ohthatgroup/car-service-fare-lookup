@@ -6,6 +6,7 @@ import { AddSheet, EntrySheet } from "./AddSheet";
 import { closeoutState } from "./closeout";
 import { CloseoutSheet } from "./CloseoutSheet";
 import { DriveEditSheet } from "./DriveEditSheet";
+import { useDriveSyncProblem } from "./DriveSync";
 import { DayTimelineSheet, DriveMatchSheet, MatchDrivesRow, type Focus } from "./MatchFlow";
 import { FixDaysSheet, FixJobsSheet } from "./FixSheets";
 import { flagsFor, matchFix } from "./fixes";
@@ -43,6 +44,7 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
   const data = ledger.data ? withPending(ledger.data, outbox.entries) : null;
   const date = search.d ?? today;
   const userId = ledger.userId;
+  const sync = useDriveSyncProblem(userId);
   const open: Open = layer => {
     if (waitingToSend(layer)) return;
     setLayers(current => [...current, { ...normalize(layer), key: Date.now() + Math.random() }]);
@@ -60,6 +62,10 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
         onReport={data ? () => setReporting(true) : undefined}
         onOpen={data && userId ? open : undefined}
         waiting={outbox.waiting}
+        notices={[
+          ...(outbox.failed ? [{ label: (outbox.waiting === 1 ? "1 entry" : outbox.waiting + " entries") + " didn’t send", retry: outbox.retry }] : []),
+          ...(sync.problem ? [{ label: "Drives didn’t sync", retry: sync.retry }] : []),
+        ]}
       />
       {data && userId ? (
         <>
@@ -150,9 +156,12 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen,
 /** The day Today shows: the one in the address, or today. */
 const shownDate = (search: TodaySearch, today: string) => (search.d && /^\d{4}-\d{2}-\d{2}$/.test(search.d) ? search.d : today);
 
-export function TodayContent({ search, onSearch, today, ledger, status, onAdd, onReport, onOpen, waiting = 0 }: {
+/** Something that didn't go through, said in a few words, with Try again. */
+export type Notice = { label: string; retry: () => void };
+
+export function TodayContent({ search, onSearch, today, ledger, status, onAdd, onReport, onOpen, waiting = 0, notices = [] }: {
   search: TodaySearch; onSearch: (next: TodaySearch) => void; today: string; ledger: Ledger | null; status?: string;
-  onAdd?: () => void; onReport?: () => void; onOpen?: (target: Target) => void; waiting?: number;
+  onAdd?: () => void; onReport?: () => void; onOpen?: (target: Target) => void; waiting?: number; notices?: readonly Notice[];
 }) {
   const view = search.v ?? "day";
   const date = shownDate(search, today);
@@ -178,7 +187,13 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
         </span>
       ) : undefined}
     >
-      {waiting ? (
+      {notices.map(notice => (
+        <p key={notice.label} role="alert" className="mb-3 flex items-center gap-3 rounded-2xl bg-surface pl-4 text-footnote">
+          <span className="flex-1 text-red">{notice.label}</span>
+          <button type="button" onClick={notice.retry} className="min-h-tap px-4 font-semibold text-tint active:opacity-70">Try again</button>
+        </p>
+      ))}
+      {waiting && !notices.some(notice => notice.label.endsWith("didn’t send")) ? (
         <p role="status" className="mb-3 rounded-2xl bg-surface px-4 py-2.5 text-footnote text-label-2">
           {(waiting === 1 ? "1 entry" : waiting + " entries") + " waiting to send"}
         </p>
