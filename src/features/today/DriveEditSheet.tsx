@@ -1,18 +1,22 @@
 import { useId, useState, type ReactNode } from "react";
 import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet, WrapInput, WrapSelect } from "../../ui";
-import { edits, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
+import { DAY_STARTS_AT, edits, todayNY, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
 import { DRIVE_KINDS, newYorkInstant, type DriveKind } from "./drives";
 import { driveFacts, driveTitle } from "./format";
 import { JobPickerSheet } from "./JobPicker";
 import { route } from "./JobSheet";
 import { relinkActuals } from "./relink";
 import { toMatch } from "./sync";
-import { jobDrives } from "./totals";
+import { dateOffset, jobDrives } from "./totals";
 
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /** "14:05" on a New York day as an instant. */
-const nyInstant = newYorkInstant;
+/** A time typed on a work day: before 4 AM it's the small hours after that day, on the next calendar date. */
+function nyInstant(day: string, hhmm: string): string {
+  const hour = Number(hhmm.split(":")[0] ?? 0);
+  return newYorkInstant(hour < DAY_STARTS_AT ? dateOffset(day, 1) : day, hhmm);
+}
 
 
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
@@ -57,13 +61,15 @@ export function DriveEditSheet({ drive, date, ledger, userId, onClose }: { drive
       const startedAt = start ? nyInstant(day, start) : null;
       const length = minutes === "" ? null : parseFloat(minutes);
       Object.assign(change, {
+        // The database keeps a timed drive on its calendar date; Today shows it on the work day.
+        ...(startedAt ? { business_date: todayNY(new Date(startedAt)) } : {}),
         origin: from.trim() || null, destination: to.trim() || null,
         distance_mi: miles === "" ? null : parseFloat(miles), duration_minutes: length,
         started_at: startedAt, ended_at: startedAt && length != null ? new Date(Date.parse(startedAt) + length * 60_000).toISOString() : null,
       });
     }
     const ok = await edit.run(async () => {
-      const id = drive ? drive.id : await edits.addDrive(userId, day, change);
+      const id = drive ? drive.id : await edits.addDrive(userId, change.business_date ?? day, change);
       if (drive) await edits.updateDrive(drive.id, userId, change);
       // The drives as they now stand, so driving time re-sums from this drive's own minutes.
       const updated: DriveRow = { ...(drive ?? { id, business_date: day, source: "manual_car_trip", source_key: null, reported_fuel_cost: null, fuel_gallons: null }),

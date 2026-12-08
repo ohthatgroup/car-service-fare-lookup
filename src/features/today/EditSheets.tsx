@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { cleanMoney, cleanNumber, MoneyField, MoreMenu, NumberField, Section, Sheet, SwitchRow } from "../../ui";
-import { DAY_COST, edits, useLedgerEdit, type DayCost, type ExpenseRow, type Ledger, type PaymentRow, type PurchaseRow } from "../ledger";
+import { DAY_COST, edits, todayNY, useLedgerEdit, workDay, type DayCost, type ExpenseRow, type Ledger, type PaymentRow, type PurchaseRow } from "../ledger";
 import { expenseJobIds, route } from "./JobSheet";
 
 const SaveButton = ({ ready, busy, onSave }: { ready: boolean; busy: boolean; onSave: () => void }) => (
@@ -107,7 +107,10 @@ export function PurchaseEditSheet({ purchase, userId, today, onClose }: { purcha
   const value = parseFloat(amount);
   const ready = value > 0 && !!date && date <= today;
   const save = async () => {
-    if (await edit.run(() => edits.updatePurchase(purchase.id, userId, { amount: value, gallons: gallons === "" ? null : parseFloat(gallons) || null, business_date: date }))) onClose();
+    // A receipt with its time stays on its calendar date (the database keeps it there) unless it moves to another day, which drops the time.
+    const timed = purchase.purchased_at && workDay(new Date(purchase.purchased_at)) === date;
+    const day = timed && purchase.purchased_at ? { business_date: todayNY(new Date(purchase.purchased_at)) } : { business_date: date, ...(purchase.purchased_at ? { purchased_at: null } : {}) };
+    if (await edit.run(() => edits.updatePurchase(purchase.id, userId, { amount: value, gallons: gallons === "" ? null : parseFloat(gallons) || null, ...day }))) onClose();
   };
   const remove = async () => { if (confirmed("gas receipt") && (await edit.run(() => edits.removePurchase(purchase.id, userId)))) onClose(); };
   return (

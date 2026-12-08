@@ -1,5 +1,5 @@
 import { supabase } from "../../lib/supabase";
-import { todayNY, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { todayNY, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips } from "./aximote";
 import { isRecorded, matchDrives, tripFuelCost, type AximoteTrip, type DriveKind } from "./drives";
 import { jobEnd, jobStart, nightDays } from "./jobChoices";
@@ -18,7 +18,7 @@ export function syncDates(drives: readonly DriveRow[], today: string): string[] 
     .filter(drive => drive.source === "aximote" && drive.started_at)
     .reduce<string | null>((best, drive) => (!best || (drive.started_at ?? "") > best ? drive.started_at : best), null);
   const floor = shiftDay(today, -(SYNC_DAYS - 1));
-  const from = latest ? todayNY(new Date(latest)) : today;
+  const from = latest ? workDay(new Date(latest)) : today;
   const dates: string[] = [];
   const yesterday = shiftDay(today, -1);
   const start = from < floor ? floor : !latest ? today : from > yesterday ? yesterday : from;
@@ -42,10 +42,10 @@ export function newTrips(trips: readonly AximoteTrip[], drives: readonly DriveRo
   });
 }
 
-/** A drive as saved before the driver says what it was: no job, unclassified. */
-export function unclassifiedRow(trip: AximoteTrip, date: string, userId: string, gasPrice: number | null | undefined) {
+/** A drive as saved before the driver says what it was: no job, unclassified, on the calendar date it started (the database keeps it there). */
+export function unclassifiedRow(trip: AximoteTrip, userId: string, gasPrice: number | null | undefined) {
   return {
-    user_id: userId, business_date: date, source: "aximote", source_key: trip.source_key, started_at: trip.started_at, ended_at: trip.ended_at,
+    user_id: userId, business_date: todayNY(new Date(trip.started_at)), source: "aximote", source_key: trip.source_key, started_at: trip.started_at, ended_at: trip.ended_at,
     distance_mi: trip.distance_mi, duration_minutes: trip.duration_minutes, origin: trip.origin, destination: trip.destination,
     category: "unclassified", job_id: null, fuel_gallons: trip.fuel_gallons, reported_fuel_cost: tripFuelCost(trip, gasPrice),
     fuel_rate_gal_per_100_mi: trip.fuel_gallons != null && trip.distance_mi ? Math.round((trip.fuel_gallons / trip.distance_mi) * 100 * 10_000) / 10_000 : null,
@@ -54,9 +54,9 @@ export function unclassifiedRow(trip: AximoteTrip, date: string, userId: string,
 
 /** Saves a day's new drives as unclassified. The database's unique key on each drive keeps a second save from doubling it. */
 export async function saveTrips(trips: readonly AximoteTrip[], date: string, ledger: Ledger, userId: string): Promise<number> {
-  // Only drives that started that New York day, the day each is saved under.
-  const sameDay = trips.filter(trip => todayNY(new Date(trip.started_at)) === date);
-  const rows = newTrips(sameDay, ledger.drives).map(trip => unclassifiedRow(trip, date, userId, ledger.settings.gasPrice));
+  // Only drives that started that work day, 4 AM to 4 AM.
+  const sameDay = trips.filter(trip => workDay(new Date(trip.started_at)) === date);
+  const rows = newTrips(sameDay, ledger.drives).map(trip => unclassifiedRow(trip, userId, ledger.settings.gasPrice));
   if (!rows.length) return 0;
   const { data, error } = await supabase.from("fl2_segments")
     .upsert(rows, { onConflict: "user_id,source,source_key", ignoreDuplicates: true }).select("id");
@@ -65,7 +65,7 @@ export async function saveTrips(trips: readonly AximoteTrip[], date: string, led
 }
 
 /** Fetches every day since the newest saved drive and saves what's new. Returns how many drives were added. */
-export async function syncDrives(ledger: Ledger, userId: string, today = todayNY()): Promise<number> {
+export async function syncDrives(ledger: Ledger, userId: string, today = workDay()): Promise<number> {
   let added = 0;
   for (const date of syncDates(ledger.drives, today)) added += await saveTrips(await fetchTrips(date), date, ledger, userId);
   return added;

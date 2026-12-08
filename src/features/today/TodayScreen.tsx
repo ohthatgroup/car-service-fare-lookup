@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { ChevronLeft, ChevronRight, Plus, PullDown, ReportIcon, Row, Screen, Section } from "../../ui";
-import { rentalOn, todayNY, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
+import { rentalOn, workDay, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
 import { AddSheet, EntrySheet } from "./AddSheet";
 import { closeoutState } from "./closeout";
 import { CloseoutSheet } from "./CloseoutSheet";
@@ -33,7 +33,8 @@ type Flow = { focus: Focus; setFocus: (focus: Focus) => void; closeAll: () => vo
 export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearch: (next: TodaySearch) => void }) {
   const ledger = useLedger();
   const outbox = useOutbox();
-  const today = todayNY();
+  // At 1 AM it is still the night before: Today opens on the work day, which starts at 4 AM.
+  const today = workDay();
   const [adding, setAdding] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [layers, setLayers] = useState<(Layer & { key: number })[]>([]);
