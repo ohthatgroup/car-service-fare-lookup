@@ -11,11 +11,12 @@ type OldTurns = { project: [number, number, number, number]; legs: { line: numbe
 
 /** The JSON a page script assigns to `window.<name>`. */
 function data<T>(html: string, name: string): T {
-  const start = html.indexOf("window." + name + "=");
-  if (start < 0) throw new Error("This run page has no " + name);
-  const from = start + name.length + 8;
-  const end = html.indexOf(";</script>", from);
-  return JSON.parse(html.slice(from, end < 0 ? undefined : end)) as T;
+  const start = new RegExp("window\\." + name + "\\s*=\\s*").exec(html);
+  if (!start) throw new Error("This run page has no " + name);
+  const from = start.index + start[0].length;
+  // The value runs to the end of its script, however the page spaces it.
+  const end = /;?\s*<\/script>/.exec(html.slice(from));
+  return JSON.parse(html.slice(from, end ? from + end.index : undefined)) as T;
 }
 
 /** Keeps a drawn line short: at most `max` points, ends kept. */
