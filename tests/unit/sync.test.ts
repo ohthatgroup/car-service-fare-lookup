@@ -64,7 +64,7 @@ describe("newTrips", () => {
 });
 
 it("saves a new drive unclassified, with no job, and its gas at the driver's price", () => {
-  const row = unclassifiedRow(trip("a", "2026-11-30T13:00:00Z", "2026-11-30T13:20:00Z", 10), "2026-11-30", "u1", 3.5);
+  const row = unclassifiedRow(trip("a", "2026-11-30T13:00:00Z", "2026-11-30T13:20:00Z", 10), "u1", 3.5);
   expect(row).toMatchObject({
     user_id: "u1", business_date: "2026-11-30", source: "aximote", source_key: "api:v:a", category: "unclassified", job_id: null,
     distance_mi: 10, duration_minutes: 20, fuel_gallons: 0.5, reported_fuel_cost: 1.75, fuel_rate_gal_per_100_mi: 5,

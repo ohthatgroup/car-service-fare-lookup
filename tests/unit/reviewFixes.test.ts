@@ -45,3 +45,36 @@ describe("a queued toll whose send landed though its answer was lost", () => {
     expect(withPending(notYet, [entry]).expenses).toHaveLength(1);
   });
 });
+
+describe("the work day runs from 4 AM to 4 AM", () => {
+  it("puts anything before 4 AM on the night before", async () => {
+    const { workDay } = await import("../../src/features/ledger");
+    expect(workDay(new Date("2026-12-07T05:57:00Z"))).toBe("2026-12-06"); // 12:57 AM
+    expect(workDay(new Date("2026-12-07T08:59:00Z"))).toBe("2026-12-06"); // 3:59 AM
+    expect(workDay(new Date("2026-12-07T09:00:00Z"))).toBe("2026-12-07"); // 4:00 AM
+    expect(workDay(new Date("2026-11-01T08:30:00Z"))).toBe("2026-10-31"); // 3:30 AM EST, the day clocks went back
+    expect(workDay(new Date("2026-11-01T09:00:00Z"))).toBe("2026-11-01");
+  });
+
+  it("shows timed rows on the work day while the database keeps their calendar date", async () => {
+    const { Ledger, onWorkDays } = await import("../../src/features/ledger");
+    const { unclassifiedRow } = await import("../../src/features/today/sync");
+    const { workDayRange } = await import("../../src/features/today/drives");
+    const ledger = onWorkDays(Ledger.parse({
+      settings: {}, rentals: [], payments: [], expenses: [],
+      jobs: [{ id: "j", business_date: "2026-12-07", pickup: "A", destination: "B", status: "completed", review_state: "confirmed", fare: 10, started_at: "2026-12-07T06:00:00Z" }],
+      drives: [
+        { id: "late", job_id: null, business_date: "2026-12-07", category: "unclassified", source: "aximote", source_key: "api:1", started_at: "2026-12-07T05:57:00Z" },
+        { id: "day", job_id: null, business_date: "2026-12-07", category: "unclassified", source: "aximote", source_key: "api:2", started_at: "2026-12-07T15:00:00Z" },
+        { id: "untimed", job_id: null, business_date: "2026-12-07", category: "unclassified", source: "manual_car_trip", source_key: "m", started_at: null },
+      ],
+      purchases: [{ id: "g", business_date: "2026-12-07", purchased_at: "2026-12-07T07:00:00Z", amount: 40, gallons: null }],
+    }));
+    expect(ledger.drives.map(drive => drive.business_date)).toEqual(["2026-12-06", "2026-12-07", "2026-12-07"]);
+    expect(ledger.jobs[0]?.business_date).toBe("2026-12-06");
+    expect(ledger.purchases[0]?.business_date).toBe("2026-12-06");
+    // Saved on its calendar date, fetched with the night before.
+    expect(unclassifiedRow({ source_key: "api:1", started_at: "2026-12-07T05:57:00Z", ended_at: "2026-12-07T07:13:00Z", distance_mi: 47, duration_minutes: 76, fuel_gallons: 3, origin: null, destination: null }, "u", 3.5).business_date).toBe("2026-12-07");
+    expect(workDayRange("2026-12-06")).toEqual({ since: "2026-12-06T09:00:00.000Z", until: "2026-12-07T09:00:00.000Z" });
+  });
+});

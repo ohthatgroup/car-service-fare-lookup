@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { onWorkDays } from "./workDays";
 import { supabase } from "../../lib/supabase";
 import { useAccount } from "../account";
 import type { Json } from "../../lib/database.types";
@@ -69,10 +70,10 @@ export async function fetchLedger(userId: string): Promise<Ledger> {
   ]);
   const error = rentals.error ?? jobs.error ?? drives.error ?? expenses.error ?? purchases.error ?? allocations.error ?? payments.error ?? reconciliations.error;
   if (error) throw new Error("Couldn’t load your ledger: " + error.message);
-  return Ledger.parse({
+  return onWorkDays(Ledger.parse({
     settings, rentals: rentals.data, jobs: jobs.data, drives: drives.data,
     expenses: expenses.data, purchases: purchases.data, allocations: allocations.data, payments: payments.data, reconciliations: reconciliations.data,
-  });
+  }));
 }
 
 /**

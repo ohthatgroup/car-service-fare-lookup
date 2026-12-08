@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow } from "../../ui";
 import { useCatalog } from "../fares";
-import { matchingCustomers, savedCustomer, todayNY, type DriveRow } from "../ledger";
+import { matchingCustomers, savedCustomer, workDay, type DriveRow } from "../ledger";
 import { StopPicker } from "../quote";
 import { DriveRoute } from "./DriveRoute";
 import { listedFare, stopFor, type JobDraft } from "./newJob";
@@ -48,7 +48,7 @@ export function NewJobSheet({ drive, userId, customers: names, draft, onClose, o
       </Section>
       <Section>
         <MoneyField label="Fare" value={fare} onChange={value => { setTyped(true); setFare(cleanMoney(value)); }} />
-        <SwitchRow label={drive.business_date === todayNY() ? "Paid today" : "Paid that day"} checked={paid} onChange={setPaid} />
+        <SwitchRow label={drive.business_date === workDay() ? "Paid today" : "Paid that day"} checked={paid} onChange={setPaid} />
       </Section>
       <Section>
         <SuggestField label="Customer" value={customer} onChange={setCustomer} placeholder="None" suggest={typed => matchingCustomers(names, typed)} />

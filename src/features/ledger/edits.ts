@@ -40,6 +40,8 @@ export type DriveChange = {
   category: string; job_id: string | null;
   origin?: string | null; destination?: string | null; distance_mi?: number | null; duration_minutes?: number | null;
   started_at?: string | null; ended_at?: string | null;
+  /** The calendar date the database keeps a timed drive on; Today shows it on its work day. */
+  business_date?: string;
 };
 
 const fail = (error: { message: string; code?: string } | null) => {
@@ -135,7 +137,7 @@ export const edits = {
     const { error } = await supabase.from("fl2_segments").delete().eq("id", id).eq("user_id", userId);
     fail(error);
   },
-  async updatePurchase(id: string, userId: string, change: { amount: number; gallons: number | null; business_date: string }) {
+  async updatePurchase(id: string, userId: string, change: { amount: number; gallons: number | null; business_date: string; purchased_at?: string | null }) {
     const { error } = await supabase.from("fl2_fuel_purchases").update(change).eq("id", id).eq("user_id", userId);
     fail(error);
   },
