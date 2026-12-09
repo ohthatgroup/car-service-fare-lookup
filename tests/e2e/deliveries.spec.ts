@@ -176,8 +176,10 @@ test("a stop picked from the list comes next; End run shows the report, Restart 
   await page.screenshot(review("95d-deliveries-stops"));
   await page.getByRole("button", { name: /606 Keap St/ }).click();
   await expect(stopTitle(page)).toHaveText(/606 Keap St/);
+  // The stop picked leads, and the rest is re-ordered after it.
+  await expect.poll(() => (db.runs[0]?.plan as { stops: { label: string }[] }).stops[0]?.label, { timeout: 15000 }).toBe("606 Keap St");
+  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 15000 });
   await page.getByRole("button", { name: /^Delivered / }).first().click();
-  // After a stop out of the way, the closest one still to do.
   await expect(stopTitle(page)).not.toHaveText(/606 Keap St/);
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "End run" }).click();
@@ -190,7 +192,8 @@ test("a stop picked from the list comes next; End run shows the report, Restart 
   await expect(page.getByText("0 of 14")).toBeVisible();
   await expect.poll(() => db.marks.length).toBe(0);
   expect(db.writes.some(write => write.table === "fl2_delivery_marks" && write.method === "DELETE" && !write.url.includes("package_id"))).toBe(true);
-  await expect(stopTitle(page)).toHaveText(/245 Wilson St/);
+  // Back to stop 1, in the order the run now has.
+  await expect(stopTitle(page)).toHaveText(/606 Keap St/);
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "End run" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
