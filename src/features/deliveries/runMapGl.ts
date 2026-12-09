@@ -14,7 +14,7 @@ const STYLE = "https://tiles.openfreemap.org/styles/positron";
 export type MapPin = { n: number; at: LngLat; state: "current" | "open" | "done" };
 export type MapView = { pins: MapPin[]; leg: LngLat[] | null; from: LngLat | null; here: LngLat | null; end: LngLat | null; bottom: number };
 
-export type RunMapHandle = { update(view: MapView): void; remove(): void };
+export type RunMapHandle = { update(view: MapView): void; recenter(): void; remove(): void };
 
 export function createRunMap(container: HTMLElement, view: MapView, { onPick, onError }: { onPick: (n: number) => void; onError: () => void }): RunMapHandle {
   const map = new Map({ container, style: STYLE, center: view.pins.find(pin => pin.state === "current")?.at ?? view.pins[0]?.at ?? [-73.95, 40.7], zoom: 15,
@@ -101,7 +101,12 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
     draw(latest);
   });
   draw(view);
-  return { update: draw, remove: () => map.remove() };
+  return {
+    update: draw,
+    // Back on the driver and the stop, following again.
+    recenter: () => { touched = false; framed = null; framedHere = false; followedAt = 0; draw(latest); },
+    remove: () => map.remove(),
+  };
 }
 
 function distanceKm(a: LngLat, b: LngLat): number {

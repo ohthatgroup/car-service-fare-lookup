@@ -323,6 +323,10 @@ test("a search in Stops finds each person, not the stop, and opens their stop wi
   await expect(page.locator("[data-found]")).toContainText("Leah Roth");
   // Looking someone up doesn't re-order the run.
   expect(db.writes.some(write => write.table === "fl2_delivery_runs" && write.method === "PATCH")).toBe(false);
+  // One button goes back to the next stop and the driver.
+  await page.screenshot(review("95h-deliveries-locate"));
+  await page.getByRole("button", { name: "Center on me" }).click();
+  await expect(stopTitle(page)).toHaveText(/245 Wilson St/);
 });
 
 test("another driver cannot open the Deliveries tab or its direct URL", async ({ page }) => {

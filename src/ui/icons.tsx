@@ -54,3 +54,6 @@ export const ChevronDown = ({ className }: IconProps) => (
 export const Checkmark = ({ className }: IconProps) => (
   <svg viewBox="0 0 16 13" strokeWidth={2.2} className={className} {...base}><path d="M1.5 7l4.5 4.5L14.5 1.5" /></svg>
 );
+export const LocationArrow = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden="true"><path d="M20.5 3.5 3.8 10.6c-.8.3-.7 1.5.1 1.7l6.6 1.2 1.2 6.6c.2.8 1.4.9 1.7.1z" fill="currentColor" /></svg>
+);
