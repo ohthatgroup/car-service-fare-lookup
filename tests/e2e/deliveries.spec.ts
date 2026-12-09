@@ -184,7 +184,7 @@ test("a stop picked from the list comes next; End run shows the report, Restart 
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "End run" }).click();
   await expect(page.getByRole("heading", { name: /Brooklyn/, level: 1 })).toBeVisible();
-  await expect(page.getByText("Not marked", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Not marked · /)).toBeVisible();
   // Each person: name, address under it, a call on the right.
   await expect(page.getByRole("link", { name: /^Call / }).first()).toHaveAttribute("href", /^tel:/);
   await page.waitForTimeout(300);
@@ -236,7 +236,7 @@ test("a half done stop comes back after a reopen; a done stop picked from the li
   await expect(page.getByText("3 of 14")).toBeVisible();
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "End run" }).click();
-  await expect(page.getByRole("img", { name: /^Drop-off photo for / })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Photo for / })).toBeVisible();
 });
 
 test("the run waits for its saved marks before anything can be marked", async ({ page }) => {
