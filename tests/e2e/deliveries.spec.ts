@@ -261,7 +261,7 @@ test("a new run from a CSV: addresses found, one not, the route made; picking a 
   const db: DeliveryDb = { ...freshDb(), oldRuns: [] };
   await owner(page, db);
   // The street data: three addresses on the map, one not; no street times or lines (the grid estimate is used).
-  const places: Record<string, [number, number]> = { "12 Lee Ave": [-73.9602, 40.7051], "40 Lee Ave": [-73.9590, 40.7043], "5 Ross St": [-73.9612, 40.7066], "99 Hooper St": [-73.9570, 40.7071] };
+  const places: Record<string, [number, number]> = { "12 Lee Ave": [-73.9602, 40.7051], "40 Lee Ave": [-73.9590, 40.7043], "5 Ross St": [-73.9612, 40.7066], "99 Hooper St": [-73.9570, 40.7071], "1 Kent Ave": [-73.9650, 40.7100] };
   await page.route("**/api/deliveries", async route => {
     const body = route.request().postDataJSON() as { kind: string; addresses?: string[] };
     if (body.kind !== "addresses") return route.fulfill({ status: 502, json: { error: "no streets" } });
@@ -285,12 +285,13 @@ test("a new run from a CSV: addresses found, one not, the route made; picking a 
   await missing.press("Enter");
   await expect(sheet.getByText("Not found")).toHaveCount(0);
   await expect(sheet.getByText("4 of 4")).toBeVisible();
+  await sheet.getByRole("textbox", { name: "End", exact: true }).fill("1 Kent Ave");
   await page.waitForTimeout(300);
   await page.screenshot(review("95f-deliveries-new-run"));
   await sheet.getByRole("button", { name: "Make" }).click();
   await expect(page.getByText("0 of 4")).toBeVisible({ timeout: 15000 });
   expect(db.runs).toHaveLength(1);
-  expect(db.runs[0]).toMatchObject({ name: "Tuesday", source: "csv" });
+  expect(db.runs[0]).toMatchObject({ name: "Tuesday", source: "csv", plan: { end: { label: "1 Kent Ave" } } });
   const plan = db.runs[0]?.plan as { stops: { label: string; packages: { name: string; unit?: string }[] }[] };
   expect(plan.stops).toHaveLength(3);
   expect(plan.stops.find(stop => stop.label === "12 Lee Ave")?.packages).toMatchObject([{ name: "Moshe Katz", unit: "1" }, { name: "Chana Weiss", unit: "2" }]);

@@ -12,7 +12,7 @@ setWorkerUrl(workerUrl);
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 
 export type MapPin = { n: number; at: LngLat; state: "current" | "open" | "done" };
-export type MapView = { pins: MapPin[]; leg: LngLat[] | null; from: LngLat | null; here: LngLat | null; bottom: number };
+export type MapView = { pins: MapPin[]; leg: LngLat[] | null; from: LngLat | null; here: LngLat | null; end: LngLat | null; bottom: number };
 
 export type RunMapHandle = { update(view: MapView): void; remove(): void };
 
@@ -24,6 +24,7 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
   const markers = new globalThis.Map<number, { marker: Marker; element: HTMLButtonElement }>();
   let latest = view;
   let hereMarker: Marker | null = null;
+  let endMarker: Marker | null = null;
   let framed: number | null = null;
   let framedHere = false;
   // Once the driver moves the map themselves, it stays where they put it until the next stop.
@@ -56,6 +57,12 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
       const data = { type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: next.leg ?? [] } };
       if (source && "setData" in source) (source as { setData: (value: typeof data) => void }).setData(data);
     }
+    if (next.end && !endMarker) {
+      const flag = document.createElement("div");
+      flag.classList.add("run-end");
+      flag.setAttribute("aria-label", "End");
+      endMarker = new Marker({ element: flag }).setLngLat(next.end).addTo(map);
+    } else if (next.end) endMarker?.setLngLat(next.end);
     if (next.here) {
       if (!hereMarker) {
         const dot = document.createElement("div");

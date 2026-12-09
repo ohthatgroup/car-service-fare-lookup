@@ -185,9 +185,10 @@ export async function reorder(plan: Plan, marks: Marks, { first, here }: { first
   const lastDone = done[done.length - 1];
   const start = here ?? lastDone?.at ?? plan.start?.at ?? null;
   const points = open.map(stop => stop.at);
-  const times = await drivingTimes(start ? [...points, start] : points);
+  const end = plan.end?.at ?? null;
+  const times = await drivingTimes([...points, ...(start ? [start] : []), ...(end ? [end] : [])]);
   const firstIndex = first ? open.indexOf(first) : -1;
-  const order = orderStops({ points, streets: open.map(stop => streetOf(stop.label)), start, first: firstIndex >= 0 ? firstIndex : null, times, budgetMs: 2500 });
+  const order = orderStops({ points, streets: open.map(stop => streetOf(stop.label)), start, end, first: firstIndex >= 0 ? firstIndex : null, times, budgetMs: 2500 });
   const ordered = order.map(i => open[i] as Stop);
   const legs = await drivingLegs(start ? [start, ...ordered.map(stop => stop.at)] : ordered.map(stop => stop.at));
   const stops = [
