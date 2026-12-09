@@ -4,6 +4,7 @@ import { inRetryRound, lastMarkedStop, nextStop, openAt, tally, type Mark, type 
 import { RunMap, useHere } from "./RunMap";
 import type { MapView } from "./runMapGl";
 import { MissedSheet, StopsSheet } from "./RunSheets";
+import { reorder } from "./newRun";
 import type { DeliveryOp } from "./store";
 
 type Place = { n: number; picked: boolean };
@@ -18,6 +19,7 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
   const [from, setFrom] = useState<Place | null>(null);
   const [holding, setHolding] = useState<number | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [reordering, setReordering] = useState(false);
   const [sheet, setSheet] = useState<{ kind: "stops" } | { kind: "missed"; stop: Stop; item: Package } | null>(null);
   const timers = useRef<number[]>([]);
   const advance = useRef<number | null>(null);
@@ -26,6 +28,7 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     if (advance.current) clearTimeout(advance.current);
   }, []);
 
+  const here = useHere();
   const retryRound = inRetryRound(plan, marks);
   const byNumber = (n: number | null | undefined) => plan.stops.find(stop => stop.n === n) ?? null;
   const pickedStop = picked ? byNumber(picked.n) : null;
@@ -77,13 +80,33 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     setPicked({ n: last.stop, picked: picked?.n === last.stop && picked.picked });
   };
 
+  /** Puts the open stops in the best order for the drive from here, `first` leading (or the stop the driver is at). */
+  const reoptimize = (first: Stop | null) => {
+    if (reordering) return;
+    setReordering(true);
+    const lead = first ?? (current && openAt(current, marks, retryRound).length ? current : null);
+    const keyOf = (stop: Stop) => stop.packages[0]?.id;
+    reorder(plan, marks, { first: lead, here }).then(next => {
+      add({ kind: "plan", runId: run.id, plan: next });
+      const now = lead ? next.stops.find(stop => keyOf(stop) === keyOf(lead)) : next.stops.find(stop => openAt(stop, marks, retryRound).length);
+      if (advance.current) clearTimeout(advance.current);
+      advance.current = null;
+      setUndo(null);
+      setHolding(null);
+      setFrom(null);
+      setPicked(now ? { n: now.n, picked: false } : null);
+    }, () => undefined).finally(() => setReordering(false));
+  };
+
+  /** A stop picked out of order leads, and the rest is re-ordered from it. A done stop just opens, to change its marks. */
   const pick = (n: number) => {
     if (n === current?.n) return;
     setHolding(null);
     setPicked({ n, picked: true });
+    const stop = byNumber(n);
+    if (stop && openAt(stop, marks, retryRound).length) reoptimize(stop);
   };
 
-  const here = useHere();
   const view: MapView = useMemo(() => ({
     pins: plan.stops.map(stop => ({ n: stop.n, at: stop.at, state: stop.n === current?.n ? "current" : openAt(stop, marks, retryRound).length ? "open" : "done" })),
     leg: current?.leg ?? null,
@@ -101,11 +124,13 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
         </button>
         <span className="glass pointer-events-auto rounded-full px-4 py-2 text-subhead font-semibold tabular-nums">{counts.marked} of {counts.total}</span>
         <div className="glass pointer-events-auto rounded-full">
-          <MoreMenu below items={[{ label: "Stops", onSelect: () => setSheet({ kind: "stops" }) }, { label: "End run", onSelect: onEnd }]} />
+          <MoreMenu below items={[{ label: "Stops", onSelect: () => setSheet({ kind: "stops" }) }, { label: "Re-optimize", onSelect: () => reoptimize(null) }, { label: "End run", onSelect: onEnd }]} />
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-        {undo ? (
+        {reordering ? (
+          <div className="mx-auto mb-2 w-fit rounded-full bg-[#1c1c1e]/90 px-4 py-2.5 text-subhead text-white shadow-lg" role="status">Re-optimizing</div>
+        ) : undo ? (
           <div className="mx-auto mb-2 flex w-fit items-center gap-3 rounded-full bg-[#1c1c1e]/90 py-1.5 pr-1.5 pl-4 text-subhead text-white shadow-lg" role="status">
             <span>{undo.label}</span>
             <button type="button" className="min-h-9 rounded-full bg-white/15 px-3 font-semibold" onClick={() => takeBack(undo)}>Undo</button>

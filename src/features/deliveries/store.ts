@@ -50,7 +50,9 @@ export type DeliveryOp =
   | { kind: "mark"; runId: string; mark: Mark; photo?: string | null }
   | { kind: "unmark"; runId: string; packageId: number }
   | { kind: "clear"; runId: string }
-  | { kind: "finish"; runId: string; at: string };
+  | { kind: "finish"; runId: string; at: string }
+  /** The run's stops in a new order. */
+  | { kind: "plan"; runId: string; plan: Plan };
 
 export async function sendOp(op: DeliveryOp): Promise<void> {
   const result = op.kind === "mark"
@@ -67,7 +69,8 @@ export async function sendOp(op: DeliveryOp): Promise<void> {
     }, { onConflict: "run_id,package_id" })
     : op.kind === "unmark" ? await supabase.from("fl2_delivery_marks").delete().eq("run_id", op.runId).eq("package_id", op.packageId)
       : op.kind === "clear" ? await supabase.from("fl2_delivery_marks").delete().eq("run_id", op.runId)
-        : await supabase.from("fl2_delivery_runs").update({ finished_at: op.at }).eq("id", op.runId);
+        : op.kind === "plan" ? await supabase.from("fl2_delivery_runs").update({ plan: op.plan as unknown as Json }).eq("id", op.runId)
+          : await supabase.from("fl2_delivery_runs").update({ finished_at: op.at }).eq("id", op.runId);
   if (result.error) throw new Error(result.error.message);
 }
 

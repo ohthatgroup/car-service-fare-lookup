@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Close, Row, Section } from "../../ui";
+import { Close, Plus, Row, Section } from "../../ui";
 import { useAccount } from "../account";
 import { tally, type Run } from "./plan";
+import { NewRunSheet } from "./NewRunSheet";
+import { parseCsv, rowsFromCsv, type CsvRow } from "./newRun";
 import { ReportScreen } from "./ReportScreen";
 import { RunScreen } from "./RunScreen";
 import { fetchMarks, withPending, type DeliveryOp } from "./store";
@@ -14,6 +16,8 @@ export default function DeliveriesScreen() {
   const deliveries = useDeliveries();
   const navigate = useNavigate();
   const [report, setReport] = useState<{ runId: string; ending: boolean } | null>(null);
+  const [upload, setUpload] = useState<{ rows: CsvRow[]; fileName: string } | null>(null);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
   const exit = () => {
     // Back to the screen the tab was opened from, or Today when it was opened on its own.
     if (window.history.length > 1) window.history.back();
@@ -51,8 +55,23 @@ export default function DeliveriesScreen() {
       <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)]">
         <header className="mb-3 flex items-center justify-between gap-3">
           <button type="button" onClick={exit} aria-label="Close" className="glass grid size-tap place-items-center rounded-full text-label-2"><Close className="size-5" /></button>
+          <label className="glass grid size-tap cursor-pointer place-items-center rounded-full text-tint" aria-label="New run">
+            <Plus className="size-5" />
+            <input type="file" accept=".csv,text/csv,text/plain" className="sr-only" aria-label="New run from a CSV" onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              setFileProblem(null);
+              file.text().then(text => {
+                const rows = rowsFromCsv(parseCsv(text));
+                if (rows?.length) setUpload({ rows, fileName: file.name });
+                else setFileProblem("No addresses in " + file.name);
+              }, () => setFileProblem("That file didn't open"));
+            }} />
+          </label>
         </header>
         <h1 className="mb-4 text-large-title font-bold tracking-tight">Deliveries</h1>
+        {fileProblem ? <p role="alert" className="mb-3 px-4 text-subhead text-red">{fileProblem}</p> : null}
         {deliveries.status === "error" ? <p role="alert" className="px-4 text-subhead text-red">No signal. Deliveries show when it's back.</p> : null}
         {deliveries.runs.length ? (
           <Section>
@@ -60,6 +79,7 @@ export default function DeliveriesScreen() {
           </Section>
         ) : null}
       </main>
+      {upload ? <NewRunSheet rows={upload.rows} fileName={upload.fileName} onClose={() => setUpload(null)} onMade={() => { setUpload(null); deliveries.retry(); }} /> : null}
     </div>
   );
 }
