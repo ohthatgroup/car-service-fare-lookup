@@ -5,7 +5,7 @@ import { RunMap, useHere, useLiveLeg } from "./RunMap";
 import type { MapView } from "./runMapGl";
 import { MissedSheet, StopsSheet } from "./RunSheets";
 import { reorder } from "./newRun";
-import type { DeliveryOp } from "./store";
+import { runLink, shareLink, type DeliveryOp } from "./store";
 
 type Place = { n: number; picked: boolean };
 type Undo = { label: string; ops: DeliveryOp[]; stop: number };
@@ -20,6 +20,13 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
   const [holding, setHolding] = useState<number | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [reordering, setReordering] = useState(false);
+  /** A word for a moment, like "Link copied". */
+  const [note, setNote] = useState<string | null>(null);
+  const share = () => {
+    runLink(run.id).then(url => shareLink(url, run.name)).then(result => {
+      if (result === "copied") { setNote("Link copied"); later(() => setNote(null), 2000); }
+    }, () => { setNote("No signal"); later(() => setNote(null), 2000); });
+  };
   /** A person found by a search, lit up on their stop's card for a moment. */
   const [found, setFound] = useState<number | null>(null);
   const [sheet, setSheet] = useState<{ kind: "stops" } | { kind: "missed"; stop: Stop; item: Package } | null>(null);
@@ -146,7 +153,7 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
         <span className="glass pointer-events-auto flex min-h-tap items-center rounded-full px-4 text-subhead font-semibold tabular-nums">{counts.marked} of {counts.total}</span>
         <div className="pointer-events-none flex flex-col items-center gap-3">
         <div className="glass pointer-events-auto rounded-full">
-          <MoreMenu below items={[{ label: "Stops", onSelect: () => setSheet({ kind: "stops" }) }, { label: "Re-optimize", onSelect: () => reoptimize(null) }, { label: "End run", onSelect: onEnd }]} />
+          <MoreMenu below items={[{ label: "Stops", onSelect: () => setSheet({ kind: "stops" }) }, { label: "Re-optimize", onSelect: () => reoptimize(null) }, { label: "Share link", onSelect: share }, { label: "End run", onSelect: onEnd }]} />
         </div>
         <button type="button" onClick={backToNext} aria-label="Center on me" className="glass pointer-events-auto grid size-tap place-items-center rounded-full text-tint">
           <LocationArrow className="size-5" />
@@ -154,7 +161,9 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-        {reordering ? (
+        {note ? (
+          <div className="mx-auto mb-2 w-fit rounded-full bg-[#1c1c1e]/90 px-4 py-2.5 text-subhead text-white shadow-lg" role="status">{note}</div>
+        ) : reordering ? (
           <div className="mx-auto mb-2 w-fit rounded-full bg-[#1c1c1e]/90 px-4 py-2.5 text-subhead text-white shadow-lg" role="status">Re-optimizing</div>
         ) : undo ? (
           <div className="mx-auto mb-2 flex w-fit items-center gap-3 rounded-full bg-[#1c1c1e]/90 py-1.5 pr-1.5 pl-4 text-subhead text-white shadow-lg" role="status">

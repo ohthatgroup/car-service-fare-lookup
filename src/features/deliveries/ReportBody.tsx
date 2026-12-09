@@ -1,19 +1,24 @@
 import { useState } from "react";
 import { PhoneIcon, Section, Sheet } from "../../ui";
-import { tally, type Marks, type Plan } from "./plan";
+import { inRetryRound, openAt, tally, type Marks, type Plan } from "./plan";
 import { dayOf, reportLines, runTime, timeOf, type ReportLine } from "./report";
 
 /**
  * What a run came to: one line of progress with a bar, when it ran, then everyone, not delivered first, grouped by day
  * when the run spans more than one. Shared by the app's report and the run's link.
  */
-export function ReportBody({ plan, marks, photos, title, calls = false }: {
+export function ReportBody({ plan, marks, photos, title, calls = false, live = false }: {
   plan: Plan; marks: Marks; photos: ReadonlyMap<number, string>; title: string; calls?: boolean;
+  /** The run is under way: the stops still to do come first, in the order they'll be driven. */
+  live?: boolean;
 }) {
   const [shown, setShown] = useState<{ src: string; name: string } | null>(null);
   const counts = tally(plan, marks);
   const lines = reportLines(plan, marks);
-  const groups = [["Not delivered", lines.filter(line => line.mark?.status === "missed")], ["Not marked", lines.filter(line => !line.mark)], ["Delivered", lines.filter(line => line.mark?.status === "delivered")]] as const;
+  const groups = [["Not delivered", lines.filter(line => line.mark?.status === "missed")], ...(live ? [] : [["Not marked", lines.filter(line => !line.mark)]] as const),
+    ["Delivered", lines.filter(line => line.mark?.status === "delivered")]] as const;
+  const retry = inRetryRound(plan, marks);
+  const ahead = live ? plan.stops.filter(stop => openAt(stop, marks, retry).length) : [];
   const manyDays = new Set(lines.flatMap(line => (line.mark ? [dayOf(line.mark.markedAt)] : []))).size > 1;
   const share = (n: number) => (counts.total ? (n / counts.total) * 100 + "%" : "0");
   const span = counts.firstAt && counts.lastAt ? timeOf(counts.firstAt) + " – " + timeOf(counts.lastAt) : null;
@@ -31,6 +36,19 @@ export function ReportBody({ plan, marks, photos, title, calls = false }: {
             .filter(Boolean).flatMap((part, i) => (i ? [" · ", part] : [part]))}
         </p>
       </div>
+      {ahead.length ? (
+        <Section header={"Coming up · " + ahead.length}>
+          {ahead.map((stop, k) => (
+            <div key={stop.n} className="flex min-h-tap items-center gap-3 py-2 pr-4 pl-4">
+              <div className="min-w-0 flex-1">
+                <div className="font-medium wrap-anywhere">{stop.label}</div>
+                <div className="text-subhead text-label-2 wrap-anywhere">{openAt(stop, marks, retry).map(item => item.name).join(", ")}</div>
+              </div>
+              {k === 0 ? <span className="shrink-0 rounded-full bg-tint px-2.5 py-1 text-footnote font-semibold text-white">Next</span> : null}
+            </div>
+          ))}
+        </Section>
+      ) : null}
       {groups.flatMap(([heading, rows]) => {
         const byDay = new Map<string, ReportLine[]>();
         for (const line of [...rows].sort((a, b) => (a.mark?.markedAt ?? "").localeCompare(b.mark?.markedAt ?? ""))) {

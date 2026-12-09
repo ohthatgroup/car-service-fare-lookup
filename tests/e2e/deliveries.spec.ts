@@ -12,9 +12,35 @@ const AT = (minute: number) => `2026-12-08T17:${String(minute).padStart(2, "0")}
 
 type Row = Record<string, unknown>;
 /** The delivery tables, answered as the database would, with every write kept. */
-type DeliveryDb = { runs: Row[]; marks: Row[]; writes: { table: string; method: string; body: unknown; url: string }[]; offline: boolean; oldRuns: Row[]; marksDown?: boolean };
+type DeliveryDb = { runs: Row[]; marks: Row[]; writes: { table: string; method: string; body: unknown; url: string }[]; offline: boolean; oldRuns: Row[]; marksDown?: boolean; links?: Row[] };
 
 async function deliveryDb(page: Page, db: DeliveryDb) {
+  db.links ??= [];
+  // A run's link, read as the database function does: no phone numbers.
+  await page.route(/\/rest\/v1\/rpc\/fl_get_delivery_link/, async route => {
+    const code = (route.request().postDataJSON() as { p_code: string }).p_code;
+    const link = db.links?.find(row => row.code === code);
+    const run = link && db.runs.find(row => row.id === link.run_id);
+    if (!run) return route.fulfill({ json: null });
+    const plan = run.plan as { stops: { n: number; label: string; packages: Row[] }[] };
+    return route.fulfill({ json: {
+      name: run.name, runDate: run.run_date, finishedAt: run.finished_at ?? null,
+      stops: plan.stops.map(stop => ({ n: stop.n, label: stop.label, packages: stop.packages.map(item => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "phone"))) })),
+      marks: db.marks.filter(mark => mark.run_id === run.id).map(mark => ({ packageId: mark.package_id, status: mark.status, reason: mark.reason ?? null, note: mark.note ?? null, markedAt: mark.marked_at, photo: mark.photo ?? null })),
+    } });
+  });
+  await page.route(/\/rest\/v1\/fl2_delivery_links/, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "GET") {
+      const runId = (url.searchParams.get("run_id") ?? "").replace(/^eq\./, "");
+      const found = db.links?.find(row => row.run_id === runId) ?? null;
+      const one = (request.headers()["accept"] ?? "").includes("vnd.pgrst.object");
+      return route.fulfill(one ? (found ? { json: found } : { status: 406, json: { code: "PGRST116", message: "none" } }) : { json: found ? [found] : [] });
+    }
+    db.links?.push(request.postDataJSON() as Row);
+    return route.fulfill({ status: 201, body: "" });
+  });
   await page.route(/\/rest\/v1\/(fl2_delivery_runs|fl2_delivery_marks|owner_delivery_runs)/, async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -329,6 +355,43 @@ test("a search in Stops finds each person, not the stop, and opens their stop wi
   await page.screenshot(review("95h-deliveries-locate"));
   await page.getByRole("button", { name: "Center on me" }).click();
   await expect(stopTitle(page)).toHaveText(/245 Wilson St/);
+});
+
+test("a run's link shows what's coming up while it's under way, and the report once it's finished", async ({ page }) => {
+  const db = freshDb();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: undefined });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { (window as unknown as { copied: string }).copied = text; return Promise.resolve(); } } });
+  });
+  await owner(page, db);
+  await page.goto("/deliveries");
+  await expect(page.getByText("0 of 14")).toBeVisible();
+  await page.getByRole("button", { name: /^Delivered / }).first().click();
+  await expect.poll(() => db.marks.length).toBe(1);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Share link" }).click();
+  await expect(page.getByRole("status")).toHaveText("Link copied");
+  const url = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+  expect(url).toMatch(/\/run\/[a-f0-9]{32}$/);
+  expect(db.links).toHaveLength(1);
+  // Sharing again gives the same link.
+  await page.goto(new URL(url).pathname);
+  await expect(page.getByRole("heading", { name: /Brooklyn/, level: 1 })).toBeVisible();
+  await expect(page.getByText("1 of 14 delivered")).toBeVisible();
+  await expect(page.getByText(/^Coming up · /)).toBeVisible();
+  await expect(page.getByText("Next", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Call / })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await page.screenshot(review("95i-deliveries-link-live"));
+  // Finished: the report.
+  const run = db.runs[0];
+  if (run) run.finished_at = AT(40);
+  await page.reload();
+  await expect(page.getByText(/^Not marked · /)).toBeVisible();
+  await expect(page.getByText(/^Coming up/)).toHaveCount(0);
+  // A link that isn't there.
+  await page.goto("/run/0123456789abcdef0123456789abcdef");
+  await expect(page.getByRole("heading", { name: "This link is off" })).toBeVisible();
 });
 
 test("another driver cannot open the Deliveries tab or its direct URL", async ({ page }) => {

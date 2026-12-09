@@ -116,6 +116,35 @@ export type Database = {
         }
         Relationships: []
       }
+      fl2_delivery_links: {
+        Row: {
+          code: string
+          created_at: string
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          run_id: string
+          user_id?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fl2_delivery_links_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "fl2_delivery_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fl2_delivery_marks: {
         Row: {
           has_photo: boolean | null
@@ -874,6 +903,7 @@ export type Database = {
         Returns: number
       }
       fl_get_public_fare: { Args: { p_code: string }; Returns: Json }
+      fl_get_delivery_link: { Args: { p_code: string }; Returns: Json }
       fl_get_report_share: { Args: { p_code: string }; Returns: Json }
       fl2_merge_saved_trip: {
         Args: {

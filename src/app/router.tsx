@@ -7,6 +7,7 @@ const TodayScreen = lazy(() => import("../features/today").then(module => ({ def
 const SharedReportScreen = lazy(() => import("../features/today").then(module => ({ default: module.SharedReportScreen })));
 const DriveSync = lazy(() => import("../features/today").then(module => ({ default: module.DriveSync })));
 const DeliveriesScreen = lazy(() => import("../features/deliveries/DeliveriesScreen"));
+const RunLinkScreen = lazy(() => import("../features/deliveries/RunLinkScreen"));
 const SettingsScreen = lazy(() => import("../features/settings").then(module => ({ default: module.SettingsScreen })));
 import { OwnerTabBar } from "./OwnerTabBar";
 import { QuoteScreen, QuoteSearch } from "../features/quote";
@@ -87,6 +88,16 @@ const sharedReportRoute = createRoute({
   },
 });
 
+/** A delivery run someone shared: anyone with the link sees it as it stands, signed in or not. */
+const runLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/run/$code",
+  component: function RunLinkRoute() {
+    const { code } = runLinkRoute.useParams();
+    return <Suspense fallback={null}><RunLinkScreen code={code.toLowerCase()} /></Suspense>;
+  },
+});
+
 /** A page of components in every state, for design review. Left out of production builds. */
 function labRoute() {
   const LabScreen = lazy(() => import("../features/lab/LabScreen"));
@@ -116,7 +127,7 @@ const deliveriesRoute = createRoute({
 });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, labRoute()] : [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, runLinkRoute, labRoute()] : [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, runLinkRoute]),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,
