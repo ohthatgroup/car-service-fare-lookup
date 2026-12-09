@@ -20,6 +20,8 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
   const [holding, setHolding] = useState<number | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [reordering, setReordering] = useState(false);
+  /** A person found by a search, lit up on their stop's card for a moment. */
+  const [found, setFound] = useState<number | null>(null);
   const [sheet, setSheet] = useState<{ kind: "stops" } | { kind: "missed"; stop: Stop; item: Package } | null>(null);
   const timers = useRef<number[]>([]);
   const advance = useRef<number | null>(null);
@@ -98,6 +100,12 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     }, () => undefined).finally(() => setReordering(false));
   };
 
+  /** Opens a stop to look at it, without re-ordering the run. */
+  const show = (n: number) => {
+    setHolding(null);
+    setPicked({ n, picked: true });
+  };
+
   /** A stop picked out of order leads, and the rest is re-ordered from it. A done stop just opens, to change its marks. */
   const pick = (n: number) => {
     if (n === current?.n) return;
@@ -140,7 +148,7 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
         ) : null}
         <div className="glass mx-auto max-w-xl rounded-[1.75rem] px-3 pt-4 pb-2 shadow-[0_8px_32px_rgb(0_0_0/0.18)]">
           {current ? (
-            <StopCard stop={current} total={plan.stops.length} marks={marks} retryRound={retryRound}
+            <StopCard stop={current} total={plan.stops.length} marks={marks} retryRound={retryRound} found={found}
               onDelivered={(item) => {
                 const had = marks.get(item.id);
                 if (had?.status === "delivered") mark(current, item, null);
@@ -161,7 +169,8 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
           )}
         </div>
       </div>
-      {sheet?.kind === "stops" ? <StopsSheet plan={plan} marks={marks} current={current?.n ?? null} onPick={n => { pick(n); setSheet(null); }} onClose={() => setSheet(null)} /> : null}
+      {sheet?.kind === "stops" ? <StopsSheet plan={plan} marks={marks} current={current?.n ?? null} onPick={n => { pick(n); setSheet(null); }}
+        onFind={(n, packageId) => { show(n); setFound(packageId); later(() => setFound(null), 4000); setSheet(null); }} onClose={() => setSheet(null)} /> : null}
       {sheet?.kind === "missed" ? (
         <MissedSheet item={sheet.item} mark={marks.get(sheet.item.id) ?? null} onClose={() => setSheet(null)}
           onSave={(next, photo) => { mark(sheet.stop, sheet.item, next, photo); setSheet(null); }}
@@ -171,8 +180,8 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
   );
 }
 
-function StopCard({ stop, total, marks, retryRound, onDelivered, onMissed }: {
-  stop: Stop; total: number; marks: Marks; retryRound: boolean; onDelivered: (item: Package) => void; onMissed: (item: Package) => void;
+function StopCard({ stop, total, marks, retryRound, found, onDelivered, onMissed }: {
+  stop: Stop; total: number; marks: Marks; retryRound: boolean; found: number | null; onDelivered: (item: Package) => void; onMissed: (item: Package) => void;
 }) {
   return (
     <>
@@ -185,14 +194,18 @@ function StopCard({ stop, total, marks, retryRound, onDelivered, onMissed }: {
           const mark = marks.get(item.id) ?? null;
           // In the last round, packages already done stay shown but out of the way.
           const settled = retryRound && !(mark?.status === "missed" && mark.retry);
-          return <PackageRow key={item.id} item={item} mark={mark} settled={settled} onDelivered={() => onDelivered(item)} onMissed={() => onMissed(item)} />;
+          return <PackageRow key={item.id} item={item} mark={mark} settled={settled} found={found === item.id} onDelivered={() => onDelivered(item)} onMissed={() => onMissed(item)} />;
         })}
       </div>
     </>
   );
 }
 
-function PackageRow({ item, mark, settled, onDelivered, onMissed }: { item: Package; mark: Mark | null; settled: boolean; onDelivered: () => void; onMissed: () => void }) {
+function PackageRow({ item, mark, settled, found, onDelivered, onMissed }: {
+  item: Package; mark: Mark | null; settled: boolean; found: boolean; onDelivered: () => void; onMissed: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (found) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [found]);
   const line = [item.door, item.unit ? "Unit " + item.unit : null, item.entrance ? "Check entrance" : null].filter(Boolean).join(" · ");
   const detail = mark?.status === "missed" ? [mark.reason, mark.note].filter(Boolean).join(" · ") : null;
   const body = (
@@ -205,7 +218,7 @@ function PackageRow({ item, mark, settled, onDelivered, onMissed }: { item: Pack
   const delivered = mark?.status === "delivered";
   const missed = mark?.status === "missed";
   return (
-    <div className={"flex min-h-tap items-center gap-1 " + (settled ? "opacity-50" : "")}>
+    <div ref={ref} data-found={found || undefined} className={"flex min-h-tap items-center gap-1 rounded-xl transition-colors duration-500 " + (found ? "bg-tint/15 " : "") + (settled && !found ? "opacity-50" : "")}>
       {/* The rest of the row calls the person, so a call is one tap. */}
       {item.phone ? (
         <a href={"tel:" + item.phone} aria-label={"Call " + item.name} className="min-w-0 flex-1 rounded-xl px-1 py-2.5 active:bg-fill">{body}</a>

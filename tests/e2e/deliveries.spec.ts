@@ -306,6 +306,25 @@ test("a new run from a CSV: addresses found, one not, the route made; picking a 
   await expect(page.getByText("1 of 3")).toBeVisible();
 });
 
+test("a search in Stops finds each person, not the stop, and opens their stop with their row lit", async ({ page }) => {
+  const db = freshDb();
+  await owner(page, db);
+  await page.goto("/deliveries");
+  await expect(page.getByText("0 of 14")).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Stops" }).click();
+  await page.getByRole("searchbox", { name: "Find a person" }).fill("roth");
+  const result = page.getByRole("button", { name: /Leah Roth/ });
+  await expect(result).toContainText("431 Wythe Ave · Unit 1A");
+  await page.waitForTimeout(300);
+  await page.screenshot(review("95g-deliveries-search"));
+  await result.click();
+  await expect(stopTitle(page)).toHaveText(/417 Wythe Ave/);
+  await expect(page.locator("[data-found]")).toContainText("Leah Roth");
+  // Looking someone up doesn't re-order the run.
+  expect(db.writes.some(write => write.table === "fl2_delivery_runs" && write.method === "PATCH")).toBe(false);
+});
+
 test("another driver cannot open the Deliveries tab or its direct URL", async ({ page }) => {
   await mockDatabase(page, new Map(), emptyLedger());
   await signInAs(page, DRIVER_ID, "other.driver@example.com");
