@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Checkmark, Close, MoreMenu } from "../../ui";
+import { Checkmark, Close, LocationArrow, MoreMenu } from "../../ui";
 import { inRetryRound, lastMarkedStop, nextStop, openAt, tally, type Mark, type Marks, type Package, type Run, type Stop } from "./plan";
 import { RunMap, useHere, useLiveLeg } from "./RunMap";
 import type { MapView } from "./runMapGl";
@@ -100,6 +100,17 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     }, () => undefined).finally(() => setReordering(false));
   };
 
+  const [recenter, setRecenter] = useState(0);
+  /** Back to the next stop in the run, with the map on the driver and that stop. */
+  const backToNext = () => {
+    if (advance.current) clearTimeout(advance.current);
+    advance.current = null;
+    setHolding(null);
+    setPicked(null);
+    setFrom(null);
+    setRecenter(count => count + 1);
+  };
+
   /** Opens a stop to look at it, without re-ordering the run. */
   const show = (n: number) => {
     setHolding(null);
@@ -127,14 +138,19 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
 
   return (
     <div className="fixed inset-0 z-30 overflow-hidden bg-bg">
-      <RunMap view={view} onPick={pick} />
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+      <RunMap view={view} onPick={pick} recenter={recenter} />
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <button type="button" onClick={onExit} aria-label="Close" className="glass pointer-events-auto grid size-tap place-items-center rounded-full text-label-2">
           <Close className="size-5" />
         </button>
-        <span className="glass pointer-events-auto rounded-full px-4 py-2 text-subhead font-semibold tabular-nums">{counts.marked} of {counts.total}</span>
+        <span className="glass pointer-events-auto flex min-h-tap items-center rounded-full px-4 text-subhead font-semibold tabular-nums">{counts.marked} of {counts.total}</span>
+        <div className="pointer-events-none flex flex-col items-center gap-3">
         <div className="glass pointer-events-auto rounded-full">
           <MoreMenu below items={[{ label: "Stops", onSelect: () => setSheet({ kind: "stops" }) }, { label: "Re-optimize", onSelect: () => reoptimize(null) }, { label: "End run", onSelect: onEnd }]} />
+        </div>
+        <button type="button" onClick={backToNext} aria-label="Center on me" className="glass pointer-events-auto grid size-tap place-items-center rounded-full text-tint">
+          <LocationArrow className="size-5" />
+        </button>
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">

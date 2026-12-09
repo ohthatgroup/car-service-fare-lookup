@@ -27,12 +27,15 @@ function webgl(): boolean {
 }
 
 /** The run's street map. Where a map can't be drawn, the stops' pins alone, placed as they lie. */
-export function RunMap({ view, onPick }: { view: MapView; onPick: (n: number) => void }) {
+export function RunMap({ view, onPick, recenter = 0 }: { view: MapView; onPick: (n: number) => void; recenter?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = useRef<RunMapHandle | null>(null);
   const latest = useRef(view);
   const pick = useRef(onPick);
   const [failed, setFailed] = useState(() => !webgl());
+  useEffect(() => {
+    if (recenter) handle.current?.recenter();
+  }, [recenter]);
   useEffect(() => {
     latest.current = view;
     pick.current = onPick;
