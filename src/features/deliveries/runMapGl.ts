@@ -26,6 +26,11 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
   let hereMarker: Marker | null = null;
   let framed: number | null = null;
   let framedHere = false;
+  // Once the driver moves the map themselves, it stays where they put it until the next stop.
+  let touched = false;
+  let followedAt = 0;
+  map.on("dragstart", () => { touched = true; });
+  map.on("zoomstart", event => { if ((event as { originalEvent?: unknown }).originalEvent) touched = true; });
 
   const draw = (next: MapView) => {
     latest = next;
@@ -63,14 +68,17 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
     if (!current) return;
     const stopChanged = current.n !== framed;
     framed = current.n;
+    if (stopChanged) touched = false;
     // A new stop is framed with the driver (or, before the phone knows where they are, the last stop), above the card.
-    // Moving about doesn't reframe, so the map stays where the driver put it.
-    if (!stopChanged && !(next.here && !framedHere)) return;
+    // As the driver moves, the frame follows them, a few seconds apart, unless they've moved the map themselves.
+    const follow = !!next.here && !touched && Date.now() - followedAt > 3000;
+    if (!stopChanged && !(next.here && !framedHere) && !follow) return;
     framedHere = !!next.here;
+    followedAt = Date.now();
     const near = next.here && distanceKm(next.here, current.at) < 8 ? next.here : null;
     const points = [current.at, ...(near ? [near] : next.from ? [next.from] : [])];
     const bounds = points.reduce((box, point) => box.extend(point), new LngLatBounds(current.at, current.at));
-    map.fitBounds(bounds, { padding: { top: 110, bottom: next.bottom + 40, left: 50, right: 50 }, maxZoom: 16.5, duration: loaded ? 600 : 0 });
+    map.fitBounds(bounds, { padding: { top: 110, bottom: next.bottom + 40, left: 50, right: 50 }, maxZoom: 16.5, duration: loaded ? (stopChanged ? 600 : 1000) : 0 });
   };
 
   map.once("idle", () => { container.dataset.ready = "true"; });
