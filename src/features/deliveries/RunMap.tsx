@@ -80,3 +80,38 @@ function PinsOnly({ view, onPick }: { view: MapView; onPick: (n: number) => void
     </div>
   );
 }
+
+const meters = (a: LngLat, b: LngLat) => Math.hypot((a[0] - b[0]) * 84300, (a[1] - b[1]) * 110540);
+
+/**
+ * The drive from where the phone is to the stop, along the streets, drawn again as the driver moves (at most every
+ * 10 seconds, and only after moving 30 meters). Until the streets answer, the planned line from the nearest point on
+ * it, or a straight line.
+ */
+export function useLiveLeg(here: LngLat | null, to: LngLat | null, planned: LngLat[] | null): LngLat[] | null {
+  const [line, setLine] = useState<{ for: string; from: LngLat; points: LngLat[] } | null>(null);
+  const asked = useRef<{ for: string; at: number } | null>(null);
+  const key = to ? to.join(",") : "";
+  useEffect(() => {
+    if (!here || !to) return;
+    const same = line?.for === key;
+    if (same && meters(line.from, here) < 30) return;
+    // A new stop is asked for at once; the same stop again only every 10 seconds.
+    const last = asked.current;
+    if (last && last.for === key && Date.now() - last.at < 10000) return;
+    asked.current = { for: key, at: Date.now() };
+    import("./newRun").then(({ drivingLegs }) => drivingLegs([here, to])).then(legs => {
+      const points = legs?.[0];
+      if (points && points.length > 1) setLine({ for: key, from: here, points });
+    }, () => undefined);
+  }, [here, to, key, line]);
+  if (!here || !to) return planned;
+  if (line?.for === key) return [here, ...line.points];
+  // Meanwhile: the planned line from its point nearest the driver, else straight to the stop.
+  if (planned && planned.length > 1) {
+    let nearest = 0;
+    planned.forEach((point, i) => { if (meters(point, here) < meters(planned[nearest] as LngLat, here)) nearest = i; });
+    if (meters(planned[nearest] as LngLat, here) < 150) return [here, ...planned.slice(nearest)];
+  }
+  return [here, to];
+}
