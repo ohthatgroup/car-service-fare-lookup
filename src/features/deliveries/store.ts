@@ -85,3 +85,30 @@ export function withPending(saved: readonly Mark[], ops: readonly DeliveryOp[], 
   }
   return marks;
 }
+
+/** The run's link for whoever the driver delivers for: made once, then the same link each time. */
+export async function runLink(runId: string): Promise<string> {
+  const { data, error } = await supabase.from("fl2_delivery_links").select("code").eq("run_id", runId).maybeSingle();
+  if (error) throw new Error(error.message);
+  let code = data?.code;
+  if (!code) {
+    code = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+    const { error: saveError } = await supabase.from("fl2_delivery_links").insert({ code, run_id: runId });
+    if (saveError) throw new Error(saveError.message);
+  }
+  return location.origin + "/run/" + code;
+}
+
+/** Hands the link to the phone's share sheet, or copies it where there's none. Resolves to what happened. */
+export async function shareLink(url: string, title: string): Promise<"shared" | "copied" | "cancelled"> {
+  if (navigator.share) {
+    try {
+      await navigator.share({ url, title });
+      return "shared";
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+    }
+  }
+  await navigator.clipboard.writeText(url);
+  return "copied";
+}

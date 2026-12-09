@@ -4,7 +4,7 @@ import { ChevronLeft, MoreMenu, Row, Section, Sheet } from "../../ui";
 import { tally, type Marks, type Run } from "./plan";
 import { reportCsv } from "./report";
 import { ReportBody } from "./ReportBody";
-import { fetchPhotos } from "./store";
+import { fetchPhotos, runLink, shareLink } from "./store";
 
 /** Hands a file to the phone's share sheet (Save to Files, Mail, Print), or downloads it where there's none. */
 async function deliver(file: File) {
@@ -32,6 +32,7 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart, ready = 
 }) {
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const counts = tally(run.plan, marks);
   // Drop-off photos load with the report, when it has any, again whenever a photo mark changes. They stay out of the
   // phone's saved copy (too big), come as pairs (which survive the cache where a Map wouldn't), and show only for
@@ -48,16 +49,21 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart, ready = 
       .then(bytes => deliver(new File([bytes as BlobPart], fileName + ".pdf", { type: "application/pdf" })))
       .catch((error: unknown) => setProblem(error instanceof Error ? error.message : "The PDF didn't make."));
   };
+  const shareRunLink = () => {
+    setProblem(null);
+    runLink(run.id).then(url => shareLink(url, title)).then(result => { if (result === "copied") setCopied(true); }, () => setProblem("No signal"));
+  };
   const ending = !!onFinish;
   return (
     <div className="fixed inset-0 z-30 overflow-y-auto bg-bg">
       <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]">
         <header className="mb-3 flex items-center justify-between gap-3">
           <button type="button" onClick={onBack} aria-label="Back" className="glass grid size-tap place-items-center rounded-full text-tint"><ChevronLeft className="h-4" /></button>
-          {ready ? <div className="glass rounded-full"><MoreMenu below items={[{ label: "Share PDF", onSelect: sharePdf }, { label: "Share CSV", onSelect: shareCsv }]} /></div> : null}
+          {ready ? <div className="glass rounded-full"><MoreMenu below items={[{ label: "Share link", onSelect: shareRunLink }, { label: "Share PDF", onSelect: sharePdf }, { label: "Share CSV", onSelect: shareCsv }]} /></div> : null}
         </header>
         <ReportBody plan={run.plan} marks={marks} photos={photos} title={title} calls />
         {problem ? <p role="alert" className="mt-4 px-4 text-subhead text-red">{problem}</p> : null}
+        {copied ? <p role="status" className="mt-4 px-4 text-subhead text-label-2">Link copied</p> : null}
       </main>
       {ending ? (
         <div className="fixed inset-x-0 bottom-0 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
