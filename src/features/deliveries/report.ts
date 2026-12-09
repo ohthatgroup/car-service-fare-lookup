@@ -1,11 +1,11 @@
 import { hoursLabel } from "../../lib/time";
 import { addressOf, tally, type Mark, type Marks, type Plan } from "./plan";
 
-export type ReportLine = { stop: number; id: number; name: string; address: string; mark: Mark | null };
+export type ReportLine = { stop: number; id: number; name: string; address: string; phone?: string; mark: Mark | null };
 
 /** Every package, in driving order, with what happened to it. */
 export function reportLines(plan: Plan, marks: Marks): ReportLine[] {
-  return plan.stops.flatMap(stop => stop.packages.map(item => ({ stop: stop.n, id: item.id, name: item.name, address: addressOf(stop, item), mark: marks.get(item.id) ?? null })));
+  return plan.stops.flatMap(stop => stop.packages.map(item => ({ stop: stop.n, id: item.id, name: item.name, address: addressOf(stop, item), ...(item.phone ? { phone: item.phone } : {}), mark: marks.get(item.id) ?? null })));
 }
 
 const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
@@ -39,3 +39,7 @@ export function reportCsv(plan: Plan, marks: Marks): string {
   ]);
   return "﻿" + [["Stop", "Name", "Address", "Result", "Reason", "Note", "Time"], ...rows].map(row => row.map(cell).join(",")).join("\r\n");
 }
+
+const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+/** "Tue, Dec 8": the day a mark was made, in New York. */
+export const dayOf = (iso: string) => day.format(new Date(iso));

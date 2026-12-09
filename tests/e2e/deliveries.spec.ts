@@ -185,6 +185,8 @@ test("a stop picked from the list comes next; End run shows the report, Restart 
   await page.getByRole("menuitem", { name: "End run" }).click();
   await expect(page.getByRole("heading", { name: /Brooklyn/, level: 1 })).toBeVisible();
   await expect(page.getByText("Not marked", { exact: true })).toBeVisible();
+  // Each person: name, address under it, a call on the right.
+  await expect(page.getByRole("link", { name: /^Call / }).first()).toHaveAttribute("href", /^tel:/);
   await page.waitForTimeout(300);
   await page.screenshot(review("95e-deliveries-report"));
   await page.getByRole("button", { name: "Restart" }).click();
