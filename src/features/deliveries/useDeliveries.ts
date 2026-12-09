@@ -107,7 +107,12 @@ export function useDeliveries(): Deliveries {
   // A Finish still waiting to go keeps its run finished, even when the database is read again before it lands.
   const runs = useMemo(() => {
     const finishing = new Map(waiting.flatMap(entry => (entry.op.kind === "finish" ? [[entry.op.runId, entry.op.at] as const] : [])));
-    return (runsQuery.data ?? []).map(run => (!run.finishedAt && finishing.has(run.id) ? { ...run, finishedAt: finishing.get(run.id) ?? null } : run));
+    // A new order still waiting to go is the order shown.
+    const plans = new Map(waiting.flatMap(entry => (entry.op.kind === "plan" ? [[entry.op.runId, entry.op.plan] as const] : [])));
+    return (runsQuery.data ?? []).map(run => {
+      const plan = plans.get(run.id) ?? run.plan;
+      return !run.finishedAt && finishing.has(run.id) ? { ...run, plan, finishedAt: finishing.get(run.id) ?? null } : { ...run, plan };
+    });
   }, [runsQuery.data, waiting]);
   const active = runs.find(run => !run.finishedAt) ?? null;
   const marksQuery = useQuery({ queryKey: ["deliveries", userId, "marks", active?.id], queryFn: () => fetchMarks(active?.id ?? ""), enabled: !!userId && !!active });
@@ -153,7 +158,9 @@ export function useDeliveries(): Deliveries {
       if (!userId) return;
       push(localStorage, { id: crypto.randomUUID(), userId, op, tries: 0 });
       // The saved copy changes at once too, so nothing flickers back between sending and reading again.
-      if (op.kind !== "finish") {
+      if (op.kind === "plan") {
+        queryClient.setQueryData<Run[]>(["deliveries", userId, "runs"], list => list?.map(run => (run.id === op.runId ? { ...run, plan: op.plan } : run)));
+      } else if (op.kind !== "finish") {
         queryClient.setQueryData<Mark[]>(["deliveries", userId, "marks", op.runId], list => (list ? [...withPending(list, [op], op.runId).values()] : list));
       }
       notify();

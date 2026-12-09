@@ -86,6 +86,7 @@ export function createRunMap(container: HTMLElement, view: MapView, { onPick, on
     loaded = true;
     framed = null;
     container.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    addStreetDetail(map);
     map.addSource("leg", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: latest.leg ?? [] } } });
     const round = { "line-join": "round", "line-cap": "round" } as const;
     map.addLayer({ id: "leg-casing", type: "line", source: "leg", layout: round, paint: { "line-color": "#ffffff", "line-width": 9 } });
@@ -101,4 +102,34 @@ function distanceKm(a: LngLat, b: LngLat): number {
   const dLat = (b[1] - a[1]) * rad, dLng = (b[0] - a[0]) * rad;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLng / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/** One-way arrows along the streets and house numbers on the buildings, once zoomed in to street level. */
+function addStreetDetail(map: Map) {
+  const size = 24;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const pen = canvas.getContext("2d");
+  if (pen) {
+    pen.strokeStyle = "#6e6e73";
+    pen.lineWidth = 2.5;
+    pen.lineCap = pen.lineJoin = "round";
+    pen.beginPath();
+    pen.moveTo(8, 6); pen.lineTo(15, 12); pen.lineTo(8, 18);
+    pen.stroke();
+    map.addImage("one-way", pen.getImageData(0, 0, size, size), { pixelRatio: 2 });
+  }
+  const streets = ["match", ["get", "class"], ["minor", "service", "primary", "secondary", "tertiary", "trunk"], true, false];
+  for (const [id, way, turn] of [["one-way", 1, 0], ["one-way-back", -1, 180]] as const) {
+    map.addLayer({
+      id, type: "symbol", source: "openmaptiles", "source-layer": "transportation", minzoom: 15,
+      filter: ["all", ["==", ["get", "oneway"], way], streets] as never,
+      layout: { "symbol-placement": "line", "symbol-spacing": 70, "icon-image": "one-way", "icon-rotate": turn, "icon-rotation-alignment": "map", "icon-padding": 0 },
+    });
+  }
+  map.addLayer({
+    id: "house-numbers", type: "symbol", source: "openmaptiles", "source-layer": "housenumber", minzoom: 16,
+    layout: { "text-field": ["get", "housenumber"], "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-padding": 2 },
+    paint: { "text-color": "#6e6e73", "text-halo-color": "#ffffff", "text-halo-width": 1.2 },
+  });
 }
