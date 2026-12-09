@@ -15,9 +15,11 @@ export type OrderInput = {
   streets?: readonly string[];
   /** Where the driver starts. */
   start?: LngLat | null;
+  /** Where the run ends, after the last stop. */
+  end?: LngLat | null;
   /** A stop that has to come first (one the driver chose). */
   first?: number | null;
-  /** Driving seconds between points: stops in order, then the start last when there is one. */
+  /** Driving seconds between points: stops in order, then the start and then the end, when there are. */
   times?: readonly (readonly (number | null)[])[] | null;
   /** Stop working after this many milliseconds. */
   budgetMs?: number;
@@ -36,8 +38,9 @@ export function orderStops(input: OrderInput): number[] {
   const n = input.points.length;
   if (n <= 1) return n ? [0] : [];
   const deadline = Date.now() + (input.budgetMs ?? 1500);
-  const all: LngLat[] = [...input.points, ...(input.start ? [input.start] : [])];
+  const all: LngLat[] = [...input.points, ...(input.start ? [input.start] : []), ...(input.end ? [input.end] : [])];
   const startIndex = input.start ? n : null;
+  const endIndex = input.end ? all.length - 1 : null;
   const xy = planar(all);
   const angle = gridAngle(xy.slice(0, n));
   const grid = xy.map(p => rotate(p, -angle));
@@ -49,7 +52,8 @@ export function orderStops(input: OrderInput): number[] {
     return (Math.abs(ax - bx) + Math.abs(ay - by)) / SPEED;
   };
 
-  const withStart = (order: readonly number[]) => (startIndex === null ? order : [startIndex, ...order]);
+  /** The whole drive: from the start, through the stops, to the end. */
+  const withStart = (order: readonly number[]) => [...(startIndex === null ? [] : [startIndex]), ...order, ...(endIndex === null ? [] : [endIndex])];
   /** Driving time and turns: quick to work out, so it steers the search. */
   const drive = (order: readonly number[]): number => {
     const path = withStart(order);
@@ -74,7 +78,7 @@ export function orderStops(input: OrderInput): number[] {
   let best: number[] = [];
   let bestCost = Infinity;
   for (const seed of seeds) {
-    const order = uncross(improve(pinFirst(seed), drive, fixed !== null, deadline), cost, withStart, xy, fixed !== null, deadline);
+    const order = uncross(improve(pinFirst(seed), drive, fixed !== null, deadline), cost, withStart, startIndex === null ? 0 : 1, xy, fixed !== null, deadline);
     const c = cost(order);
     if (c < bestCost) [best, bestCost] = [order, c];
     if (Date.now() > deadline) break;
@@ -239,17 +243,16 @@ function improve(start: number[], cost: (order: readonly number[]) => number, ke
 
 /** Undoes each crossing by reversing the stretch between the two lines that cross, when that lowers the full cost. */
 function uncross(start: number[], cost: (order: readonly number[]) => number, withStart: (order: readonly number[]) => readonly number[],
-  xy: Xy[], keepFirst: boolean, deadline: number): number[] {
+  offset: number, xy: Xy[], keepFirst: boolean, deadline: number): number[] {
   let order = start;
   let current = cost(order);
-  const offset = withStart([]).length;
   for (let round = 0; round < 50 && Date.now() < deadline; round++) {
     const path = withStart(order).map(i => xy[i] as Xy);
     let changed = false;
     outer: for (let i = 0; i + 1 < path.length; i++) {
       for (let j = i + 2; j + 1 < path.length; j++) {
         if (!cross(path[i] as Xy, path[i + 1] as Xy, path[j] as Xy, path[j + 1] as Xy)) continue;
-        const a = i + 1 - offset, b = j - offset;
+        const a = i + 1 - offset, b = Math.min(j - offset, order.length - 1);
         if (a < (keepFirst ? 1 : 0)) continue;
         const next = [...order.slice(0, a), ...order.slice(a, b + 1).reverse(), ...order.slice(b + 1)];
         const c = cost(next);

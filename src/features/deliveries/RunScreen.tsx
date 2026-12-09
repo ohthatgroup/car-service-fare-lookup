@@ -112,6 +112,7 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     leg: current?.leg ?? null,
     from: lastStop && lastStop.n !== current?.n ? lastStop.at : null,
     here,
+    end: plan.end?.at ?? null,
     bottom: 300,
   }), [plan, marks, retryRound, current, lastStop, here]);
 

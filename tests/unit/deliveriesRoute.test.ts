@@ -79,3 +79,12 @@ describe("the order of the stops", () => {
     expect(new Set(next.stops.map(stop => stop.packages[0]?.id)).size).toBe(8);
   });
 });
+
+test("a run with an end finishes at the stop nearest the end", () => {
+  const { points, streets } = grid();
+  const far = points.reduce((best, p) => (p[0] + p[1] > best[0] + best[1] ? p : best));
+  const near = points.reduce((best, p) => (p[0] + p[1] < best[0] + best[1] ? p : best));
+  const order = orderStops({ points, streets, start: near, end: [far[0] + 0.0004, far[1] + 0.0004], budgetMs: 1500 });
+  expect(points[order[order.length - 1] as number]).toEqual(far);
+  expect(points[order[0] as number]).toEqual(near);
+});

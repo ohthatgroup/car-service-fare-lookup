@@ -30,6 +30,8 @@ export type Stop = z.infer<typeof Stop>;
 
 export const Plan = z.object({
   start: z.object({ label: z.string(), at: point }).optional(),
+  /** Where the run ends, after the last stop. */
+  end: z.object({ label: z.string(), at: point }).optional(),
   stops: z.array(Stop).min(1),
 });
 export type Plan = z.infer<typeof Plan>;
