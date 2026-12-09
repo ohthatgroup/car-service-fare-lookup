@@ -10,7 +10,8 @@ export function useHere(): LngLat | null {
     const watch = navigator.geolocation.watchPosition(
       position => setHere([Math.round(position.coords.longitude * 1e5) / 1e5, Math.round(position.coords.latitude * 1e5) / 1e5]),
       () => undefined,
-      { enableHighAccuracy: true, maximumAge: 10000 },
+      // Always a fresh fix, so the dot moves with the driver.
+      { enableHighAccuracy: true, maximumAge: 0 },
     );
     return () => navigator.geolocation.clearWatch(watch);
   }, []);
