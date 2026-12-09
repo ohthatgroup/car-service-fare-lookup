@@ -34,9 +34,21 @@ async function deliveryDb(page: Page, db: DeliveryDb) {
     const url = new URL(request.url());
     if (request.method() === "GET") {
       const runId = (url.searchParams.get("run_id") ?? "").replace(/^eq\./, "");
+      if (!runId) {
+        // Settings' list, each with its run's name and day.
+        return route.fulfill({ json: (db.links ?? []).map(link => {
+          const run = db.runs.find(row => row.id === link.run_id);
+          return { code: link.code, created_at: link.created_at ?? AT(30), run: run ? { name: run.name, run_date: run.run_date } : null };
+        }) });
+      }
       const found = db.links?.find(row => row.run_id === runId) ?? null;
       const one = (request.headers()["accept"] ?? "").includes("vnd.pgrst.object");
       return route.fulfill(one ? (found ? { json: found } : { status: 406, json: { code: "PGRST116", message: "none" } }) : { json: found ? [found] : [] });
+    }
+    if (request.method() === "DELETE") {
+      const code = (url.searchParams.get("code") ?? "").replace(/^eq\./, "");
+      db.links = (db.links ?? []).filter(row => row.code !== code);
+      return route.fulfill({ status: 204, body: "" });
     }
     db.links?.push(request.postDataJSON() as Row);
     return route.fulfill({ status: 201, body: "" });
@@ -391,6 +403,14 @@ test("a run's link shows what's coming up while it's under way, and the report o
   await expect(page.getByText(/^Coming up/)).toHaveCount(0);
   // A link that isn't there.
   await page.goto("/run/0123456789abcdef0123456789abcdef");
+  await expect(page.getByRole("heading", { name: "This link is off" })).toBeVisible();
+  // Settings > Report links lists it beside report links, and turns it off.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: /^Report links/ }).click();
+  await page.getByRole("button", { name: /Brooklyn · Dec 8/ }).click();
+  await page.getByRole("button", { name: "Turn off link" }).click();
+  await expect.poll(() => db.links?.length).toBe(0);
+  await page.goto(new URL(url).pathname);
   await expect(page.getByRole("heading", { name: "This link is off" })).toBeVisible();
 });
 

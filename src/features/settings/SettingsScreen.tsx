@@ -8,6 +8,7 @@ import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from ".
 import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
 import { useAximote, useReportLinks } from "../today";
+import { useRunLinks } from "../deliveries";
 import { dateOffset } from "../today/totals";
 import { AximoteSheet } from "./AximoteSheet";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";
@@ -25,6 +26,8 @@ export function SettingsScreen() {
   const owner = account.status === "signedIn" && account.owner;
   const aximote = useAximote();
   const reportLinks = useReportLinks();
+  const runLinks = useRunLinks();
+  const linkCount = (reportLinks.data?.length ?? 0) + (runLinks.data?.length ?? 0);
   const catalog = useCatalog();
   const save = useSaveSettings();
   const [open, setOpen] = useState<Open>(null);
@@ -68,7 +71,7 @@ export function SettingsScreen() {
       <Section header="Sharing and search">
         <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />
         <Row label="Place aliases" onClick={() => show("aliases")} />
-        {reportLinks.data?.length ? <Row label="Report links" detail={reportLinks.data.length} onClick={() => show("reportLinks")} /> : null}
+        {linkCount ? <Row label="Report links" detail={linkCount} onClick={() => show("reportLinks")} /> : null}
       </Section>
       {owner ? <CommunityChanges /> : null}
       <AccountSection />
