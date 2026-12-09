@@ -35,8 +35,10 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-export type Field = "name" | "address" | "address2" | "unit" | "city" | "state" | "zip" | "phone";
+export type Field = "name" | "address" | "address2" | "unit" | "city" | "state" | "zip" | "phone" | "pickup" | "dropoff";
 const HEADERS: [Field, RegExp][] = [
+  ["pickup", /pick ?-?up|origin|^from\b/],
+  ["dropoff", /drop ?-?off|destination|^to\b|^dest\b/],
   ["unit", /^(apt|apartment|unit|suite|ste|floor|fl)\b|apt|unit/],
   ["address2", /address ?(line )?2|addr2|street ?2/],
   ["address", /address|street|addr|location|destination|delivery/],
@@ -44,10 +46,10 @@ const HEADERS: [Field, RegExp][] = [
   ["state", /^(state|province|st)$/],
   ["zip", /zip|postal|post code|postcode/],
   ["phone", /phone|mobile|cell|tel/],
-  ["name", /name|recipient|customer|client|contact|person/],
+  ["name", /name|recipient|customer|client|contact|person|passenger|rider|guest/],
 ];
 
-export type CsvRow = { name: string; query: string; unit?: string; phone?: string };
+export type CsvRow = { name: string; query: string; unit?: string; phone?: string; action?: "pickup" | "dropoff"; rider?: number };
 
 /** The people and addresses in a CSV. Null when no column holds addresses. */
 export function rowsFromCsv(table: string[][]): CsvRow[] | null {
@@ -58,6 +60,23 @@ export function rowsFromCsv(table: string[][]): CsvRow[] | null {
     const field = HEADERS.find(([key, pattern]) => !columns.has(key) && pattern.test(t))?.[0];
     if (field) columns.set(field, i);
   });
+  // A passenger list: each line is a rider, picked up at one address and dropped off at the other.
+  if (columns.has("pickup") && columns.has("dropoff")) {
+    const cell = (row: string[], field: Field) => (row[columns.get(field) ?? -1] ?? "").trim();
+    const place = (row: string[]) => [cell(row, "city"), [cell(row, "state"), cell(row, "zip")].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    const withPlace = (street: string, row: string[]) => (place(row) && !/,/.test(street) ? street + ", " + place(row) : street);
+    return rest.flatMap((row, k) => {
+      const from = cell(row, "pickup"), to = cell(row, "dropoff");
+      if (!from || !to) return [];
+      const name = cell(row, "name") || "Rider " + (k + 1);
+      const phone = cell(row, "phone");
+      const extra = phone ? { phone } : {};
+      return [
+        { name, query: withPlace(from, row), action: "pickup" as const, rider: k + 1, ...extra },
+        { name, query: withPlace(to, row), action: "dropoff" as const, rider: k + 1, ...extra },
+      ];
+    });
+  }
   const hasHeader = columns.has("address");
   // No headings: the column that most looks like street addresses (a number, then words).
   if (!hasHeader) {
@@ -165,8 +184,10 @@ export function stopsFromRows(rows: CsvRow[], found: Found[]): Stop[] {
   rows.forEach((row, i) => {
     const place = found[i];
     if (!place) return;
-    const key = place.label.toLowerCase() + "@" + place.at.map(v => v.toFixed(4)).join(",");
-    const item: Package = { id: ++id, name: row.name, ...(row.unit ? { unit: row.unit } : {}), ...(row.phone ? { phone: row.phone } : {}) };
+    // Pickups and drop-offs are kept to their own stops, so a rider's pickup can always come first.
+    const key = (row.action ?? "") + "|" + place.label.toLowerCase() + "@" + place.at.map(v => v.toFixed(4)).join(",");
+    const item: Package = { id: ++id, name: row.name, ...(row.unit ? { unit: row.unit } : {}), ...(row.phone ? { phone: row.phone } : {}),
+      ...(row.action ? { action: row.action } : {}), ...(row.rider ? { rider: row.rider } : {}) };
     const stop = stops.get(key);
     if (stop) stop.packages.push(item);
     else stops.set(key, { n: stops.size + 1, label: place.label, at: place.at, packages: [item] });
@@ -187,7 +208,16 @@ export async function reorder(plan: Plan, marks: Marks, { first, here }: { first
   const points = open.map(stop => stop.at);
   const times = await drivingTimes(start ? [...points, start] : points);
   const firstIndex = first ? open.indexOf(first) : -1;
-  const order = orderStops({ points, streets: open.map(stop => streetOf(stop.label)), start, first: firstIndex >= 0 ? firstIndex : null, times, budgetMs: 2500 });
+  // A rider still to be picked up is picked up before they're dropped off.
+  const pickupAt = new Map<number, number>();
+  open.forEach((stop, i) => stop.packages.forEach(item => {
+    if (item.action === "pickup" && item.rider && !marks.has(item.id)) pickupAt.set(item.rider, i);
+  }));
+  const before = open.flatMap((stop, i) => stop.packages.flatMap(item => {
+    const from = item.action === "dropoff" && item.rider ? pickupAt.get(item.rider) : undefined;
+    return from !== undefined && from !== i ? [[from, i] as const] : [];
+  }));
+  const order = orderStops({ points, streets: open.map(stop => streetOf(stop.label)), start, first: firstIndex >= 0 ? firstIndex : null, times, before, budgetMs: 2500 });
   const ordered = order.map(i => open[i] as Stop);
   const legs = await drivingLegs(start ? [start, ...ordered.map(stop => stop.at)] : ordered.map(stop => stop.at));
   const stops = [

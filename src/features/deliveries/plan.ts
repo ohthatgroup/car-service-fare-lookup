@@ -14,6 +14,10 @@ export const Package = z.object({
   phone: z.string().optional(),
   /** The entrance is hard to find. */
   entrance: z.boolean().optional(),
+  /** On a passenger run: picking the rider up or dropping them off. */
+  action: z.enum(["pickup", "dropoff"]).optional(),
+  /** On a passenger run: the rider, shared by their pickup and drop-off. */
+  rider: z.number().int().positive().optional(),
 });
 export type Package = z.infer<typeof Package>;
 
@@ -129,3 +133,7 @@ export function addressOf(stop: Stop, item: Package): string {
 export function formatPhone(phone: string): string {
   return phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
 }
+
+/** What the check on a row means: delivered, or a rider picked up or dropped off. */
+export const doneWord = (item: Package) => (item.action === "pickup" ? "Picked up" : item.action === "dropoff" ? "Dropped off" : "Delivered");
+export const notDoneWord = (item: Package) => (item.action === "pickup" ? "Not picked up" : item.action === "dropoff" ? "Not dropped off" : "Not delivered");

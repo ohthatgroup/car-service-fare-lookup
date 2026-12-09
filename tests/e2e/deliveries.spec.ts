@@ -305,6 +305,33 @@ test("a new run from a CSV: addresses found, one not, the route made; picking a 
   await expect(page.getByText("1 of 3")).toBeVisible();
 });
 
+test("a passenger run: each rider is picked up before they're dropped off, and the rows say which", async ({ page }) => {
+  const db: DeliveryDb = { ...freshDb(), oldRuns: [] };
+  await owner(page, db);
+  // Drop-offs lie nearer the start than pickups, so a plain nearest-first order would drop off first.
+  const places: Record<string, [number, number]> = { "1 Penn St": [-73.9602, 40.7051], "2 Penn St": [-73.9598, 40.7049], "80 Hooper St": [-73.9500, 40.7120], "90 Hooper St": [-73.9495, 40.7124] };
+  await page.route("**/api/deliveries", async route => {
+    const body = route.request().postDataJSON() as { kind: string; addresses?: string[] };
+    if (body.kind !== "addresses") return route.fulfill({ status: 502, json: { error: "no streets" } });
+    return route.fulfill({ json: { found: (body.addresses ?? []).map(text => (places[text] ? { at: places[text], label: text, place: "Brooklyn" } : null)) } });
+  });
+  await page.goto("/deliveries");
+  await page.getByLabel("New run from a CSV").setInputFiles({ name: "Riders.csv", mimeType: "text/csv", buffer: Buffer.from(
+    "Passenger,Pickup,Drop-off\nMoshe Katz,80 Hooper St,1 Penn St\nChana Weiss,90 Hooper St,2 Penn St\n",
+  ) });
+  const sheet = page.getByRole("dialog", { name: "New run" });
+  await expect(sheet.getByText("4 of 4")).toBeVisible();
+  await sheet.getByRole("button", { name: "Make" }).click();
+  await expect(page.getByText("0 of 4")).toBeVisible({ timeout: 15000 });
+  const plan = db.runs[0]?.plan as { stops: { packages: { name: string; action: string }[] }[] };
+  const at = (name: string, action: string) => plan.stops.findIndex(stop => stop.packages.some(item => item.name === name && item.action === action));
+  expect(at("Moshe Katz", "pickup")).toBeLessThan(at("Moshe Katz", "dropoff"));
+  expect(at("Chana Weiss", "pickup")).toBeLessThan(at("Chana Weiss", "dropoff"));
+  await expect(page.getByText("Pick up", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Picked up / }).first().click();
+  await expect(page.getByRole("status")).toContainText("Picked up");
+});
+
 test("another driver cannot open the Deliveries tab or its direct URL", async ({ page }) => {
   await mockDatabase(page, new Map(), emptyLedger());
   await signInAs(page, DRIVER_ID, "other.driver@example.com");

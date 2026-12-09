@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Checkmark, Close, MoreMenu } from "../../ui";
-import { inRetryRound, lastMarkedStop, nextStop, openAt, tally, type Mark, type Marks, type Package, type Run, type Stop } from "./plan";
+import { doneWord, inRetryRound, lastMarkedStop, notDoneWord, nextStop, openAt, tally, type Mark, type Marks, type Package, type Run, type Stop } from "./plan";
 import { RunMap, useHere } from "./RunMap";
 import type { MapView } from "./runMapGl";
 import { MissedSheet, StopsSheet } from "./RunSheets";
@@ -52,7 +52,7 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
     // A change that drops a saved photo can't be undone here (the phone doesn't hold the photo), so it offers no Undo.
     const dropsPhoto = !!before?.hasPhoto && (!next || photo !== undefined);
     if (dropsPhoto) setUndo(null);
-    else setUndo({ label: next ? (next.status === "delivered" ? "Delivered" : "Not delivered") : "Unmarked", stop: stop.n,
+    else setUndo({ label: next ? (next.status === "delivered" ? doneWord(item) : notDoneWord(item)) : "Unmarked", stop: stop.n,
       ops: [before ? { kind: "mark", runId: run.id, mark: before, ...(photo ? { photo: null } : {}) } : { kind: "unmark", runId: run.id, packageId: item.id }] });
     later(() => setUndo(null), 5000);
     const after = new Map(marks);
@@ -191,7 +191,8 @@ function StopCard({ stop, total, marks, retryRound, onDelivered, onMissed }: {
 }
 
 function PackageRow({ item, mark, settled, onDelivered, onMissed }: { item: Package; mark: Mark | null; settled: boolean; onDelivered: () => void; onMissed: () => void }) {
-  const line = [item.door, item.unit ? "Unit " + item.unit : null, item.entrance ? "Check entrance" : null].filter(Boolean).join(" · ");
+  const line = [item.action === "pickup" ? "Pick up" : item.action === "dropoff" ? "Drop off" : null, item.door, item.unit ? "Unit " + item.unit : null,
+    item.entrance ? "Check entrance" : null].filter(Boolean).join(" · ");
   const detail = mark?.status === "missed" ? [mark.reason, mark.note].filter(Boolean).join(" · ") : null;
   const body = (
     <>
@@ -210,11 +211,11 @@ function PackageRow({ item, mark, settled, onDelivered, onMissed }: { item: Pack
       ) : (
         <div className="min-w-0 flex-1 px-1 py-2.5">{body}</div>
       )}
-      <button type="button" onClick={onMissed} disabled={settled} aria-label={(missed ? "Not delivered: " : "Not delivered ") + item.name} aria-pressed={missed}
+      <button type="button" onClick={onMissed} disabled={settled} aria-label={notDoneWord(item) + (missed ? ": " : " ") + item.name} aria-pressed={missed}
         className={"grid size-tap shrink-0 place-items-center rounded-full " + (missed ? "bg-orange text-white" : "bg-fill text-label-2")}>
         <Close className="size-5" />
       </button>
-      <button type="button" onClick={onDelivered} disabled={settled && !missed} aria-label={(delivered ? "Delivered: " : "Delivered ") + item.name} aria-pressed={delivered}
+      <button type="button" onClick={onDelivered} disabled={settled && !missed} aria-label={doneWord(item) + (delivered ? ": " : " ") + item.name} aria-pressed={delivered}
         className={"grid size-tap shrink-0 place-items-center rounded-full " + (delivered ? "bg-green text-white" : "bg-tint/12 text-tint")}>
         <Checkmark className="w-4.5" />
       </button>

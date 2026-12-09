@@ -19,6 +19,8 @@ export type OrderInput = {
   first?: number | null;
   /** Driving seconds between points: stops in order, then the start last when there is one. */
   times?: readonly (readonly (number | null)[])[] | null;
+  /** Pairs [a, b]: stop a has to come before stop b (a rider's pickup before their drop-off). */
+  before?: readonly (readonly [number, number])[];
   /** Stop working after this many milliseconds. */
   budgetMs?: number;
 };
@@ -58,8 +60,16 @@ export function orderStops(input: OrderInput): number[] {
     for (let i = 1; i + 1 < path.length; i++) total += turnCost(xy[path[i - 1] as number] as Xy, xy[path[i] as number] as Xy, xy[path[i + 1] as number] as Xy);
     return total;
   };
+  const before = input.before ?? [];
+  /** An order that drops a rider off before picking them up is never worth taking. */
+  const broken = (order: readonly number[]): number => {
+    if (!before.length) return 0;
+    const place = new Map(order.map((stop, k) => [stop, k]));
+    return before.filter(([a, b]) => (place.get(a) ?? 0) > (place.get(b) ?? 0)).length * 1e7;
+  };
+  const steer = (order: readonly number[]) => drive(order) + broken(order);
   /** The full cost, with a price on every crossing. */
-  const cost = (order: readonly number[]): number => drive(order) + crossings(withStart(order).map(i => xy[i] as Xy)) * CROSSING;
+  const cost = (order: readonly number[]): number => steer(order) + crossings(withStart(order).map(i => xy[i] as Xy)) * CROSSING;
 
   const fixed = input.first ?? null;
   const pinFirst = (order: number[]) => (fixed === null ? order : [fixed, ...order.filter(i => i !== fixed)]);
@@ -74,7 +84,7 @@ export function orderStops(input: OrderInput): number[] {
   let best: number[] = [];
   let bestCost = Infinity;
   for (const seed of seeds) {
-    const order = uncross(improve(pinFirst(seed), drive, fixed !== null, deadline), cost, withStart, xy, fixed !== null, deadline);
+    const order = uncross(improve(keepRiders(pinFirst(seed), before, fixed), steer, fixed !== null, deadline), cost, withStart, xy, fixed !== null, deadline);
     const c = cost(order);
     if (c < bestCost) [best, bestCost] = [order, c];
     if (Date.now() > deadline) break;
@@ -259,4 +269,22 @@ function uncross(start: number[], cost: (order: readonly number[]) => number, wi
     if (!changed) break;
   }
   return order;
+}
+
+/** The order with each stop that has to wait moved to just after the stops it waits for. */
+function keepRiders(order: number[], before: readonly (readonly [number, number])[], fixed: number | null): number[] {
+  if (!before.length) return order;
+  const out = [...order];
+  for (let round = 0; round < out.length; round++) {
+    let moved = false;
+    for (const [a, b] of before) {
+      const ia = out.indexOf(a), ib = out.indexOf(b);
+      if (ia < 0 || ib < 0 || ia < ib || b === fixed) continue;
+      out.splice(ib, 1);
+      out.splice(out.indexOf(a) + 1, 0, b);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return out;
 }

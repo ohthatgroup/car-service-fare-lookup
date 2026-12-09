@@ -79,3 +79,32 @@ describe("the order of the stops", () => {
     expect(new Set(next.stops.map(stop => stop.packages[0]?.id)).size).toBe(8);
   });
 });
+
+describe("a passenger run", () => {
+  test("each line of a passenger list is a pickup and a drop-off for the same rider", () => {
+    const rows = rowsFromCsv(parseCsv("Passenger,Phone,Pickup Address,Drop-off Address\nMoshe Katz,718-555-0101,12 Lee Ave,500 Grand St\nChana Weiss,,5 Ross St,1 Penn St"));
+    expect(rows).toEqual([
+      { name: "Moshe Katz", query: "12 Lee Ave", action: "pickup", rider: 1, phone: "718-555-0101" },
+      { name: "Moshe Katz", query: "500 Grand St", action: "dropoff", rider: 1, phone: "718-555-0101" },
+      { name: "Chana Weiss", query: "5 Ross St", action: "pickup", rider: 2 },
+      { name: "Chana Weiss", query: "1 Penn St", action: "dropoff", rider: 2 },
+    ]);
+  });
+
+  test("every rider is picked up before they're dropped off, however the stops lie", async () => {
+    const { points } = grid();
+    // Twelve riders whose drop-offs lie nearer the start than their pickups.
+    const stops = Array.from({ length: 24 }, (_, i) => {
+      const rider = (i % 12) + 1;
+      const action = i < 12 ? "dropoff" as const : "pickup" as const;
+      return { n: i + 1, label: i + 1 + " Lee Ave", at: points[i] as LngLat, packages: [{ id: i + 1, name: "R" + rider, action, rider }] };
+    });
+    const next = await reorder({ stops }, new Map(), { here: points[0] ?? null });
+    const place = (rider: number, action: string) => next.stops.findIndex(stop => stop.packages.some(item => item.rider === rider && item.action === action));
+    for (let rider = 1; rider <= 12; rider++) expect(place(rider, "pickup")).toBeLessThan(place(rider, "dropoff"));
+    // A rider already picked up can be dropped off first.
+    const marks = new Map<number, Mark>([[13, { packageId: 13, status: "delivered", markedAt: "2026-12-08T17:00:00Z" }]]);
+    const after = await reorder(next, marks, { first: next.stops.find(stop => stop.packages[0]?.id === 1) ?? null });
+    expect(after.stops.findIndex(stop => stop.packages[0]?.id === 1)).toBe(1);
+  });
+});
