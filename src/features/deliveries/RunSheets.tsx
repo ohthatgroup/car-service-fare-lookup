@@ -5,8 +5,10 @@ import { inRetryRound, openAt, REASONS, type Mark, type Marks, type Package, typ
 type Show = "all" | "left" | "done";
 const SHOW = [{ value: "all", label: "All stops" }, { value: "left", label: "Left to do" }, { value: "done", label: "Done" }] as const;
 
-/** Every stop, to find one by name or address and go there next. */
-export function StopsSheet({ plan, marks, current, onPick, onClose }: { plan: Plan; marks: Marks; current: number | null; onPick: (n: number) => void; onClose: () => void }) {
+/** Every stop, to go to one next; a search finds each person by name, address or unit, done or not. */
+export function StopsSheet({ plan, marks, current, onPick, onFind, onClose }: {
+  plan: Plan; marks: Marks; current: number | null; onPick: (n: number) => void; onFind: (n: number, packageId: number) => void; onClose: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("left");
   const retryRound = inRetryRound(plan, marks);
@@ -15,10 +17,23 @@ export function StopsSheet({ plan, marks, current, onPick, onClose }: { plan: Pl
     const left = openAt(stop, marks, retryRound).length > 0;
     if (show === "left" && !left) return false;
     if (show === "done" && left) return false;
-    return !q || [String(stop.n), stop.label, ...stop.packages.flatMap(item => [item.name, item.door ?? ""])].some(text => text.toLowerCase().includes(q));
+    return true;
   });
+  // A search lists people, not stops: each one with their own address and unit.
+  const people = q ? plan.stops.flatMap(stop => stop.packages.map(item => ({ stop, item }))).filter(({ stop, item }) =>
+    [item.name, item.door ?? stop.label, item.unit ?? "", item.phone ?? ""].some(text => text.toLowerCase().includes(q))) : [];
   return (
-    <Sheet open onClose={onClose} title="Stops" closeLabel="Close" headerExtra={<SearchField value={query} onChange={setQuery} placeholder="Name or address" label="Find a stop" />}>
+    <Sheet open onClose={onClose} title="Stops" closeLabel="Close" headerExtra={<SearchField value={query} onChange={setQuery} placeholder="Name or address" label="Find a person" />}>
+      {q ? (
+        <Section>
+          {people.length ? people.map(({ stop, item }) => {
+            const mark = marks.get(item.id);
+            const status = mark?.status === "delivered" ? <Checkmark className="inline w-4 text-green" /> : mark ? <span className="text-orange">Not delivered</span> : null;
+            return <Row key={item.id} onClick={() => onFind(stop.n, item.id)} label={item.name} detail={status}
+              subtitle={[item.door ?? stop.label, item.unit ? "Unit " + item.unit : null].filter(Boolean).join(" · ")} />;
+          }) : <Row label="No one found" />}
+        </Section>
+      ) : (<>
       <div className="mb-1.5 flex justify-center">
         <PullDown label="Show" title={SHOW.find(option => option.value === show)?.label ?? ""} value={show} options={SHOW} onChange={setShow} />
       </div>
@@ -35,6 +50,7 @@ export function StopsSheet({ plan, marks, current, onPick, onClose }: { plan: Pl
           );
         }) : <Row label="No stops" />}
       </Section>
+      </>)}
     </Sheet>
   );
 }
