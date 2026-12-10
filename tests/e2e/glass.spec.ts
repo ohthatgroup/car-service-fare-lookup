@@ -32,6 +32,10 @@ test.describe("glass on", () => {
       await page.getByRole("tab", { name: "Today" }).click();
       await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
       await page.waitForTimeout(1500);
+      await page.screenshot(review(`${theme}-2-today-hovered`));
+      // A finger lifts; a mouse stays over the tab and keeps the lens lit. Move it away, as a finger would.
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(1500);
       await page.screenshot(review(`${theme}-2-today`));
     });
   }
