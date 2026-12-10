@@ -1,4 +1,5 @@
 import { useId, useRef, type MouseEvent } from "react";
+import { Glass } from "./Glass";
 import { Checkmark, ChevronDown, Ellipsis } from "./icons";
 
 export type MenuItem = { label: string; onSelect: () => void; detail?: string };
@@ -23,7 +24,8 @@ export function MoreMenu({ items, label = "More", below = false }: { items: Menu
       <button type="button" popoverTarget={id} onClick={place} aria-label={label} aria-haspopup="menu" className={(below ? "size-tap" : "size-12") + " grid shrink-0 place-items-center rounded-full text-tint transition-colors active:bg-fill"}>
         <Ellipsis className="size-6" />
       </button>
-      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className={"more-menu glass rounded-2xl p-1" + (below ? " more-menu-below" : "")}>
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} data-glass-host="" className={"more-menu glass rounded-2xl p-1" + (below ? " more-menu-below" : "")}>
+        <Glass still />
         {items.map(item => (
           <button
             key={item.label}
@@ -67,7 +69,8 @@ export function PullDown<T extends string>({ label, title, value, options, onCha
         <span aria-live="polite" className="min-w-0 text-center text-balance wrap-anywhere">{title}</span>
         <ChevronDown className="w-3 shrink-0 text-tint" />
       </button>
-      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-pull glass w-60 rounded-2xl p-1">
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} data-glass-host="" className="more-menu more-menu-pull glass w-60 rounded-2xl p-1">
+        <Glass still />
         {options.map(option => (
           <button
             key={option.value}

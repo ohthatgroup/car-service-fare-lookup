@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Close, Plus, Row, Section } from "../../ui";
+import { Glass, Close, Plus, Row, Section } from "../../ui";
 import { useAccount } from "../account";
 import { tally, type Run } from "./plan";
 import { NewRunSheet } from "./NewRunSheet";
@@ -39,8 +39,8 @@ export default function DeliveriesScreen() {
       <div className="fixed inset-0 z-30 bg-bg">
         <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
           <header className="mb-3 flex items-center justify-between gap-3">
-            <button type="button" onClick={exit} aria-label="Close" className="glass grid size-tap place-items-center rounded-full text-label-2"><Close className="size-5" /></button>
-            {deliveries.marksStatus === "error" ? <button type="button" onClick={deliveries.retry} className="glass min-h-tap rounded-full px-4 text-headline font-semibold">Try again</button> : null}
+            <button type="button" onClick={exit} aria-label="Close" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-label-2"><Glass /><Close className="size-5" /></button>
+            {deliveries.marksStatus === "error" ? <button type="button" onClick={deliveries.retry} data-glass-host="" className="glass min-h-tap rounded-full px-4 text-headline font-semibold"><Glass />Try again</button> : null}
           </header>
           <h1 className="mb-4 text-large-title font-bold tracking-tight">{active.name}</h1>
           {deliveries.marksStatus === "error" ? <p role="alert" className="px-4 text-subhead text-red">No signal. The run opens when it's back.</p> : null}
@@ -54,8 +54,9 @@ export default function DeliveriesScreen() {
     <div className="fixed inset-0 z-30 overflow-y-auto bg-bg">
       <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)]">
         <header className="mb-3 flex items-center justify-between gap-3">
-          <button type="button" onClick={exit} aria-label="Close" className="glass grid size-tap place-items-center rounded-full text-label-2"><Close className="size-5" /></button>
-          <label className="glass grid size-tap cursor-pointer place-items-center rounded-full text-tint" aria-label="New run">
+          <button type="button" onClick={exit} aria-label="Close" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-label-2"><Glass /><Close className="size-5" /></button>
+          <label data-glass-host="" className="glass grid size-tap cursor-pointer place-items-center rounded-full text-tint" aria-label="New run">
+            <Glass />
             <Plus className="size-5" />
             <input type="file" accept=".csv,text/csv,text/plain" className="sr-only" aria-label="New run from a CSV" onChange={event => {
               const file = event.target.files?.[0];

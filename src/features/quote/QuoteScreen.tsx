@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
+import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
 import { useCatalog, type Catalog } from "../fares";
 import type { TripType } from "../pricing";
 import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
@@ -30,7 +30,8 @@ export function QuoteScreen({ search, onSearch }: Props) {
     <Screen
       title={<Wordmark />}
       trailing={
-        <button type="button" onClick={() => setAbout(true)} aria-label="About these prices" className="glass grid size-tap place-items-center rounded-full text-tint">
+        <button type="button" onClick={() => setAbout(true)} aria-label="About these prices" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-tint">
+          <Glass />
           <Info className="size-6" />
         </button>
       }

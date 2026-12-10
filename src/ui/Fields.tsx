@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { GlassSelection } from "./Glass";
 
 /** A labelled money input in a list row: the label on the left, $ and the amount on the right. */
 export function MoneyField({ label, value, onChange, placeholder = "0" }: {
@@ -36,7 +37,9 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="m-2 grid auto-cols-fr grid-flow-col rounded-[9px] bg-fill p-0.5">
+    <div role="radiogroup" aria-label={label} data-glass-host="" className="m-2 grid auto-cols-fr grid-flow-col rounded-[9px] bg-fill p-0.5">
+      {/* A lens of Liquid Glass travels to the chosen option, and follows a finger dragged across. */}
+      <GlassSelection value={value} />
       {options.map(option => (
         <button
           key={option.value}
@@ -44,9 +47,10 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className="min-h-8 rounded-[7px] text-footnote font-medium aria-checked:bg-segment aria-checked:shadow-sm"
+          className="relative min-h-8 rounded-[7px] text-footnote font-medium"
         >
-          {option.label}
+          {value === option.value ? <span aria-hidden="true" data-glass-highlight="" className="absolute inset-0 rounded-[7px] bg-segment shadow-sm [[data-glass-moving]_&]:opacity-0" /> : null}
+          <span className="relative z-20">{option.label}</span>
         </button>
       ))}
     </div>

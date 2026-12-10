@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MoreMenu, ShareIcon, type MenuItem } from "../../ui";
+import { Glass, MoreMenu, ShareIcon, type MenuItem } from "../../ui";
 import type { PriceKey } from "../pricing";
 import { shareFare, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
@@ -51,16 +51,18 @@ export function QuoteActions({ fare, trip, listPrice, listLabel, perHour, hasBre
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem+var(--tab-bar,0px))]">
         <div className="pointer-events-auto mx-auto max-w-xl">
           {status === "failed" ? (
-            <p role="alert" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red">Link didn’t save. Share again.</p>
+            <p role="alert" data-glass-host="" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote text-red"><Glass still />Link didn’t save. Share again.</p>
           ) : null}
           {canLog && (logged || outbox.waiting) ? (
-            <p role="status" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote">
+            <p role="status" data-glass-host="" className="glass mb-2 rounded-2xl px-4 py-2.5 text-footnote">
+              <Glass still />
               {outbox.waiting
                 ? (outbox.waiting === 1 ? "1 job" : outbox.waiting + " jobs") + " waiting to send"
                 : logged === "sent" ? "Job logged" : "Job saved"}
             </p>
           ) : null}
-          <div className="glass flex items-center gap-1 rounded-full p-1">
+          <div data-glass-host="" className="glass flex items-center gap-1 rounded-full p-1">
+            <Glass still />
             <MoreMenu
               items={[
                 { label: "Adjust price", onSelect: () => setAdjusting(true) },
@@ -68,7 +70,8 @@ export function QuoteActions({ fare, trip, listPrice, listLabel, perHour, hasBre
                 ...more,
               ]}
             />
-            <button type="button" onClick={share} className="glass-tint flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full font-semibold transition-transform active:scale-[0.97]">
+            <button type="button" onClick={share} data-glass-host="" className="glass-tint flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full font-semibold">
+              <Glass tinted />
               <ShareIcon className="size-5" />
               {status === "copied" ? "Copied" : "Share"}
             </button>

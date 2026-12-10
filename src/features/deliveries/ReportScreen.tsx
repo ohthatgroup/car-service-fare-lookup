@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ChevronLeft, MoreMenu, Row, Section, Sheet } from "../../ui";
+import { Glass, ChevronLeft, MoreMenu, Row, Section, Sheet } from "../../ui";
 import { tally, type Marks, type Run } from "./plan";
 import { reportCsv } from "./report";
 import { ReportBody } from "./ReportBody";
@@ -58,8 +58,8 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart, ready = 
     <div className="fixed inset-0 z-30 overflow-y-auto bg-bg">
       <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]">
         <header className="mb-3 flex items-center justify-between gap-3">
-          <button type="button" onClick={onBack} aria-label="Back" className="glass grid size-tap place-items-center rounded-full text-tint"><ChevronLeft className="h-4" /></button>
-          {ready ? <div className="glass rounded-full"><MoreMenu below items={[{ label: "Share link", onSelect: shareRunLink }, { label: "Share PDF", onSelect: sharePdf }, { label: "Share CSV", onSelect: shareCsv }]} /></div> : null}
+          <button type="button" onClick={onBack} aria-label="Back" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-tint"><Glass /><ChevronLeft className="h-4" /></button>
+          {ready ? <div data-glass-host="" className="glass rounded-full"><Glass still /><MoreMenu below items={[{ label: "Share link", onSelect: shareRunLink }, { label: "Share PDF", onSelect: sharePdf }, { label: "Share CSV", onSelect: shareCsv }]} /></div> : null}
         </header>
         <ReportBody plan={run.plan} marks={marks} photos={photos} title={title} calls />
         {problem ? <p role="alert" className="mt-4 px-4 text-subhead text-red">{problem}</p> : null}
@@ -69,7 +69,7 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart, ready = 
         <div className="fixed inset-x-0 bottom-0 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
           <div className="mx-auto flex max-w-xl gap-2">
             <button type="button" onClick={() => setConfirm(true)} className="min-h-[3.25rem] flex-1 rounded-full bg-surface text-headline font-semibold text-tint shadow-[0_4px_16px_rgb(0_0_0/0.12)]">Restart</button>
-            <button type="button" onClick={onFinish} className="glass-tint min-h-[3.25rem] flex-[1.4] rounded-full text-headline font-semibold">Finish</button>
+            <button type="button" onClick={onFinish} data-glass-host="" className="glass-tint min-h-[3.25rem] flex-[1.4] rounded-full text-headline font-semibold"><Glass tinted />Finish</button>
           </div>
         </div>
       ) : null}

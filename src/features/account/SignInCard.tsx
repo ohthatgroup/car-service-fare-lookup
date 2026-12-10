@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { signIn, useAccount } from "./session";
+import { Glass } from "../../ui";
 
 /** For someone signed out: what an account of their own gives them, and the one way in. */
 export function SignInCard() {
@@ -15,7 +16,8 @@ export function SignInCard() {
           setFailed(false);
           signIn().then(({ error }) => setFailed(!!error), () => setFailed(true));
         }}
-        className="mt-4 flex min-h-tap w-full items-center justify-center rounded-full bg-tint font-semibold text-white active:opacity-80">
+        data-glass-host="" className="mt-4 flex min-h-tap w-full items-center justify-center rounded-full bg-tint font-semibold text-white">
+        <Glass tinted />
         Sign in with Google
       </button>
       {failed ? <p role="alert" className="mt-2 text-center text-footnote text-red">Sign-in didn’t start</p> : null}

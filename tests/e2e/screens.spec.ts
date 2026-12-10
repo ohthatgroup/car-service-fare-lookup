@@ -71,14 +71,14 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/today");
       await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
       await snap(page, "41-driver-today");
-      await page.getByRole("link", { name: "Settings" }).click();
+      await page.getByRole("tab", { name: "Settings" }).click();
       await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await snap(page, "42-driver-settings", true);
       await page.getByRole("button", { name: /^Aximote/ }).click();
       await expect(page.getByRole("dialog", { name: "Aximote" })).toBeVisible();
       await snap(page, "43-driver-connect-aximote");
       await page.getByRole("dialog", { name: "Aximote" }).getByRole("button", { name: "Cancel" }).click();
-      await page.getByRole("link", { name: "Quote" }).click();
+      await page.getByRole("tab", { name: "Quote" }).click();
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await snap(page, "44-driver-quote");
