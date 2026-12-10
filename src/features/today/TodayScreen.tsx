@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
-import { ChevronLeft, ChevronRight, Plus, PullDown, ReportIcon, Row, Screen, Section } from "../../ui";
+import { Glass, ChevronLeft, ChevronRight, Plus, PullDown, ReportIcon, Row, Screen, Section } from "../../ui";
 import { rentalOn, workDay, useLedger, useOutbox, withPending, type Ledger, type RentalRow } from "../ledger";
 import { AddSheet, EntrySheet } from "./AddSheet";
 import { closeoutState } from "./closeout";
@@ -177,11 +177,11 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
       trailing={onAdd ? (
         <span className="flex items-center gap-2">
           {onReport ? (
-            <button type="button" onClick={onReport} aria-label="Report" className="glass grid size-tap place-items-center rounded-full text-tint">
+            <button type="button" onClick={onReport} aria-label="Report" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-tint"><Glass />
               <ReportIcon className="size-[1.375rem]" />
             </button>
           ) : null}
-          <button type="button" onClick={onAdd} aria-label="Add" className="glass grid size-tap place-items-center rounded-full text-tint">
+          <button type="button" onClick={onAdd} aria-label="Add" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-tint"><Glass />
             <Plus className="size-6" />
           </button>
         </span>

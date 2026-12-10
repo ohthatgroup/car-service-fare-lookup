@@ -207,7 +207,7 @@ test("Today shows take-home for the day and the week, with what's estimated mark
   await page.route("**/www.hebcal.com/**", route => route.abort());
   await page.goto("/");
 
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Today" }).click();
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
   const card = page.getByRole("region", { name: "Take-home" });
   // $85 in fares; no rental period yet, so no car cost; gas from Aximote's estimate (none recorded here).
@@ -362,7 +362,7 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
   await expect(page.getByRole("button", { name: /^Test car/ })).toContainText("$89.29 a day");
 
   // Today: the day's share of the car, whatever hours were worked.
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Today" }).click();
   await expect(page.getByRole("region", { name: "Take-home" })).toContainText("Car−$89.29");
   await page.goto("/today?v=rental");
   await expect(page.getByRole("button", { name: /^Test car, car so far \$357\.14 of \$2,500/ })).toBeVisible();
@@ -432,7 +432,7 @@ test("an alias added in Place aliases finds the place, and a removed one stops",
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("link", { name: "Quote" }).click();
+  await page.getByRole("tab", { name: "Quote" }).click();
   await page.getByRole("button", { name: /Pickup/ }).click();
   await page.getByRole("dialog", { name: "Pickup" }).getByRole("button", { name: "Borough Park" }).click();
   const dropoff = page.getByRole("dialog", { name: "Drop-off" });

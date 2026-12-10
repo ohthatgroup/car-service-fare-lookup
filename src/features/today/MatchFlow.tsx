@@ -1,7 +1,7 @@
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { Checkmark, ChevronDown, ChevronRight, MoreMenu, Plus, Search, Section, Sheet } from "../../ui";
+import { Checkmark, ChevronDown, Glass, ChevronRight, MoreMenu, Plus, Search, Section, Sheet } from "../../ui";
 import { customerNames, edits, jobEntry, withPending, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips, useAximote } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
@@ -117,7 +117,8 @@ export function DayTimelineSheet({ date, ledger, userId, focus, onClose, onOpen,
       )}
       {pending ? (
         <div className="material-bar sticky bottom-0 z-20 -mx-4 mt-3 px-4 pt-3 pb-1">
-          <button type="button" onClick={onMatchAll} className="flex min-h-12 w-full items-center justify-center rounded-full bg-tint font-semibold text-white active:opacity-80">
+          <button type="button" onClick={onMatchAll} data-glass-host="" className="flex min-h-12 w-full items-center justify-center rounded-full bg-tint font-semibold text-white">
+            <Glass tinted />
             {pending === 1 ? "Match 1 drive" : "Match " + pending + " drives"}
           </button>
         </div>
@@ -251,7 +252,8 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         </div>
         {problem ? <p role="alert" className="mt-2 text-footnote text-red">{problem}</p> : null}
         <button type="button" disabled={saving} onClick={() => (ready ? void confirm(suggested) : setChanging(true))}
-          className="mt-3 flex min-h-12 w-full items-center justify-center rounded-full bg-tint font-semibold text-white active:opacity-80 disabled:opacity-50">
+          data-glass-host="" className="mt-3 flex min-h-12 w-full items-center justify-center rounded-full bg-tint font-semibold text-white disabled:opacity-50">
+          <Glass tinted />
           {ready ? "Confirm" : "Choose"}
         </button>
         {ready ? (

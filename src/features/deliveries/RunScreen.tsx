@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Checkmark, Close, LocationArrow, MoreMenu } from "../../ui";
+import { Glass, Checkmark, Close, LocationArrow, MoreMenu } from "../../ui";
 import { inRetryRound, lastMarkedStop, nextStop, openAt, tally, type Mark, type Marks, type Package, type Run, type Stop } from "./plan";
 import { RunMap, useHere, useLiveLeg } from "./RunMap";
 import type { MapView } from "./runMapGl";
@@ -184,12 +184,12 @@ export function RunScreen({ run, marks, add, onExit, onEnd }: {
           ) : null}
           {current && currentDone ? (
             <button type="button" onClick={() => { setFrom({ n: current.n, picked: picked?.n === current.n && picked.picked }); setPicked(null); }}
-              className="glass-tint mt-2 mb-1 min-h-[3.25rem] w-full rounded-full text-headline font-semibold">Next stop</button>
+              data-glass-host="" className="glass-tint mt-2 mb-1 min-h-[3.25rem] w-full rounded-full text-headline font-semibold"><Glass tinted />Next stop</button>
           ) : null}
           {current ? null : (
             <div className="px-1 pb-2">
               <h1 className="mb-3 text-title2 font-bold tracking-tight">All stops done</h1>
-              <button type="button" onClick={onEnd} className="glass-tint min-h-[3.25rem] w-full rounded-full text-headline font-semibold">End run</button>
+              <button type="button" onClick={onEnd} data-glass-host="" className="glass-tint min-h-[3.25rem] w-full rounded-full text-headline font-semibold"><Glass tinted />End run</button>
             </div>
           )}
         </div>

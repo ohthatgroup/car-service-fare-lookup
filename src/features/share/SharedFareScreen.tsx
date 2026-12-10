@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { Info, Row, Screen, Section, Wordmark } from "../../ui";
+import { Glass, Info, Row, Screen, Section, Wordmark } from "../../ui";
 import { useCatalog } from "../fares";
 import { BreakdownSheet } from "./BreakdownSheet";
 import { inferAddOns, inferBasis } from "./inferBasis";
@@ -26,7 +26,8 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
     <Screen
       title={<Wordmark />}
       trailing={fare ? (
-        <button type="button" onClick={() => setBreakdown(true)} aria-label="Price breakdown" className="glass grid size-tap place-items-center rounded-full text-tint">
+        <button type="button" onClick={() => setBreakdown(true)} aria-label="Price breakdown" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-tint">
+          <Glass />
           <Info className="size-6" />
         </button>
       ) : undefined}

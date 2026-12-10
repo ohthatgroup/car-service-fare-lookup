@@ -4,6 +4,9 @@ import type { Page } from "@playwright/test";
 import { DRIVER_ID, emptyLedger, expect, mockDatabase, signInAs, signInAsOwner, test } from "./fixtures";
 
 /** A small JPEG that CI prints for review, like the screen walk's. */
+// Glass on, for the review shots of the run screens.
+test.use({ glass: true });
+
 const review = (name: string) => ({ path: `test-results/screens/review/light-${name}.jpg`, type: "jpeg" as const, quality: 80, scale: "css" as const });
 
 // A made-up copy of the first run's page (made-up people and stops), as the owner's private table keeps the real one.
@@ -112,7 +115,7 @@ test("the first run comes in with the phone's marks, and the run takes the whole
   // Stops 1 to 3 were done on the old page, one package not delivered with a note.
   await owner(page, db, { done: [1, 2, 3], outcomes: { 1: { status: "delivered", at: AT(5), note: "" }, 2: { status: "delivered", at: AT(9), note: "" }, 3: { status: "delivered", at: AT(14), note: "" }, 4: { status: "missed", at: AT(15), note: "Gate locked." } }, last: 4 });
   await page.goto("/today");
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Deliveries" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Deliveries" }).click();
   await expect(page).toHaveURL(/\/deliveries$/);
   await expect(page.getByText("4 of 14")).toBeVisible();
   // The stop after the last one marked, with no tab bar.
@@ -421,7 +424,7 @@ test("another driver cannot open the Deliveries tab or its direct URL", async ({
   await expect(page).toHaveURL(/\/$/);
   const nav = page.getByRole("navigation", { name: "Sections" });
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Deliveries" })).toHaveCount(0);
+  await expect(nav.getByRole("tab", { name: "Deliveries" })).toHaveCount(0);
 });
 
 test("a signed-out visitor cannot open the direct Deliveries URL", async ({ mocked: page }) => {

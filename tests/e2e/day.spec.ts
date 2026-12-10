@@ -60,7 +60,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_jobs", "fl2_payments"]);
 
   // 3. Today counts both jobs: $85 + $90 in fares.
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Today" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Today" }).click();
   await expect(page.getByRole("heading", { name: "2 jobs" })).toBeVisible();
   await expect(page.getByText("$175").first()).toBeVisible();
 
@@ -78,7 +78,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
     .toEqual(["fl2_segments", "fl2_jobs", "fl2_payments", "fl2_segments", "fl2_save_actuals", "fl2_segments", "fl2_save_actuals"]);
 
   // 5. Change a rate in Settings; it's saved to the account.
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Settings" }).click();
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
   await rates.getByLabel("Earnings an hour").fill("45");
@@ -91,7 +91,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await expect.poll(() => community.map(entry => entry.path)).toEqual(["fl_undo_community"]);
 
   // 7. Vote on the open price change, from the quote.
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Quote" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Quote" }).click();
   await page.goto("/?f=Borough%20Park&t=JFK");
   await more(page, /Price vote/);
   await page.getByRole("dialog", { name: "Suggest a price" }).getByRole("button", { name: "Agree", exact: true }).click();
