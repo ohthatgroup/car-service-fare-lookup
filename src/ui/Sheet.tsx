@@ -33,7 +33,7 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
       {/* Liquid Glass behind everything, once the sheet is up. */}
       {fullscreen ? null : <SheetGlass sheet={ref} open={open} />}
       {/* One scroll area, so the list slides under the frosted header as on iOS. */}
-      <div className="sheet-scroll max-h-[inherit] overflow-y-auto overscroll-contain">
+      <div className="sheet-scroll relative max-h-[inherit] overflow-y-auto overscroll-contain">
         <div className="material-bar sticky top-0 z-10 px-4 pt-3 pb-1">
           <div className="flex min-h-tap items-center gap-2">
             {/* The sheet can't be dragged, so it has no grabber; a round X closes it, as on iOS. */}

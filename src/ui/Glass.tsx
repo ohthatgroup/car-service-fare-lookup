@@ -81,6 +81,14 @@ const SHEET_OPTICS: GlassOptics = {
 const SHEET_TINT = 0.82;
 const SHEET_BLUR = 6;
 
+// The page behind a sheet stands still while the sheet's list scrolls, so no glass needs to hear that scroll:
+// each glass on screen would picture the page again on it, a stutter every 120 ms in the scroll. Registered when
+// this module loads, before any glass mounts, so it runs ahead of the glass's own listeners. No other code in
+// the app listens for scroll inside a sheet.
+if (typeof window !== "undefined") window.addEventListener("scroll", event => {
+  if (event.target instanceof Element && event.target.classList.contains("sheet-scroll")) event.stopImmediatePropagation();
+}, { capture: true, passive: true });
+
 /** How much white (black in dark mode) covers what clear glass shows, and how much it frosts it, in px. */
 const CLEAR_TINT = 0.7;
 const CLEAR_BLUR = 4;
