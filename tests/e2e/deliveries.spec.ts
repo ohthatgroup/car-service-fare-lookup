@@ -4,9 +4,6 @@ import type { Page } from "@playwright/test";
 import { DRIVER_ID, emptyLedger, expect, mockDatabase, signInAs, signInAsOwner, test } from "./fixtures";
 
 /** A small JPEG that CI prints for review, like the screen walk's. */
-// Glass on, for the review shots of the run screens.
-test.use({ glass: true });
-
 const review = (name: string) => ({ path: `test-results/screens/review/light-${name}.jpg`, type: "jpeg" as const, quality: 80, scale: "css" as const });
 
 // A made-up copy of the first run's page (made-up people and stops), as the owner's private table keeps the real one.

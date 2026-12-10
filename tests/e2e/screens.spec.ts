@@ -32,6 +32,8 @@ function ledger(extra: Record<string, unknown> = {}): Ledger {
 for (const theme of ["light", "dark"] as const) {
   test.describe(theme, () => {
     test.use({ colorScheme: theme, glass: true });
+    // CI draws the glass in software, which makes this walk slower than the behaviour tests.
+    test.describe.configure({ timeout: 90_000 });
     const snap = async (page: Page, name: string, fullPage = false) => {
       await page.waitForTimeout(500);
       // Small JPEGs at CSS pixels, so CI can print them into its log for review (artifact downloads aren't reachable everywhere).
