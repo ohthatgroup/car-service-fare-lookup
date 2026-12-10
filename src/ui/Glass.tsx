@@ -76,10 +76,10 @@ const SHEET_OPTICS: GlassOptics = {
   bendMode: "radial", frostMix: 1, frostEdge: 1, saturation: 1.5, refraction: 1, bendDepth: 0.7, bendCurve: 12,
   dispersion: 0, magnify: 0, light: 0, cursorLight: false, shadow: 0,
   borderColor: "#000000", borderAlpha: 0, borderWidth: 0.95, outlineColor: "#000000", outlineAlpha: 0, outlineWidth: 0.1,
-  dark: { tint: 0.72, borderColor: "#ffffff", borderAlpha: 0.3, outlineColor: "#000000", outlineAlpha: 0.17 },
+  dark: { tint: 0.8, borderColor: "#ffffff", borderAlpha: 0.3, outlineColor: "#000000", outlineAlpha: 0.17 },
 };
-const SHEET_TINT = 0.82;
-const SHEET_BLUR = 6;
+const SHEET_TINT = 0.9;
+const SHEET_BLUR = 24;
 
 // The page behind a sheet stands still while the sheet's list scrolls, so no glass needs to hear that scroll:
 // each glass on screen would picture the page again on it, a stutter every 120 ms in the scroll. Registered when
