@@ -1,4 +1,5 @@
-import { GlassLayer } from "./liquid-glass/glass-layer";
+import { useEffect, useState, type RefObject } from "react";
+import { GlassLayer, type GlassOptics } from "./liquid-glass/glass-layer";
 import { GlassLens } from "./liquid-glass/glass-lens";
 import { useSolidGlass } from "./LiquidLens";
 
@@ -31,6 +32,54 @@ export function GlassSelection({ value }: { value: string | null }) {
   const solid = useSolidGlass() || glassOff();
   return <GlassLens value={value} disabled={solid} />;
 }
+
+/**
+ * A sheet's glass: frosted, with the rim bending what lies behind the sheet, as iOS 26's sheets. It fills the
+ * sheet from behind its content, takes the sheet's background colour as its tint, and leaves the sheet's own
+ * content out of what it bends. It comes in once the sheet has slid up and goes as it closes, so the page is
+ * never pictured on every frame of the slide; the sheet's CSS frost shows meanwhile and looks the same.
+ */
+export function SheetGlass({ sheet, open }: { sheet: RefObject<HTMLDialogElement | null>; open: boolean }) {
+  const solid = useSolidGlass() || glassOff();
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const dialog = sheet.current;
+    if (!open || !dialog) return;
+    let done = false;
+    const show = () => {
+      if (done) return;
+      done = true;
+      setUp(true);
+    };
+    const ended = (event: TransitionEvent) => {
+      if (event.target === dialog && event.propertyName === "translate") show();
+    };
+    dialog.addEventListener("transitionend", ended);
+    // A sheet that doesn't slide (reduced motion, or already open) sends no transitionend.
+    const timer = window.setTimeout(show, 450);
+    return () => {
+      dialog.removeEventListener("transitionend", ended);
+      window.clearTimeout(timer);
+      setUp(false);
+    };
+  }, [open, sheet]);
+  if (solid || !open || !up) return null;
+  return (
+    <div aria-hidden="true" data-glass-host="" className="sheet-glass pointer-events-none absolute inset-0 rounded-[inherit] [--glass-tint:var(--sys-bg)]">
+      <GlassLayer material="clear" tint={SHEET_TINT} blur={SHEET_BLUR} swell={false} pull={false} except=".sheet-scroll" optics={SHEET_OPTICS} />
+    </div>
+  );
+}
+
+/** Glass Card's optics (a rim that pulls the backdrop in, no colour split or light), with a hairline on dark glass. */
+const SHEET_OPTICS: GlassOptics = {
+  bendMode: "radial", frostMix: 1, frostEdge: 1, saturation: 1.5, refraction: 1, bendDepth: 0.7, bendCurve: 12,
+  dispersion: 0, magnify: 0, light: 0, cursorLight: false, shadow: 0,
+  borderColor: "#000000", borderAlpha: 0, borderWidth: 0.95, outlineColor: "#000000", outlineAlpha: 0, outlineWidth: 0.1,
+  dark: { tint: 0.72, borderColor: "#ffffff", borderAlpha: 0.3, outlineColor: "#000000", outlineAlpha: 0.17 },
+};
+const SHEET_TINT = 0.82;
+const SHEET_BLUR = 6;
 
 /** How much white (black in dark mode) covers what clear glass shows, and how much it frosts it, in px. */
 const CLEAR_TINT = 0.7;

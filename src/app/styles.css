@@ -34,7 +34,7 @@
   --text-footnote: 0.8125rem;
   --text-caption: 0.75rem;
   --radius-card: 0.625rem;
-  --radius-sheet: 0.875rem;
+  --radius-sheet: 2rem;
   --spacing-tap: 2.75rem;
 }
 
@@ -105,27 +105,40 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* Bottom sheet: a native modal dialog that slides up and keeps the reader's place behind it. */
+/* Bottom sheet: a native modal dialog that slides up and keeps the reader's place behind it. As on iOS 26 it
+   floats a little in from the edges, rounded all round, in glass: Liquid Glass UI's once it is up (SheetGlass),
+   frosted CSS until then, and solid where the phone asks for less transparency. */
 .sheet {
-  margin: auto auto 0;
-  width: 100%;
+  margin: auto auto 0.5rem;
+  width: calc(100% - 1rem);
   max-width: 40rem;
-  max-height: calc(100dvh - env(safe-area-inset-top) - 2.5rem);
+  max-height: calc(100dvh - env(safe-area-inset-top) - 3rem);
   border: 0;
   padding: 0;
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  background: var(--sys-bg);
-  box-shadow: 0 -0.5rem 2rem rgb(0 0 0 / 0.18);
+  border-radius: var(--radius-sheet);
+  background: color-mix(in srgb, var(--sys-bg) 84%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
+  backdrop-filter: saturate(180%) blur(30px);
+  box-shadow: 0 0.5rem 2.5rem rgb(0 0 0 / 0.22);
   translate: 0 0;
   transition: translate 0.32s cubic-bezier(0.32, 0.72, 0, 1), overlay 0.32s allow-discrete, display 0.32s allow-discrete;
 }
-.sheet:not([open]) { translate: 0 100%; }
-@starting-style { .sheet[open] { translate: 0 100%; } }
+.sheet:not([open]) { translate: 0 calc(100% + 1rem); }
+@starting-style { .sheet[open] { translate: 0 calc(100% + 1rem); } }
 .sheet::backdrop { background: rgb(0 0 0 / 0.32); transition: background 0.32s, overlay 0.32s allow-discrete, display 0.32s allow-discrete; }
 .sheet:not([open])::backdrop { background: rgb(0 0 0 / 0); }
 @starting-style { .sheet[open]::backdrop { background: rgb(0 0 0 / 0); } }
 @media (min-width: 48rem) {
-  .sheet { margin: auto; border-radius: var(--radius-sheet); }
+  .sheet { margin: auto; }
+}
+/* Once the glass draws, it is the sheet's background, and the header is clear until the list slides under it. */
+.sheet:has(> .sheet-glass[data-glass-ready]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet:has(> .sheet-glass[data-glass-ready]) .material-bar { background: color-mix(in srgb, var(--sys-bg) 55%, transparent); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .sheet { background: var(--sys-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sheet { background: var(--sys-bg); }
 }
 
 /* Full-screen drawer: the search takes over the whole screen, so the results sit at the top, above the keyboard. */
@@ -137,6 +150,7 @@
   max-height: 100dvh;
   border-radius: 0;
   box-shadow: none;
+  background: var(--sys-bg);
 }
 .sheet.sheet-fullscreen .material-bar { padding-top: calc(env(safe-area-inset-top) + 0.75rem); }
 

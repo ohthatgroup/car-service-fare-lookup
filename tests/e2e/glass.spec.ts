@@ -37,6 +37,15 @@ test.describe("glass on", () => {
       await page.mouse.move(5, 5);
       await page.waitForTimeout(1500);
       await page.screenshot(review(`${theme}-2-today`));
+      // A sheet in glass, once it has slid up.
+      await page.getByRole("tab", { name: "Quote" }).click();
+      await page.getByRole("button", { name: "About these prices" }).click();
+      const sheet = page.locator("dialog.sheet[open]");
+      await expect(sheet).toBeVisible();
+      if (webgl2) await expect(sheet.locator(".sheet-glass")).toHaveAttribute("data-glass-ready", /.*/);
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(800);
+      await page.screenshot(review(`${theme}-3-sheet`));
     });
   }
 });
@@ -77,6 +86,37 @@ for (const glass of [false, true]) {
       test.setTimeout(90_000);
       const result = await cost(page);
       console.log(`[glass-cost] glass=${glass} tabTrips=${result.taps}ms frames median=${result.median}ms worst=${result.worst}ms n=${result.count}`);
+    });
+    test(`what a glass sheet costs, glass ${glass ? "on" : "off"}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await owner(page);
+      await page.goto("/");
+      await expect(page.getByRole("tablist")).toBeVisible();
+      const started = Date.now();
+      for (let i = 0; i < 4; i++) {
+        await page.getByRole("button", { name: "About these prices" }).click();
+        await expect(page.locator("dialog.sheet[open]")).toBeVisible();
+        await page.waitForTimeout(600);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("dialog.sheet[open]")).toHaveCount(0);
+      }
+      const opens = Date.now() - started - 4 * 600;
+      await page.getByRole("button", { name: "About these prices" }).click();
+      await page.waitForTimeout(800);
+      const frames = await page.evaluate(async () => {
+        const box = document.querySelector("dialog.sheet[open] .sheet-scroll");
+        const gaps: number[] = [];
+        let last = performance.now();
+        let on = true;
+        const tick = (now: number) => { gaps.push(now - last); last = now; if (on) requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+        for (let y = 0; y < 40; y++) { box?.scrollBy(0, y < 20 ? 15 : -15); await new Promise(r => setTimeout(r, 16)); }
+        await new Promise(r => setTimeout(r, 500));
+        on = false;
+        gaps.sort((a, b) => a - b);
+        return { median: Math.round(gaps[Math.floor(gaps.length / 2)] ?? 0), worst: Math.round(gaps[gaps.length - 1] ?? 0), n: gaps.length, scrollable: (box?.scrollHeight ?? 0) - (box?.clientHeight ?? 0) };
+      });
+      console.log(`[glass-cost] sheet glass=${glass} fourOpens=${opens}ms scroll frames median=${frames.median}ms worst=${frames.worst}ms n=${frames.n} room=${frames.scrollable}px`);
     });
   });
 }
