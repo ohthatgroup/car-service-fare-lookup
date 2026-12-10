@@ -31,7 +31,7 @@ function ledger(extra: Record<string, unknown> = {}): Ledger {
 
 for (const theme of ["light", "dark"] as const) {
   test.describe(theme, () => {
-    test.use({ colorScheme: theme });
+    test.use({ colorScheme: theme, glass: true });
     const snap = async (page: Page, name: string, fullPage = false) => {
       await page.waitForTimeout(500);
       // Small JPEGs at CSS pixels, so CI can print them into its log for review (artifact downloads aren't reachable everywhere).

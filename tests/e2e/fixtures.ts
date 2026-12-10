@@ -176,7 +176,14 @@ export async function captureShareSheet(page: Page) {
     page.evaluate(() => (window as unknown as { __shared: { url?: string; text?: string }[] }).__shared);
 }
 
-export const test = base.extend<{ mocked: Page }>({
+export const test = base.extend<{ mocked: Page; glass: boolean }>({
+  // The glass draws in software in CI, which slows every step; tests of behaviour turn it off (the controls then keep
+  // their CSS look, as on a phone without WebGL2). The screen walk and the glass tests turn it on.
+  glass: [false, { option: true }],
+  page: async ({ page, glass }, use) => {
+    if (!glass) await page.addInitScript(() => document.documentElement.setAttribute("data-glass", "off"));
+    await use(page);
+  },
   mocked: async ({ page }, use) => {
     await mockDatabase(page);
     await use(page);

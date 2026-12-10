@@ -10,7 +10,7 @@ import { useSolidGlass } from "./LiquidLens";
  * `still` keeps a bar or a menu from swelling under a finger; buttons swell, as on iOS 26.
  */
 export function Glass({ tinted = false, still = false }: { tinted?: boolean; still?: boolean }) {
-  const solid = useSolidGlass();
+  const solid = useSolidGlass() || glassOff();
   return (
     <GlassLayer
       material={tinted ? "tinted" : "clear"}
@@ -28,10 +28,13 @@ export function Glass({ tinted = false, still = false }: { tinted?: boolean; sti
  * the chosen option holds an element marked `data-glass-highlight`, whose colour is the lens's.
  */
 export function GlassSelection({ value }: { value: string | null }) {
-  const solid = useSolidGlass();
+  const solid = useSolidGlass() || glassOff();
   return <GlassLens value={value} disabled={solid} />;
 }
 
 /** How much white (black in dark mode) covers what clear glass shows, and how much it frosts it, in px. */
 const CLEAR_TINT = 0.7;
 const CLEAR_BLUR = 4;
+
+/** `data-glass="off"` on the page keeps every control's CSS look (the behaviour tests set it). */
+const glassOff = () => document.documentElement.dataset.glass === "off";
