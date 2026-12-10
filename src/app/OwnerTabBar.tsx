@@ -36,7 +36,7 @@ export function OwnerTabBar() {
           return (
             <Link key={to} to={to} role="tab" aria-selected={active} aria-current={active ? "page" : undefined}
               className={"relative flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-medium " + (active ? "text-tint" : "text-label-2")}>
-              {active ? <span aria-hidden="true" data-glass-highlight="" className="absolute inset-0 rounded-full bg-fill [[data-glass-moving]_&]:opacity-0" /> : null}
+              {active ? <span aria-hidden="true" data-glass-highlight="" className="absolute inset-0 rounded-full bg-pill [[data-glass-moving]_&]:opacity-0" /> : null}
               <Icon className="relative z-20 size-6" />
               <span className="relative z-20">{label}</span>
             </Link>

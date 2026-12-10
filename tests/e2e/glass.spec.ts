@@ -26,8 +26,5 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
     await page.waitForTimeout(900);
     await page.screenshot(review(`${theme}-2-today`));
-    await page.getByRole("button", { name: "More" }).first().click().catch(() => undefined);
-    await page.waitForTimeout(700);
-    await page.screenshot(review(`${theme}-3-menu`));
   });
 }
