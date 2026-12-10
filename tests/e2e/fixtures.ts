@@ -181,7 +181,7 @@ export const test = base.extend<{ mocked: Page; glass: boolean }>({
   // their CSS look, as on a phone without WebGL2). The screen walk and the glass tests turn it on.
   glass: [false, { option: true }],
   page: async ({ page, glass }, use) => {
-    if (!glass) await page.addInitScript(() => document.documentElement.setAttribute("data-glass", "off"));
+    if (!glass) await page.addInitScript(() => { window.__noGlass = true; });
     await use(page);
   },
   mocked: async ({ page }, use) => {

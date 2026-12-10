@@ -36,5 +36,5 @@ export function GlassSelection({ value }: { value: string | null }) {
 const CLEAR_TINT = 0.7;
 const CLEAR_BLUR = 4;
 
-/** `data-glass="off"` on the page keeps every control's CSS look (the behaviour tests set it). */
-const glassOff = () => document.documentElement.dataset.glass === "off";
+/** Keeps every control's CSS look where the behaviour tests ask (they run without the glass). */
+const glassOff = () => window.__noGlass === true;
