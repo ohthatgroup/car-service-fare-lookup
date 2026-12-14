@@ -76,3 +76,25 @@ test("a link that was never saved says so", async ({ mocked: page }) => {
   await page.goto("/?view=shared&code=ffffffffffffffffffffffffffffffff");
   await expect(page.getByText("Fare not found")).toBeVisible();
 });
+
+test("the same live rental report URL shows a changed fare after reopening", async ({ mocked: page }) => {
+  const code = "ae".repeat(16);
+  let fare = 120;
+  await page.route("**/api/report?**", async route => {
+    expect(new URL(route.request().url()).searchParams.get("code")).toBe(code);
+    await route.fulfill({ json: {
+      v: 1, live: true, made: "2026-12-14T17:00:00.000Z", title: "Nov 23 – Dec 20, 2026 · Test customer",
+      start: "2026-11-23", end: "2026-12-20", single: false, takeHome: fare, gross: fare,
+      costs: 0, car: 0, hours: 1, planned: null, estimated: false, flags: [],
+      collect: [], money: null, costLines: [], rental: null, receipts: null, rows: [],
+    } });
+  });
+  const url = "/report/" + code;
+  await page.goto(url);
+  await expect(page.getByText(/^Updated Dec 14/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Take-home" })).toContainText("of $120");
+  fare = 175;
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Take-home" })).toContainText("of $175");
+  await expect(page).toHaveURL(url);
+});

@@ -23,7 +23,8 @@ import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rent
 import { useWorkWeek } from "./zmanim";
 import { CollectCard, MoneyPair, RentalCard, TakeHome } from "./cards";
 
-export type TodayView = "day" | "week" | "rental" | "all";
+import type { TodayView } from "./report";
+export type { TodayView } from "./report";
 export type TodaySearch = { v?: TodayView; d?: string };
 /** What a tap on Today opens. */
 export type Target = Layer;

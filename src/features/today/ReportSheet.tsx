@@ -85,7 +85,7 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
     if (format === "link") {
       // The share sheet opens straight from the tap, so nothing waits before it.
       try {
-        const result = await shareReport(report);
+        const result = await shareReport(report, window.location.origin, range.kind === "rental" && chosen ? [...chosen] : null);
         void client.invalidateQueries({ queryKey: ["report-links"] });
         if (result === "shared") onClose();
         else if (result === "copied") setProblem("Link copied");

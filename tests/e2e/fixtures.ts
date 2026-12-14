@@ -12,6 +12,11 @@ const fares = [
  * `saved`, keyed by code, and the shared-fare lookup reads them back.
  */
 export async function mockDatabase(page: Page, saved = new Map<string, unknown>(), ledger: Ledger | null = null) {
+  await page.route("**/api/report?**", async route => {
+    const code = new URL(route.request().url()).searchParams.get("code");
+    const row = ledger?.tables.fl2_report_shares?.find(share => (share as { code?: string }).code === code) as { snapshot?: unknown } | undefined;
+    await route.fulfill({ json: row?.snapshot ?? null });
+  });
   await page.route("**/rest/v1/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;

@@ -11,7 +11,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const signed = (n: number) => (n < 0 ? "−" : "") + money(Math.abs(round(n)));
 const made = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** A report someone shared: the copy made when they shared it, laid out as Today lays out a period. Read only. */
+/** A read-only report laid out like Today. Rental links can show a fresh version on the same URL. */
 export function SharedReportScreen({ code }: { code: string }) {
   const lookup = useSharedReport(code);
   return (
@@ -35,7 +35,7 @@ function Body({ report }: { report: SharedReport }) {
     <>
       <header className="mb-3 flex min-h-tap flex-col items-center justify-center text-center">
         <h2 className="text-headline font-semibold">{report.title}</h2>
-        <p className="text-footnote text-label-2">Made {made.format(new Date(report.made))}</p>
+        <p className="text-footnote text-label-2">{report.live ? "Updated " : "Made "}{made.format(new Date(report.made))}</p>
       </header>
       <TakeHome takeHome={report.takeHome} flags={flags} estimated={report.estimated} gross={report.gross} costs={report.costs} car={report.car}
         hours={report.hours} planned={report.planned}
