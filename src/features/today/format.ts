@@ -1,5 +1,5 @@
 import { hoursLabel } from "../../lib/time";
-import type { DriveRow } from "../ledger";
+import type { DriveRow } from "../ledger/reportModel";
 
 export { hoursLabel };
 

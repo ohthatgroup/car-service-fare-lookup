@@ -2,6 +2,7 @@ import { money } from "../../lib/money";
 import type { JobRow } from "../ledger";
 import type { Layer } from "./layers";
 import type { DayTotals, Missing } from "./totals";
+import { REPORT_FLAG_LABELS } from "./reportFlagLabels";
 
 /** One reason take-home is an estimate, and the sheet that fixes it. */
 export type Flag = { key: Missing; label: string; fix: Layer | null };
@@ -41,20 +42,20 @@ export function flagsFor({ missing, days, jobs, uncertainIds }: Scope): Flag[] {
   for (const key of missing) {
     switch (key) {
       case "fares":
-        flags.push({ key, label: "Fare missing", fix: jobsFix("Fare missing", jobs.filter(job => job.fare == null)) });
+        flags.push({ key, label: REPORT_FLAG_LABELS.fares, fix: jobsFix(REPORT_FLAG_LABELS.fares, jobs.filter(job => job.fare == null)) });
         break;
       case "hours":
-        flags.push({ key, label: "Working time missing", fix: jobsFix("Working time missing", jobs.filter(job => job.working_minutes == null)) });
+        flags.push({ key, label: REPORT_FLAG_LABELS.hours, fix: jobsFix(REPORT_FLAG_LABELS.hours, jobs.filter(job => job.working_minutes == null)) });
         break;
       case "times":
-        flags.push({ key, label: "Start time missing", fix: jobsFix("Start time missing", jobs.filter(job => uncertainIds?.has(job.id))) });
+        flags.push({ key, label: REPORT_FLAG_LABELS.times, fix: jobsFix(REPORT_FLAG_LABELS.times, jobs.filter(job => uncertainIds?.has(job.id))) });
         break;
       case "rental":
-        flags.push({ key, label: "No rental period", fix: { kind: "rental" } });
+        flags.push({ key, label: REPORT_FLAG_LABELS.rental, fix: { kind: "rental" } });
         break;
       case "fuel": {
         const without = days.filter(day => day.missing.includes("fuel")).sort((a, b) => b.date.localeCompare(a.date));
-        flags.push({ key, label: "No gas", fix: daysFix("No gas", "fuel", without.map(day => ({ date: day.date, detail: money(round(day.fuelCost)) }))) });
+        flags.push({ key, label: REPORT_FLAG_LABELS.fuel, fix: daysFix(REPORT_FLAG_LABELS.fuel, "fuel", without.map(day => ({ date: day.date, detail: money(round(day.fuelCost)) }))) });
         break;
       }
       case "drives":

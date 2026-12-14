@@ -1,10 +1,10 @@
-import { rentalDailyRate, rentalRecoveryRate } from "../pricing";
-import { customerKey, rentalOn, tidyCustomer, type Ledger, type RentalRow } from "../ledger";
-import { flagsFor } from "./fixes";
+import { rentalDailyRate, rentalRecoveryRate } from "../pricing/reportModel";
+import { customerKey, rentalOn, tidyCustomer, type Ledger, type RentalRow } from "../ledger/reportModel";
+import { reportFlagLabels } from "./reportFlagLabels";
 import { dayLabel, rangeLabel } from "./format";
-import { expenseJobIds, route } from "./JobSheet";
+import { expenseJobIds, route } from "./reportFields";
 import { dateOffset, dayTotals, jobDrives, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals, type Period } from "./totals";
-import type { TodayView } from "./TodayScreen";
+export type TodayView = "day" | "week" | "rental" | "all";
 
 /** What a report covers: one day, a run of days (a work week keeps its Shabbos times), a rental period, or all time. */
 export type ReportRange =
@@ -93,7 +93,7 @@ export function rangeDates(range: ReportRange, ledger: Ledger, today: string): {
   return { start: range.start ?? firstDate(ledger, today), end: range.end ?? today };
 }
 
-function title(range: ReportRange): string {
+export function reportTitle(range: ReportRange): string {
   if (range.kind === "period" && range.title) return range.title;
   const year = (date: string) => date.slice(0, 4);
   if (range.kind === "day") return dayLabel(range.start, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
@@ -124,7 +124,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
     ({ jobs, gross, hours, missing } = day);
     costs = day.operatingCost;
     car = day.carCost;
-    flags = flagsFor({ missing: day.missing, days, jobs }).map(flag => flag.label);
+    flags = reportFlagLabels(day.missing);
     planned = ledger.settings.dailyHours ?? null;
   } else if (range.kind === "rental") {
     const totals = rentalTotals(range.rental, ledger, today);
@@ -132,7 +132,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
     ({ jobs, gross, hours, missing } = totals);
     costs = totals.costs;
     car = totals.carCost;
-    flags = flagsFor({ missing: totals.missing, days, jobs }).map(flag => flag.label);
+    flags = reportFlagLabels(totals.missing);
     planned = range.rental.planned_hours;
     receipts = { amount: totals.receipts, aximote: totals.aximoteFuel };
     if (totals.closed) {
@@ -152,7 +152,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
     ({ jobs, gross, hours, missing } = totals);
     costs = totals.operating;
     car = totals.carCost;
-    flags = flagsFor({ missing: totals.missing, days, jobs, uncertainIds: selected.uncertainIds }).map(flag => flag.label);
+    flags = reportFlagLabels(totals.missing);
     planned = range.planned;
   }
 
@@ -176,7 +176,7 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
 
   const rows = rideRows({ days, ledger, receipts: receiptRows ? sum(receiptRows, row => row.amount) : null, byDay, range, today, takeHome: gross - costs - car });
   return {
-    title: title(range), start: range.start, end: range.end, single,
+    title: reportTitle(range), start: range.start, end: range.end, single,
     takeHome: gross - costs - car, gross, costs, car, hours, planned, estimated: missing.length > 0,
     flags: missing.length || toMatch ? [...flags, ...(toMatch ? [toMatch === 1 ? "1 drive to match" : toMatch + " drives to match"] : [])] : [],
     toMatch, jobs: reportJobs,

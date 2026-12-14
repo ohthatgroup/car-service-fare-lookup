@@ -5,8 +5,8 @@
 // or drive on the week's first or last day with no time to place it is counted by its date (no one works over
 // Shabbos, which is where the week turns) and marks the week as an estimate, where the old app left it out. A job
 // with no start time and no drives is placed by when it was logged, when that was the same day.
-import { rentalDays, rentalRecoveryRate, round2 } from "../pricing";
-import { rentalOn, todayNY, workDay, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger";
+import { rentalDays, rentalRecoveryRate, round2 } from "../pricing/reportModel";
+import { rentalOn, todayNY, workDay, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger/reportModel";
 
 export const MANUAL_FUEL = "manual_day_fuel";
 export const RENTAL_PAYMENT = "rental_payment";

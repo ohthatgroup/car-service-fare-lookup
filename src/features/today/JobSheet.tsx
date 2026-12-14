@@ -5,11 +5,10 @@ import { customerNames, edits, matchingCustomers, savedCustomer, workDay, useLed
 import { dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
 import { isCarTrip, jobDrives } from "./totals";
 
-export const route = (job: { pickup: string | null; destination: string | null }) => [job.pickup, job.destination].filter(Boolean).join(" → ") || "Job";
+import { route, expenseJobIds } from "./reportFields";
+export { route, expenseJobIds } from "./reportFields";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const minutes = (value: number | null) => (value == null ? "—" : hoursLabel(value / 60));
-
-export const expenseJobIds = (row: ExpenseRow) => [...new Set([row.job_id, ...row.job_ids].filter((id): id is string => !!id))];
 const COST: Record<string, string> = { toll: "Toll", parking: "Parking" };
 
 export type JobAction = { kind: "payment" | "toll" | "parking"; jobId: string } | { kind: "editPayment"; payment: PaymentRow } | { kind: "editCost"; expense: ExpenseRow };
