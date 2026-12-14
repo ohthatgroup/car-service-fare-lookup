@@ -15,10 +15,11 @@ function esc(s: string){
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-async function rpc(name: string, code: string, key: string): Promise<unknown> {
+async function rpc(name: string, code: string, readKey?: string): Promise<unknown> {
   const r = await fetch(SB + "/rest/v1/rpc/" + name, {
     method: "POST",
-    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json",
+      ...(readKey ? { "X-FareLookup-Report-Key": readKey } : {}) },
     body: JSON.stringify({ p_code: code }),
     redirect: "error",
     cache: "no-store",
@@ -29,16 +30,16 @@ async function rpc(name: string, code: string, key: string): Promise<unknown> {
 }
 
 async function frozenReport(code: string): Promise<SharedReport | null> {
-  const report = SharedReport.safeParse(await rpc("fl_get_report_share", code, KEY));
+  const report = SharedReport.safeParse(await rpc("fl_get_report_share", code));
   return report.success ? { ...report.data, live: false } : null;
 }
 
 async function currentReport(code: string): Promise<SharedReport | null> {
   // Never put this key in a VITE_* variable or bundle it in the browser. Missing rollout config leaves old links working.
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.FARELOOKUP_REPORT_READ_KEY;
   if (key) {
     try {
-      return liveReportFrom(await rpc("fl_get_live_rental_report_ledger", code, key));
+      return liveReportFrom(await rpc("fl_read_live_rental_report", code, key));
     } catch { /* New migration or live read unavailable: show the old report with its original date. */ }
   }
   return frozenReport(code);

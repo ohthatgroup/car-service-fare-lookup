@@ -99,7 +99,7 @@ afterEach(() => {
 
 describe("public report endpoint", () => {
   it("returns only the share projection, bypasses caches, and forwards no viewer-supplied scope", async () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-server-only");
+    vi.stubEnv("FARELOOKUP_REPORT_READ_KEY", "test-server-only");
     const fetcher = vi.fn(async () => Response.json({ snapshot, ledger: changed, private: "never sent" }));
     vi.stubGlobal("fetch", fetcher);
     const res = response();
@@ -110,14 +110,14 @@ describe("public report endpoint", () => {
     expect(res.json.mock.calls[0]?.[0]).not.toHaveProperty("ledger");
     expect(res.json.mock.calls[0]?.[0]).not.toHaveProperty("private");
     expect(res.json.mock.calls[0]?.[0]).not.toHaveProperty("customer_keys");
-    expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("fl_get_live_rental_report_ledger"), expect.objectContaining({
+    expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("fl_read_live_rental_report"), expect.objectContaining({
       body: JSON.stringify({ p_code: code }),
-      headers: expect.objectContaining({ Authorization: "Bearer test-server-only" }),
+      headers: expect.objectContaining({ "X-FareLookup-Report-Key": "test-server-only" }),
     }));
   });
 
   it("does not fall back to a cached snapshot when a link is revoked", async () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-server-only");
+    vi.stubEnv("FARELOOKUP_REPORT_READ_KEY", "test-server-only");
     const fetcher = vi.fn(async () => Response.json(null));
     vi.stubGlobal("fetch", fetcher);
     const res = response();
@@ -127,7 +127,7 @@ describe("public report endpoint", () => {
   });
 
   it("keeps the original timestamp when live reads are unavailable", async () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-server-only");
+    vi.stubEnv("FARELOOKUP_REPORT_READ_KEY", "test-server-only");
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(Response.json(snapshot));

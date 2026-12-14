@@ -63,7 +63,9 @@ MIT — see `LICENSE`.
 
 ### Live rental report links
 
-Apply the live rental report migration and configure `SUPABASE_SERVICE_ROLE_KEY` in the Vercel server environment
+Apply the live rental report migration. Configure a dedicated random 32-byte hex `FARELOOKUP_REPORT_READ_KEY`
+in the Vercel server environment and store only its SHA-256 digest in the private
+`farelookup_private.report_read_key` table (the single row uses `id = true`). No Supabase administrator key is needed
 (never `VITE_*`). The server-only RPC selects the owner and exact original rental period from the existing share code.
 Eligible links keep their old URL and refresh on open and once a minute while visible. Customer-filtered rental links only refresh jobs for their saved customer selection. Older links naming exactly one
 matching customer can also refresh; older links that only have a customer count stay frozen, as do non-rental reports. If the server key or migration is not ready, existing links continue to

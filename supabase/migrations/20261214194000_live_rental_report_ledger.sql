@@ -65,3 +65,32 @@ $$;
 
 revoke all on function public.fl_get_live_rental_report_ledger(text) from public, anon, authenticated;
 grant execute on function public.fl_get_live_rental_report_ledger(text) to service_role;
+
+-- Only this one read gets a dedicated app credential, never the project's admin key.
+create schema if not exists farelookup_private;
+revoke all on schema farelookup_private from public, anon, authenticated;
+create table if not exists farelookup_private.report_read_key (
+  id boolean primary key default true check (id),
+  key_digest bytea not null check (octet_length(key_digest) = 32)
+);
+alter table farelookup_private.report_read_key enable row level security;
+revoke all on table farelookup_private.report_read_key from public, anon, authenticated;
+
+create or replace function public.fl_read_live_rental_report(p_code text)
+returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  presented text := nullif(current_setting('request.headers', true), '')::jsonb ->> 'x-farelookup-report-key';
+begin
+  if presented is null or presented !~ '^[a-f0-9]{64}$' or not exists (
+    select 1 from farelookup_private.report_read_key k
+    where k.id and k.key_digest = sha256(convert_to(presented, 'UTF8'))
+  ) then
+    raise insufficient_privilege using message = 'Report read is not authorized';
+  end if;
+  return public.fl_get_live_rental_report_ledger(p_code);
+end;
+$$;
+
+revoke all on function public.fl_read_live_rental_report(text) from public, anon, authenticated;
+grant execute on function public.fl_read_live_rental_report(text) to anon;
