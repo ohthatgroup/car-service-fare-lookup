@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Glass, Close, Plus, Row, Section } from "../../ui";
+import { useEffect, useState } from "react";
+import { Glass, Close, Plus, Row, Screen, Section } from "../../ui";
 import { useAccount } from "../account";
 import { tally, type Run } from "./plan";
 import { NewRunSheet } from "./NewRunSheet";
@@ -11,30 +10,31 @@ import { RunScreen } from "./RunScreen";
 import { fetchMarks, withPending, type DeliveryOp } from "./store";
 import { useDeliveries } from "./useDeliveries";
 
-/** The Deliveries tab takes the whole screen: the run under way, or the runs before. X goes back to the app. */
-export default function DeliveriesScreen() {
+/**
+ * The Routes tab: the delivery run under way and the runs before. A run opens to the whole screen; its X comes back here.
+ */
+export default function DeliveriesScreen({ runOpen, onRunOpen }: { runOpen: boolean; onRunOpen: (open: boolean) => void }) {
   const deliveries = useDeliveries();
-  const navigate = useNavigate();
+  const setRunOpen = onRunOpen;
   const [report, setReport] = useState<{ runId: string; ending: boolean } | null>(null);
   const [upload, setUpload] = useState<{ rows: CsvRow[]; fileName: string } | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
-  const exit = () => {
-    // Back to the screen the tab was opened from, or Today when it was opened on its own.
-    if (window.history.length > 1) window.history.back();
-    else void navigate({ to: "/today" });
-  };
+  const exit = () => setRunOpen(false);
   const { active, marks } = deliveries;
+  // An address that asks for a run when none is under way shows the list.
+  const noRun = runOpen && deliveries.status === "ready" && !active;
+  useEffect(() => { if (noRun) onRunOpen(false); }, [noRun, onRunOpen]);
 
   if (report?.ending && active && report.runId === active.id) {
     return (
       <ReportScreen run={active} marks={marks} onBack={() => setReport(null)}
-        onFinish={() => { deliveries.add({ kind: "finish", runId: active.id, at: new Date().toISOString() }); setReport(null); }}
+        onFinish={() => { deliveries.add({ kind: "finish", runId: active.id, at: new Date().toISOString() }); setReport(null); setRunOpen(false); }}
         onRestart={() => { deliveries.add({ kind: "clear", runId: active.id }); setReport(null); }} />
     );
   }
   const past = report && !report.ending ? deliveries.runs.find(run => run.id === report.runId) : null;
   if (past) return <PastReport run={past} pending={deliveries.pending} onBack={() => setReport(null)} />;
-  if (active && deliveries.marksStatus !== "ready") {
+  if (runOpen && active && deliveries.marksStatus !== "ready") {
     return (
       <div className="fixed inset-0 z-30 bg-bg">
         <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
@@ -48,16 +48,17 @@ export default function DeliveriesScreen() {
       </div>
     );
   }
-  if (active) return <RunScreen key={active.id} run={active} marks={marks} add={deliveries.add} onExit={exit} onEnd={() => setReport({ runId: active.id, ending: true })} />;
+  if (runOpen && active) return <RunScreen key={active.id} run={active} marks={marks} add={deliveries.add} onExit={exit} onEnd={() => setReport({ runId: active.id, ending: true })} />;
 
+  const done = deliveries.runs.filter(run => run !== active);
   return (
-    <div className="fixed inset-0 z-30 overflow-y-auto bg-bg">
-      <main className="mx-auto w-full max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)]">
-        <header className="mb-3 flex items-center justify-between gap-3">
-          <button type="button" onClick={exit} aria-label="Close" data-glass-host="" className="glass grid size-tap place-items-center rounded-full text-label-2"><Glass /><Close className="size-5" /></button>
+    <>
+      <Screen
+        title="Routes"
+        trailing={
           <label data-glass-host="" className="glass grid size-tap cursor-pointer place-items-center rounded-full text-tint" aria-label="New run">
             <Glass />
-            <Plus className="size-5" />
+            <Plus className="size-6" />
             <input type="file" accept=".csv,text/csv,text/plain" className="sr-only" aria-label="New run from a CSV" onChange={event => {
               const file = event.target.files?.[0];
               event.target.value = "";
@@ -70,19 +71,31 @@ export default function DeliveriesScreen() {
               }, () => setFileProblem("That file didn't open"));
             }} />
           </label>
-        </header>
-        <h1 className="mb-4 text-large-title font-bold tracking-tight">Deliveries</h1>
+        }
+      >
         {fileProblem ? <p role="alert" className="mb-3 px-4 text-subhead text-red">{fileProblem}</p> : null}
-        {deliveries.status === "error" ? <p role="alert" className="px-4 text-subhead text-red">No signal. Deliveries show when it's back.</p> : null}
-        {deliveries.runs.length ? (
-          <Section>
-            {deliveries.runs.map(run => <PastRow key={run.id} run={run} pending={deliveries.pending} onOpen={() => setReport({ runId: run.id, ending: false })} />)}
+        {deliveries.status === "error" ? <p role="alert" className="px-4 text-subhead text-red">No signal. Routes show when it's back.</p> : null}
+        {active ? (
+          <Section header="Under way">
+            <ActiveRow run={active} marks={marks} ready={deliveries.marksStatus === "ready"} onOpen={() => setRunOpen(true)} />
           </Section>
         ) : null}
-      </main>
-      {upload ? <NewRunSheet rows={upload.rows} fileName={upload.fileName} onClose={() => setUpload(null)} onMade={() => { setUpload(null); deliveries.retry(); }} /> : null}
-    </div>
+        {done.length ? (
+          <Section header="Done">
+            {done.map(run => <PastRow key={run.id} run={run} pending={deliveries.pending} onOpen={() => setReport({ runId: run.id, ending: false })} />)}
+          </Section>
+        ) : null}
+      </Screen>
+      {upload ? <NewRunSheet rows={upload.rows} fileName={upload.fileName} onClose={() => setUpload(null)} onMade={() => { setUpload(null); deliveries.retry(); setRunOpen(true); }} /> : null}
+    </>
   );
+}
+
+const shortDate = (runDate: string) => new Date(runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+function ActiveRow({ run, marks, ready, onOpen }: { run: Run; marks: ReturnType<typeof useDeliveries>["marks"]; ready: boolean; onOpen: () => void }) {
+  const counts = tally(run.plan, marks);
+  return <Row label={run.name} subtitle={shortDate(run.runDate) + " · " + run.plan.stops.length + " stops"} detail={ready ? counts.delivered + " of " + counts.total : undefined} onClick={onOpen} />;
 }
 
 function useRunMarks(run: Run, pending: readonly DeliveryOp[]) {
@@ -95,8 +108,7 @@ function useRunMarks(run: Run, pending: readonly DeliveryOp[]) {
 function PastRow({ run, pending, onOpen }: { run: Run; pending: readonly DeliveryOp[]; onOpen: () => void }) {
   const { marks, ready } = useRunMarks(run, pending);
   const counts = tally(run.plan, marks);
-  const date = new Date(run.runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return <Row label={run.name} subtitle={date + " · " + run.plan.stops.length + " stops"} detail={ready ? counts.delivered + " of " + counts.total : undefined} onClick={onOpen} />;
+  return <Row label={run.name} subtitle={shortDate(run.runDate) + " · " + run.plan.stops.length + " stops"} detail={ready ? counts.delivered + " of " + counts.total : undefined} onClick={onOpen} />;
 }
 
 function PastReport({ run, pending, onBack }: { run: Run; pending: readonly DeliveryOp[]; onBack: () => void }) {

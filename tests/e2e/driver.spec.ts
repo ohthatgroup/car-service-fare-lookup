@@ -31,9 +31,9 @@ test("another driver gets their own Today and Settings, and connects their own A
     }
   });
 
-  await page.goto("/today");
+  await page.goto("/dashboard");
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   // The driver reads only their own rows, and the app asks for nobody else's.
   await page.getByRole("tab", { name: "Settings" }).click();
   await expect(page.getByText("Community changes")).toHaveCount(0);

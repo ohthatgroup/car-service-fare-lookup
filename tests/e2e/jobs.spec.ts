@@ -33,7 +33,7 @@ test("the owner fixes a logged job: fare, time, drives, a toll, a payment, and a
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
   page.on("dialog", dialog => void dialog.accept());
-  await page.goto("/today");
+  await page.goto("/dashboard");
 
   // 1. Open the job; Edit is its one action.
   await page.getByRole("button", { name: /^Borough Park → JFK/ }).click();
@@ -104,7 +104,7 @@ test("the owner moves a saved drive to a job and adds a drive by hand", async ({
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
   await ownerAximote(page, route => route.fulfill({ json: { trips: [] } }));
-  await page.goto("/today");
+  await page.goto("/dashboard");
 
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
@@ -147,7 +147,7 @@ test("matching says what went wrong where it happened, and every kind chip is a 
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
   await ownerAximote(page, route => route.fulfill({ status: 502, json: { error: "Aximote didn’t answer" } }));
-  await page.goto("/today");
+  await page.goto("/dashboard");
 
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
@@ -188,7 +188,7 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
     { source_key: "api:v1:a", started_at: "2026-11-26T13:30:00Z", ended_at: "2026-11-26T13:45:00Z", distance_mi: 3.1, duration_minutes: 15, fuel_gallons: 0.2, origin: "Brooklyn", destination: "Brooklyn" },
     { source_key: "api:v1:b", started_at: "2026-11-26T14:00:00Z", ended_at: "2026-11-26T14:45:00Z", distance_mi: 18.4, duration_minutes: 45, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
   ] } }));
-  await page.goto("/today");
+  await page.goto("/dashboard");
 
   // 1. Close out: the pickup drive still needs its job, so Close day waits.
   await page.getByRole("button", { name: /^Close out/ }).click();

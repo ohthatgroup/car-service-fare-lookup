@@ -37,12 +37,12 @@ const TodaySearchSchema = z.object({
 
 const todayRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/today",
+  path: "/dashboard",
   validateSearch: search => TodaySearchSchema.parse(search),
   component: function TodayRoute() {
     const account = useAccount();
     const search = todayRoute.useSearch();
-    const navigate = useNavigate({ from: "/today" });
+    const navigate = useNavigate({ from: "/dashboard" });
     if (account.status === "loading") return null;
     if (account.status !== "signedIn") return <Navigate to="/" replace />;
     return <Suspense fallback={null}><TodayScreen search={search} onSearch={next => void navigate({ search: next, replace: true })} /></Suspense>;
@@ -115,19 +115,40 @@ const settingsRoute = createRoute({
   },
 });
 
-const deliveriesRoute = createRoute({
+/** Today became Dashboard and Deliveries became Routes: old addresses and home-screen links still land. */
+const oldTodayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/today",
+  validateSearch: search => TodaySearchSchema.parse(search),
+  component: function OldTodayRoute() {
+    const search = oldTodayRoute.useSearch();
+    return <Navigate to="/dashboard" search={search} replace />;
+  },
+});
+const oldDeliveriesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/deliveries",
+  component: () => <Navigate to="/routes" search={{ run: "open" }} replace />,
+});
+
+const RoutesSearchSchema = z.object({ run: z.literal("open").optional().catch(undefined) });
+
+const deliveriesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/routes",
+  validateSearch: search => RoutesSearchSchema.parse(search),
   component: function DeliveriesRoute() {
     const account = useAccount();
+    const search = deliveriesRoute.useSearch();
+    const navigate = useNavigate({ from: "/routes" });
     if (account.status === "loading") return null;
     if (account.status !== "signedIn" || !account.owner) return <Navigate to="/" replace />;
-    return <Suspense fallback={null}><DeliveriesScreen /></Suspense>;
+    return <Suspense fallback={null}><DeliveriesScreen runOpen={search.run === "open"} onRunOpen={open => void navigate({ search: open ? { run: "open" } : {}, replace: !open })} /></Suspense>;
   },
 });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, runLinkRoute, labRoute()] : [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, runLinkRoute]),
+  routeTree: rootRoute.addChildren(__DESIGN_LAB__ ? [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, runLinkRoute, oldTodayRoute, oldDeliveriesRoute, labRoute()] : [quoteRoute, todayRoute, deliveriesRoute, settingsRoute, sharedReportRoute, runLinkRoute, oldTodayRoute, oldDeliveriesRoute]),
   defaultPreload: "intent",
   parseSearch,
   stringifySearch,

@@ -39,6 +39,10 @@ export const ReportIcon = ({ className }: IconProps) => (
 export const BoxIcon = ({ className }: IconProps) => (
   <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5" /></svg>
 );
+/** A road between two places: routes. */
+export const RouteIcon = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><circle cx="6" cy="19" r="2.2" /><circle cx="18" cy="5" r="2.2" /><path d="M8.2 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.8" /></svg>
+);
 export const CalendarIcon = ({ className }: IconProps) => (
   <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
 );

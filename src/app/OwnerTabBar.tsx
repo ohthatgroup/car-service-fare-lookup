@@ -1,14 +1,14 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { BoxIcon, CalendarIcon, GearIcon, Glass, GlassSelection, TagIcon } from "../ui";
+import { CalendarIcon, GearIcon, Glass, GlassSelection, RouteIcon, TagIcon } from "../ui";
 import { useAccount } from "../features/account";
 
 const TABS = [
   { to: "/", label: "Quote", Icon: TagIcon },
-  { to: "/today", label: "Today", Icon: CalendarIcon },
+  { to: "/dashboard", label: "Dashboard", Icon: CalendarIcon },
   { to: "/settings", label: "Settings", Icon: GearIcon },
 ] as const;
-const DELIVERIES_TAB = { to: "/deliveries", label: "Deliveries", Icon: BoxIcon } as const;
+const ROUTES_TAB = { to: "/routes", label: "Routes", Icon: RouteIcon } as const;
 
 /**
  * A signed-in driver's tab bar: a floating glass capsule at the bottom, as in iOS 26. Someone signed out
@@ -17,10 +17,11 @@ const DELIVERIES_TAB = { to: "/deliveries", label: "Deliveries", Icon: BoxIcon }
 export function OwnerTabBar() {
   const account = useAccount();
   const path = useLocation({ select: location => location.pathname });
+  // A delivery run takes the whole screen, so the bar steps aside while one is open.
+  const runOpen = useLocation({ select: location => (location.search as { run?: string }).run === "open" });
   const isOwner = account.status === "signedIn" && account.owner;
-  const tabs = isOwner ? [TABS[0], TABS[1], DELIVERIES_TAB, TABS[2]] : TABS;
-  // Deliveries takes the whole screen, so the bar steps aside there.
-  const shown = account.status === "signedIn" && path !== "/deliveries" && tabs.some(tab => tab.to === path);
+  const tabs = isOwner ? [TABS[0], TABS[1], ROUTES_TAB, TABS[2]] : TABS;
+  const shown = account.status === "signedIn" && !runOpen && tabs.some(tab => tab.to === path);
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);
