@@ -9,8 +9,8 @@ test("a ride is planned in Routes with its stops, and done, it becomes a job on 
   ledger.tables.fl2_rides = [];
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
-  // The drive is worked out on the server and saved on the ride, as /api/trip does.
-  await page.route("**/api/trip", async route => {
+  // The drive is worked out on the server and saved on the ride, as the ride-alerts function does.
+  await page.route("**/functions/v1/ride-alerts", async route => {
     const { ride: id } = route.request().postDataJSON() as { ride: string };
     const ride = ledger.tables.fl2_rides?.find(row => (row as { id?: string }).id === id);
     const timing = { leave_at: "2026-12-08T19:10:00.000Z", legs: [{ minutes: 45, miles: 12.3 }, { minutes: 10, miles: 2 }, { minutes: 50, miles: 35 }], tolls: 17.63, traffic: true };

@@ -10,6 +10,7 @@ import { dayLabel } from "../today/format";
 import { useAximote, useReportLinks } from "../today";
 import { useRunLinks } from "../deliveries";
 import { dateOffset } from "../today/totals";
+import { AlertsRow } from "./AlertsRow";
 import { AximoteSheet } from "./AximoteSheet";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";
 import { RatesSheet } from "./RatesSheet";
@@ -60,6 +61,11 @@ export function SettingsScreen() {
       <Section header="Dashboard">
         <Row label="Default period" detail={PERIOD_LABELS[settings.dashboardPeriod ?? "day"]} onClick={() => show("dashboard")} />
       </Section>
+      {owner ? (
+        <Section header="Routes">
+          <AlertsRow onProblem={setNote} />
+        </Section>
+      ) : null}
       <Section header="Rental periods">
         {rentals.map(rental => (
           <Row key={rental.id} label={(rental.vehicle_name ?? "Rental") + (rental.starts_on <= today && today < rental.ends_before ? " · now" : "")}
