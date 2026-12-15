@@ -124,7 +124,7 @@ function dayHeader(day: string): string {
 }
 
 function RideRow({ ride, onOpen }: { ride: Ride; onOpen: () => void }) {
-  const parts = [ride.firstStopAt ? "First stop " + nyTimeLabel(ride.firstStopAt) : null, ride.stops.length ? ride.stops.length + (ride.stops.length === 1 ? " stop" : " stops") : null].filter(Boolean);
+  const parts = [ride.leaveAt ? "Leave " + nyTimeLabel(ride.leaveAt) : null, ride.firstStopAt ? "First stop " + nyTimeLabel(ride.firstStopAt) : null, ride.stops.length ? ride.stops.length + (ride.stops.length === 1 ? " stop" : " stops") : null].filter(Boolean);
   return <Row label={ride.start + " → " + ride.end} subtitle={parts.join(" · ") || undefined} detail={ride.fare == null ? undefined : money(ride.fare)} onClick={onOpen} />;
 }
 

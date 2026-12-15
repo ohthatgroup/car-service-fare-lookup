@@ -630,12 +630,17 @@ export type Database = {
           first_stop_at: string | null
           id: string
           job_id: string | null
+          leave_at: string | null
+          legs: Json | null
           ride_date: string
           source: string
           source_key: string | null
           start_place: string
           status: string
           stops: NonNullable<Json>
+          timed_at: string | null
+          tolls: number | null
+          traffic: boolean
           user_id: string
         }
         Insert: {
@@ -646,12 +651,17 @@ export type Database = {
           first_stop_at?: string | null
           id?: string
           job_id?: string | null
+          leave_at?: string | null
+          legs?: Json | null
           ride_date: string
           source?: string
           source_key?: string | null
           start_place: string
           status?: string
           stops?: NonNullable<Json>
+          timed_at?: string | null
+          tolls?: number | null
+          traffic?: boolean
           user_id?: string
         }
         Update: {
@@ -662,12 +672,17 @@ export type Database = {
           first_stop_at?: string | null
           id?: string
           job_id?: string | null
+          leave_at?: string | null
+          legs?: Json | null
           ride_date?: string
           source?: string
           source_key?: string | null
           start_place?: string
           status?: string
           stops?: NonNullable<Json>
+          timed_at?: string | null
+          tolls?: number | null
+          traffic?: boolean
           user_id?: string
         }
         Relationships: []

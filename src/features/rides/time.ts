@@ -26,3 +26,11 @@ export function nyClock(iso: string): string {
 export function nyTimeLabel(iso: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
+
+/** A drive's total: "1 hr 5 min · 47 mi". */
+export function driveLabel(legs: readonly { minutes: number; miles: number }[]): string {
+  const minutes = legs.reduce((sum, leg) => sum + leg.minutes, 0);
+  const miles = Math.round(legs.reduce((sum, leg) => sum + leg.miles, 0) * 10) / 10;
+  const time = minutes >= 60 ? Math.floor(minutes / 60) + " hr" + (minutes % 60 ? " " + (minutes % 60) + " min" : "") : minutes + " min";
+  return time + " · " + miles + " mi";
+}

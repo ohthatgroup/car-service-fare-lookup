@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
+import { money } from "../../lib/money";
 import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow, WrapInput } from "../../ui";
 import { customerNames, jobEntry, matchingCustomers, savedCustomer, useLedger, useOutbox, workDay } from "../ledger";
 import type { Ride, RideInput } from "./store";
-import { nyClock, nyInstant } from "./time";
+import { driveLabel, nyClock, nyInstant, nyTimeLabel } from "./time";
 import type { useRides } from "./useRides";
 
 type Rides = ReturnType<typeof useRides>;
@@ -101,6 +102,13 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
         <Row label="Add stop" tint onClick={() => setStops(list => [...list, ""])} />
         <PlaceField label="End" value={end} onChange={setEnd} />
       </Section>
+      {ride && !changed && (ride.leaveAt || ride.legs) ? (
+        <Section>
+          {ride.leaveAt ? <Row label="Leave" detail={nyTimeLabel(ride.leaveAt)} /> : null}
+          {ride.legs ? <Row label="Driving" detail={driveLabel(ride.legs)} /> : null}
+          {ride.tolls != null ? <Row label="Tolls" detail={money(ride.tolls)} /> : null}
+        </Section>
+      ) : null}
       <Section>
         <SuggestField label="Customer" value={customer} onChange={setCustomer} placeholder="None" suggest={typed => matchingCustomers(names, typed)} />
         <MoneyField label="Fare" value={fare} onChange={value => setFare(cleanMoney(value))} placeholder="None" />
