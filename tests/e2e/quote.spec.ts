@@ -68,6 +68,25 @@ test("a route with no sheet price says so", async ({ mocked: page }) => {
   await expect(page.getByText("No price")).toBeVisible();
 });
 
+test("any two addresses get a calculated price from Google's miles, minutes and tolls", async ({ mocked: page }) => {
+  const asked: unknown[] = [];
+  await page.route("**/functions/v1/directions", async route => {
+    asked.push(route.request().postDataJSON());
+    await route.fulfill({ json: { miles: 42.5, minutes: 66, tolls: 26.17 } });
+  });
+  await page.goto("/?f=" + encodeURIComponent("1300 50th St, Brooklyn, NY") + "&t=" + encodeURIComponent("27 Main St, Monsey, NY"));
+  const price = page.getByRole("region", { name: "Price" });
+  // $59.14 base + 42.5 mi × $2.35 + $26.17 tolls, to the nearest $5.
+  await expect(price).toContainText("$185");
+  await expect(price).toContainText("One way · calculated");
+  expect(asked[0]).toEqual({ from: "1300 50th St, Brooklyn, NY", to: "27 Main St, Monsey, NY" });
+  await page.screenshot(shot("07-calculated"));
+
+  await page.getByRole("switch", { name: "Round trip" }).check();
+  await expect(price).toContainText("$280");
+  await expect(page).toHaveURL(/trip=round/);
+});
+
 test("prices saved on the phone still work with no signal", async ({ page }) => {
   await mockDatabase(page);
   await page.goto("/?f=Monsey&t=Williamsburg");

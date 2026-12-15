@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
-import { useCatalog, type Catalog } from "../fares";
+import { calculatedFare, useCatalog, useDrive, type Catalog, type FareMatch } from "../fares";
 import type { TripType } from "../pricing";
 import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
 import { AddPriceSheet } from "../community";
@@ -143,8 +143,24 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
     );
   }
   if (!match) {
-    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={setAdjust} notListed={<NotListed catalog={catalog} from={from} to={to} />} />;
+    return <CalculatedPrice catalog={catalog} from={from} to={to} search={search} onSearch={onSearch} adjust={adjust} onAdjust={setAdjust} />;
   }
+  return <ListedPrice catalog={catalog} match={match} from={from} to={to} search={search} onSearch={onSearch} adjust={adjust} onAdjust={setAdjust} />;
+}
+
+type PriceProps = { catalog: Catalog; from: string; to: string; search: QuoteSearch; onSearch: Props["onSearch"]; adjust: Adjustments; onAdjust: (value: Adjustments) => void };
+
+/** A route the sheet doesn't list: the formula's price from Google's drive; without one, the owner's own rate or "No price". */
+function CalculatedPrice({ catalog, from, to, search, onSearch, adjust, onAdjust }: PriceProps) {
+  const drive = useDrive(from, to);
+  if (drive.isPending) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;
+  if (!drive.data) {
+    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={onAdjust} notListed={<NotListed catalog={catalog} from={from} to={to} />} />;
+  }
+  return <ListedPrice catalog={catalog} match={calculatedFare(from, to, drive.data)} from={from} to={to} search={search} onSearch={onSearch} adjust={adjust} onAdjust={onAdjust} />;
+}
+
+function ListedPrice({ catalog, match, from, to, search, onSearch, adjust, onAdjust: setAdjust }: PriceProps & { match: FareMatch }) {
   // An old link may ask for a round trip on a route the sheet prices one way only.
   const trip: TripType = search.trip === "round" && match.fare.round_trip ? "round" : "oneway";
   return (

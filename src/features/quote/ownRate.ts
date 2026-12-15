@@ -50,8 +50,10 @@ export function endsAtHub(catalog: Catalog, settings: Ledger["settings"], to: st
  * The owner's own price for a route, beside the sheet price. Round trips count both ways with the
  * passenger and no empty drive back. Hidden for everyone but the owner.
  */
-export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHours = 0 }: {
+export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHours = 0, listed: given }: {
   catalog: Catalog; from: string; to: string; round: boolean; sheetTotal: number | null; draft: RateDraft | null;
+  /** The route's price-list row, with its Google miles and minutes; looked up in the catalog when not given. */
+  listed?: { miles?: number | null; minutes?: number | null; tolls?: number | null };
   /** Waiting the quote charges for by the hour, counted as time worked. */
   waitHours?: number;
 }): OwnRate {
@@ -70,7 +72,7 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
     : null;
   // With no past job on the route, the route's Google Maps miles and minutes (stored with the price list) fill in;
   // the drive back empty is the same road the other way.
-  const listed = past ? null : catalog.findFare(from, to)?.fare;
+  const listed = past ? null : (given ?? catalog.findFare(from, to)?.fare);
   const maps = listed ? mapsDraft(listed, round, hub) : null;
   const inputs: RateDraft = { ...(pastInputs ?? maps), ...draft };
   const rates = calcRates(settings, rental);

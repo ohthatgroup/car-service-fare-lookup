@@ -36,7 +36,9 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const ownPrice = adjust.customPrice?.trip === (round ? "round" : "oneway") && adjust.customPrice.price > 0;
   const minivanAdd = miniVanAddition(plainPrice(match.fare.price), rule, trip);
   const community = match.fare.origin === "community";
-  const formula = match.fare.origin === "formula";
+  // A route the sheet doesn't list, priced by the formula from its Google drive.
+  const calculated = match.fare.origin === "calculated";
+  const formula = match.fare.origin === "formula" || calculated;
 
   // The owner's own rate, beside the sheet price. Stays with this route until the stops change.
   const [pick, setPick] = useState<PricePick>("sheet");
@@ -45,7 +47,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   const [edits, setEdits] = useState(0);
   const [suggesting, setSuggesting] = useState(false);
   const pendingVote = useProposals().data?.find(p => p.fare_id === match.fare.id);
-  const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras) });
+  const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras), listed: match.fare });
   const useRate = pick === "rate" && own.status === "ready";
 
   // Your rate as quoted: the price you set for it, if any, then waiting and charges, as the sheet price has them.
@@ -64,7 +66,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
     : formula ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
     : { source: "sheet", price: listPrice };
   const caption = (round ? "Round trip" : "One way")
-    + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : formula ? " · formula" : " · fare sheet");
+    + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : calculated ? " · calculated" : formula ? " · formula" : " · fare sheet");
   // For the owner: what the price in use leaves per hour after gas, car recovery and time, shown once it's adjusted.
   const total = useRate && rate ? rate.total : quote.complex ? null : quote.total;
   const costs = own.status === "ready" && total != null ? own.at(total) : null;
@@ -106,7 +108,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         fare={{ from, to, round, amount, lines: shareLines, showLines: adjust.shareBreakdown, basis }}
         trip={useRate ? rateKey : round ? "round" : "oneway"}
         listPrice={useRate && own.status === "ready" ? own.result.fare : listPrice}
-        listLabel={useRate ? "Your rate" : community ? "Community price" : formula ? "Formula price" : "Fare sheet price"}
+        listLabel={useRate ? "Your rate" : community ? "Community price" : calculated ? "Calculated price" : formula ? "Formula price" : "Fare sheet price"}
         perHour={costs?.effectivePerHour}
         hasBreakdown={shareLines.length > 1}
         adjust={adjust}
@@ -114,9 +116,9 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         logFare={own.status === "hidden" ? undefined : useRate && rate ? rate.total : quote.total}
         more={[
           ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: edit }] : []),
-          pendingVote
+          ...(calculated ? [] : [pendingVote
             ? { label: "Price vote", detail: pendingVote.votes + " of " + VOTES_NEEDED, onSelect: () => setSuggesting(true) }
-            : { label: "Suggest a price", onSelect: () => setSuggesting(true) },
+            : { label: "Suggest a price", onSelect: () => setSuggesting(true) }]),
         ]}
       />
       {options.any ? (
