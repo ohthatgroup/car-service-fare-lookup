@@ -9,6 +9,14 @@ test("a ride is planned in Routes with its stops, and done, it becomes a job on 
   ledger.tables.fl2_rides = [];
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
+  // The drive is worked out on the server and saved on the ride, as /api/trip does.
+  await page.route("**/api/trip", async route => {
+    const { ride: id } = route.request().postDataJSON() as { ride: string };
+    const ride = ledger.tables.fl2_rides?.find(row => (row as { id?: string }).id === id);
+    const timing = { leave_at: "2026-12-08T19:10:00.000Z", legs: [{ minutes: 45, miles: 12.3 }, { minutes: 10, miles: 2 }, { minutes: 50, miles: 35 }], tolls: 17.63, traffic: true };
+    if (ride) Object.assign(ride, timing);
+    await route.fulfill({ json: timing });
+  });
   await page.goto("/routes");
   await expect(page.getByRole("heading", { name: "Routes", level: 1 })).toBeVisible();
   // The plus asks which: a ride or a delivery route.
@@ -29,12 +37,15 @@ test("a ride is planned in Routes with its stops, and done, it becomes a job on 
   expect(saved).toMatchObject({ ride_date: "2026-12-08", first_stop_at: "2026-12-08T19:55:00.000Z", start_place: "13th Ave & 50th St", stops: ["1520 49th St", "1180 55th St"], end_place: "27 Main St, Monsey", fare: 225 });
   // The ride waits under its day.
   const row = page.getByRole("button", { name: /13th Ave & 50th St → 27 Main St, Monsey/ });
-  await expect(row).toContainText("First stop 2:55 PM · 2 stops");
+  await expect(row).toContainText("Leave 2:10 PM · First stop 2:55 PM · 2 stops");
   await expect(row).toContainText("$225");
   await page.screenshot(review("96b-routes-with-ride"));
   // Unchanged, it's marked done, and becomes the day's job, paid.
   await row.click();
   const open = page.getByRole("dialog", { name: "Ride" });
+  await expect(open.getByText("1 hr 45 min · 49.3 mi")).toBeVisible();
+  await expect(open.getByText("$17.63")).toBeVisible();
+  await page.screenshot(review("96c-ride"));
   await open.getByRole("button", { name: "Done" }).click();
   await expect(open).toBeHidden();
   await expect.poll(() => ledger.writes.find(write => write.table === "fl2_jobs")?.row).toMatchObject({ pickup: "13th Ave & 50th St", destination: "27 Main St, Monsey", fare: 225, status: "completed", business_date: "2026-12-08" });
