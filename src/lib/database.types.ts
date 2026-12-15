@@ -621,6 +621,57 @@ export type Database = {
         }
         Relationships: []
       }
+      fl2_rides: {
+        Row: {
+          created_at: string
+          customer: string | null
+          end_place: string
+          fare: number | null
+          first_stop_at: string | null
+          id: string
+          job_id: string | null
+          ride_date: string
+          source: string
+          source_key: string | null
+          start_place: string
+          status: string
+          stops: NonNullable<Json>
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          customer?: string | null
+          end_place: string
+          fare?: number | null
+          first_stop_at?: string | null
+          id?: string
+          job_id?: string | null
+          ride_date: string
+          source?: string
+          source_key?: string | null
+          start_place: string
+          status?: string
+          stops?: NonNullable<Json>
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          customer?: string | null
+          end_place?: string
+          fare?: number | null
+          first_stop_at?: string | null
+          id?: string
+          job_id?: string | null
+          ride_date?: string
+          source?: string
+          source_key?: string | null
+          start_place?: string
+          status?: string
+          stops?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: []
+      }
       fl2_segments: {
         Row: {
           business_date: string
