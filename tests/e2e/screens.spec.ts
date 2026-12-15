@@ -70,7 +70,7 @@ for (const theme of ["light", "dark"] as const) {
       await signInAs(page, DRIVER_ID, "other.driver@example.com");
       await page.route("**/www.hebcal.com/**", route => route.abort());
       await page.route("**/api/aximote**", route => route.fulfill({ json: { connected: false } }));
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
       await snap(page, "41-driver-today");
       await page.getByRole("tab", { name: "Settings" }).click();
@@ -284,7 +284,7 @@ for (const theme of ["light", "dark"] as const) {
         const [drive] = data.tables.fl2_segments ?? [];
         if (drive) (drive as { reported_fuel_cost: number | null }).reported_fuel_cost = null;
       });
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await period(page, "Rental period");
       await expect(page.getByRole("list", { name: "Estimated because" }).getByRole("button", { name: "No gas" })).toBeVisible();
       await snap(page, "32c-no-gas");
@@ -300,7 +300,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Rates" })).toBeVisible();
       await snap(page, "25-rates-by-day");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       await snap(page, "25b-today-day-by-day");
       await period(page, "Week");
@@ -336,7 +336,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: /^Rates/ }).click();
       await expect(page.getByRole("dialog", { name: "Rates" })).toBeVisible();
       await snap(page, "26-rates-by-hour");
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       await period(page, "Week");
       await snap(page, "26c-today-week-by-hour");
@@ -369,7 +369,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("owner Today", async ({ page }) => {
       await owner(page);
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       // The new drive from Aximote saves on its own and waits to be matched.
       await expect(page.getByRole("button", { name: "Match drives, 1" })).toBeVisible();
@@ -405,7 +405,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: /recovered/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
       await snap(page, "32a-today-rental-card");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: "Add" }).click();
       await expect(page.getByRole("dialog", { name: "Add" })).toBeVisible();
       await snap(page, "33-add");
@@ -413,7 +413,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Toll" })).toBeVisible();
       await snap(page, "34-toll");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: "Add" }).click();
       await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
       await expect(page.getByRole("dialog", { name: "Tue, Nov 24" })).toBeVisible();
@@ -423,7 +423,7 @@ for (const theme of ["light", "dark"] as const) {
     test("owner report", async ({ page }) => {
       await owner(page);
       // The week on screen: the report covers its days, Saturday to Friday.
-      await page.goto("/today?v=week");
+      await page.goto("/dashboard?v=week");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       await page.getByRole("button", { name: "Report" }).click();
       const sheet = page.getByRole("dialog", { name: "Report" });
@@ -465,7 +465,7 @@ for (const theme of ["light", "dark"] as const) {
         }
       });
       // On a ride: typing part of a name, in any case, offers the customers already used.
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: /^Borough Park → JFK/ }).first().click();
       await page.getByRole("dialog", { name: "Borough Park → JFK" }).getByRole("button", { name: "Edit" }).click();
       const edit = page.getByRole("dialog", { name: "Edit job" });
@@ -481,7 +481,7 @@ for (const theme of ["light", "dark"] as const) {
       expect((data as Ledger | null)?.writes.find(write => write.table === "fl2_jobs" && write.method === "PATCH")?.row).toEqual({ customer: "David Cohen" });
 
       // In a report: all customers, or the ones picked.
-      await page.goto("/today?v=week");
+      await page.goto("/dashboard?v=week");
       await page.getByRole("button", { name: "Report" }).click();
       const sheet = page.getByRole("dialog", { name: "Report" });
       await expect(sheet.getByRole("button", { name: /^Customers/ })).toContainText("All");
@@ -524,7 +524,7 @@ for (const theme of ["light", "dark"] as const) {
         expect(await locator.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
       };
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       const jobRow = page.getByRole("button", { name: new RegExp("^" + from) }).first();
       await whole(jobRow, to);
       await snap(page, "70-long-today");
@@ -537,12 +537,12 @@ for (const theme of ["light", "dark"] as const) {
       await expect(edit.getByLabel("Customer", { exact: true })).toHaveValue(customer);
       await snap(page, "70c-long-customer");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: "Match drives, 1" }).click();
       await whole(page.getByRole("dialog").getByRole("button", { name: new RegExp("^" + from) }), to);
       await snap(page, "70d-long-match");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: "Add" }).click();
       await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
       await page.getByRole("dialog", { name: "Tue, Nov 24" }).getByRole("button", { name: "More" }).click();
@@ -565,12 +565,12 @@ for (const theme of ["light", "dark"] as const) {
       await whole(drive.getByRole("button", { name: /^Job/ }), to);
       await snap(page, "70e3-long-drive");
 
-      await page.goto("/today?v=rental");
+      await page.goto("/dashboard?v=rental");
       await whole(page.getByRole("button", { name: /recovered/ }), car);
       await page.getByRole("button", { name: /recovered/ }).evaluate(card => card.scrollIntoView({ block: "center" }));
       await snap(page, "70f-long-rental");
 
-      await page.goto("/today?v=week");
+      await page.goto("/dashboard?v=week");
       await page.getByRole("button", { name: "Report" }).click();
       const sheet = page.getByRole("dialog", { name: "Report" });
       await sheet.getByRole("button", { name: /^Customers/ }).click();
@@ -591,7 +591,7 @@ for (const theme of ["light", "dark"] as const) {
     test("owner report link", async ({ page }) => {
       await owner(page, {}, data => { data.tables.fl2_report_shares = []; });
       const shared = await captureShareSheet(page);
-      await page.goto("/today?v=week");
+      await page.goto("/dashboard?v=week");
       await page.getByRole("button", { name: "Report" }).click();
       const sheet = page.getByRole("dialog", { name: "Report" });
       await sheet.getByRole("radio", { name: "Link" }).click();
@@ -633,7 +633,7 @@ for (const theme of ["light", "dark"] as const) {
 
     test("owner jobs, drives and money", async ({ page }) => {
       await owner(page);
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: /^Borough Park → JFK/ }).first().click();
       const job = page.getByRole("dialog", { name: "Borough Park → JFK" });
       await expect(job).toBeVisible();
@@ -645,17 +645,17 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Edit job" })).toBeVisible();
       await snap(page, "37-job-edit");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: /^Transactions/ }).click();
       await expect(page.getByRole("dialog", { name: /Nov 24/ })).toBeVisible();
       await snap(page, "38-transactions");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: /^Close out/ }).click();
       await expect(page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Close day" }) })).toBeVisible();
       await snap(page, "39-closeout");
 
-      await page.goto("/today");
+      await page.goto("/dashboard");
       await page.getByRole("button", { name: "Add" }).click();
       await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: /^Drives from Aximote/ }).click();
       const drives = page.getByRole("dialog", { name: "Tue, Nov 24" });
@@ -664,10 +664,10 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Add a drive" })).toBeVisible();
       await snap(page, "35b-add-drive");
 
-      await page.goto("/today?v=all");
+      await page.goto("/dashboard?v=all");
       await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
       await snap(page, "31c-today-all");
-      await page.goto("/today?v=rental");
+      await page.goto("/dashboard?v=rental");
       await page.getByRole("button", { name: /recovered/ }).click();
       await expect(page.getByRole("dialog", { name: "Suburban LT" }).or(page.getByRole("dialog", { name: "Rental payments" }))).toBeVisible();
       await snap(page, "32b-rental-payments");
@@ -721,7 +721,7 @@ for (const theme of ["light", "dark"] as const) {
         // The route is drawn: the street map once it settles, or the route's shape where no map can be drawn.
         const routeDrawn = (scope: Locator) => expect(scope.locator('[data-ready="true"], svg[aria-label="Route"]').first()).toBeVisible({ timeout: 20_000 });
         const name = (step: string) => "60-" + state + "-" + step;
-        await page.goto("/today?d=2026-11-26");
+        await page.goto("/dashboard?d=2026-11-26");
         const row = page.getByRole("button", { name: "Match drives, 4" });
         await expect(row).toBeVisible();
         await snap(page, name("1-home"));
@@ -852,7 +852,7 @@ for (const theme of ["light", "dark"] as const) {
           { source_key: "api:v1:n2", started_at: "2026-11-27T05:57:00Z", ended_at: "2026-11-27T07:13:00Z", distance_mi: 47.6, duration_minutes: 76, fuel_gallons: 3.4, origin: "JFK", destination: "Borough Park" },
         ] } });
       });
-      await page.goto("/today?d=2026-11-26");
+      await page.goto("/dashboard?d=2026-11-26");
       await page.getByRole("button", { name: "Match drives, 1" }).click();
       const timeline = page.getByRole("dialog", { name: "Thu, Nov 26" });
       await timeline.getByRole("button", { name: /^Match the 12:57/ }).click();

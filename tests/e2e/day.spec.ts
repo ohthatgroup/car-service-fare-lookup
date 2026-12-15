@@ -60,7 +60,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments", "fl2_jobs", "fl2_payments"]);
 
   // 3. Today counts both jobs: $85 + $90 in fares.
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Today" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Dashboard" }).click();
   await expect(page.getByRole("heading", { name: "2 jobs" })).toBeVisible();
   await expect(page.getByText("$175").first()).toBeVisible();
 

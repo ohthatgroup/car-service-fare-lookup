@@ -1,14 +1,14 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { BoxIcon, CalendarIcon, GearIcon, Glass, GlassSelection, TagIcon } from "../ui";
+import { CalendarIcon, GearIcon, Glass, GlassSelection, RouteIcon, TagIcon } from "../ui";
 import { useAccount } from "../features/account";
 
 const TABS = [
   { to: "/", label: "Quote", Icon: TagIcon },
-  { to: "/today", label: "Today", Icon: CalendarIcon },
+  { to: "/dashboard", label: "Dashboard", Icon: CalendarIcon },
   { to: "/settings", label: "Settings", Icon: GearIcon },
 ] as const;
-const DELIVERIES_TAB = { to: "/deliveries", label: "Deliveries", Icon: BoxIcon } as const;
+const ROUTES_TAB = { to: "/routes", label: "Routes", Icon: RouteIcon } as const;
 
 /**
  * A signed-in driver's tab bar: a floating glass capsule at the bottom, as in iOS 26. Someone signed out
@@ -18,15 +18,14 @@ export function OwnerTabBar() {
   const account = useAccount();
   const path = useLocation({ select: location => location.pathname });
   const isOwner = account.status === "signedIn" && account.owner;
-  const tabs = isOwner ? [TABS[0], TABS[1], DELIVERIES_TAB, TABS[2]] : TABS;
-  // Deliveries takes the whole screen, so the bar steps aside there.
-  const shown = account.status === "signedIn" && path !== "/deliveries" && tabs.some(tab => tab.to === path);
+  const tabs = isOwner ? [TABS[0], TABS[1], ROUTES_TAB, TABS[2]] : TABS;
+  const shown = account.status === "signedIn" && tabs.some(tab => tab.to === path);
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);
   if (!shown) return null;
   return (
-    <nav aria-label="Sections" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+    <nav aria-label="Sections" className="pointer-events-none fixed [[data-full-screen]_&]:hidden inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
       {/* Liquid Glass: the capsule is glass, and a lens of glass travels to the chosen tab (and follows a finger dragged along the bar). */}
       <div data-glass-host="" role="tablist" className={"glass pointer-events-auto mx-auto grid max-w-sm rounded-full p-1 " + (isOwner ? "grid-cols-4" : "grid-cols-3")}>
         <Glass still />

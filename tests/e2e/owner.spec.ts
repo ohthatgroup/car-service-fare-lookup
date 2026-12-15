@@ -207,8 +207,8 @@ test("Today shows take-home for the day and the week, with what's estimated mark
   await page.route("**/www.hebcal.com/**", route => route.abort());
   await page.goto("/");
 
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Today" }).click();
-  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   const card = page.getByRole("region", { name: "Take-home" });
   // $85 in fares; no rental period yet, so no car cost; gas from Aximote's estimate (none recorded here).
   await expect(card).toContainText("Estimated take-home");
@@ -224,7 +224,7 @@ test("Today shows take-home for the day and the week, with what's estimated mark
 });
 
 test("signed out, Today isn't there", async ({ mocked: page }) => {
-  await page.goto("/today");
+  await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
 });
@@ -235,7 +235,7 @@ test("the owner logs a toll from Today and it counts at once", async ({ page }) 
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  await page.goto("/today");
+  await page.goto("/dashboard");
 
   await page.getByRole("button", { name: "Add" }).click();
   await page.getByRole("dialog", { name: "Add" }).getByRole("button", { name: "Toll" }).click();
@@ -260,7 +260,7 @@ test("new drives from Aximote save on their own, then match to the job they ende
     { source_key: "api:v1:b", started_at: "2026-11-26T13:20:00Z", ended_at: "2026-11-26T14:00:00Z", distance_mi: 18, duration_minutes: 40, fuel_gallons: 1.4, origin: "Brooklyn", destination: "Jamaica" },
     { source_key: "api:v1:c", started_at: "2026-11-26T17:00:00Z", ended_at: "2026-11-26T17:30:00Z", distance_mi: 12, duration_minutes: 30, fuel_gallons: 1, origin: "Jamaica", destination: "Brooklyn" },
   ] } }));
-  await page.goto("/today");
+  await page.goto("/dashboard");
 
   // Opening the app saves the day's new drives, unclassified and with no job, before anything is matched.
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments"]);
@@ -362,9 +362,9 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
   await expect(page.getByRole("button", { name: /^Test car/ })).toContainText("$89.29 a day");
 
   // Today: the day's share of the car, whatever hours were worked.
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Today" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Dashboard" }).click();
   await expect(page.getByRole("region", { name: "Take-home" })).toContainText("Car−$89.29");
-  await page.goto("/today?v=rental");
+  await page.goto("/dashboard?v=rental");
   await expect(page.getByRole("button", { name: /^Test car, car so far \$357\.14 of \$2,500/ })).toBeVisible();
 
   // The quote: the car is paid by the day, so a trip's per hour leaves it out.

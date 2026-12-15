@@ -111,24 +111,28 @@ test("the first run comes in with the phone's marks, and the run takes the whole
   const db = freshDb();
   // Stops 1 to 3 were done on the old page, one package not delivered with a note.
   await owner(page, db, { done: [1, 2, 3], outcomes: { 1: { status: "delivered", at: AT(5), note: "" }, 2: { status: "delivered", at: AT(9), note: "" }, 3: { status: "delivered", at: AT(14), note: "" }, 4: { status: "missed", at: AT(15), note: "Gate locked." } }, last: 4 });
-  await page.goto("/today");
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Deliveries" }).click();
-  await expect(page).toHaveURL(/\/deliveries$/);
+  await page.goto("/dashboard");
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Routes" }).click();
+  await expect(page).toHaveURL(/\/routes$/);
+  await expect(page.getByRole("heading", { name: "Routes", level: 1 })).toBeVisible();
+  await page.screenshot(review("95-routes-list"));
+  await page.getByRole("button", { name: /^Brooklyn/ }).click();
   await expect(page.getByText("4 of 14")).toBeVisible();
   // The stop after the last one marked, with no tab bar.
   await expect(stopTitle(page)).toHaveText(/122 Wythe Ave/);
-  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden();
   expect(db.runs).toHaveLength(1);
   expect(db.runs[0]).toMatchObject({ name: "Brooklyn", run_date: "2026-12-08", source: "legacy", source_key: "brooklyn-2026-12-08" });
   await expect.poll(() => db.marks.length).toBe(4);
   expect(db.marks.find(mark => mark.package_id === 4)).toMatchObject({ status: "missed", note: "Gate locked.", marked_at: AT(15) });
   await page.waitForTimeout(400);
   await page.screenshot(review("95a-deliveries-run"));
-  // X goes back to the app.
+  // X goes back to Routes.
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page).toHaveURL(/\/today$/);
-  // Opening again doesn't bring the old run or its marks in twice.
-  await page.goto("/deliveries");
+  await expect(page).toHaveURL(/\/routes$/);
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+  // Opening again (the old Deliveries address too) doesn't bring the old run or its marks in twice.
+  await page.goto("/routes?run=open");
   await expect(page.getByText("4 of 14")).toBeVisible();
   await page.waitForTimeout(500);
   expect(db.runs).toHaveLength(1);
@@ -148,7 +152,7 @@ test("the first run comes in with the phone's marks, and the run takes the whole
 test("marking every package moves to the next stop; Not delivered keeps a reason; a call is one tap", async ({ page }) => {
   const db = freshDb();
   await owner(page, db);
-  await page.goto("/deliveries");
+  await page.goto("/routes?run=open");
   await expect(page.getByText("0 of 14")).toBeVisible();
   await expect(stopTitle(page)).toHaveText(/245 Wilson St/);
   // The rest of the row calls the person.
@@ -185,7 +189,7 @@ test("marking every package moves to the next stop; Not delivered keeps a reason
 test("with no signal, marks wait on the phone and go when it's back", async ({ page }) => {
   const db = freshDb();
   await owner(page, db);
-  await page.goto("/deliveries");
+  await page.goto("/routes?run=open");
   await expect(stopTitle(page)).toHaveText(/245 Wilson St/);
   await page.waitForTimeout(500);
   db.offline = true;
@@ -204,7 +208,7 @@ test("with no signal, marks wait on the phone and go when it's back", async ({ p
 test("a stop picked from the list comes next; End run shows the report, Restart clears, Finish closes the run", async ({ page }) => {
   const db = freshDb();
   await owner(page, db);
-  await page.goto("/deliveries");
+  await page.goto("/routes?run=open");
   await expect(page.getByText("0 of 14")).toBeVisible();
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Stops" }).click();
@@ -237,7 +241,7 @@ test("a stop picked from the list comes next; End run shows the report, Restart 
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "End run" }).click();
   await page.getByRole("button", { name: "Finish" }).click();
-  await expect(page.getByRole("heading", { name: "Deliveries", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Routes", level: 1 })).toBeVisible();
   await expect.poll(() => db.runs[0]?.finished_at).toBeTruthy();
   await expect(page.getByRole("button", { name: /Brooklyn/ })).toBeVisible();
 });
@@ -245,7 +249,7 @@ test("a stop picked from the list comes next; End run shows the report, Restart 
 test("a half done stop comes back after a reopen; a done stop picked from the list opens to change it; photos show in the report", async ({ page }) => {
   const db = freshDb();
   await owner(page, db);
-  await page.goto("/deliveries");
+  await page.goto("/routes?run=open");
   await expect(page.getByText("0 of 14")).toBeVisible();
   const pickStop = async (name: RegExp) => {
     await page.getByRole("button", { name: "More" }).click();
@@ -280,7 +284,7 @@ test("a half done stop comes back after a reopen; a done stop picked from the li
 test("the run waits for its saved marks before anything can be marked", async ({ page }) => {
   const db = freshDb();
   await owner(page, db, { done: [1], outcomes: { 1: { status: "delivered", at: AT(5), note: "" } }, last: 1 });
-  await page.goto("/deliveries");
+  await page.goto("/routes?run=open");
   await expect(page.getByText("1 of 14")).toBeVisible();
   // A phone with nothing saved, while the marks can't be read: no stop to mark over them.
   db.marksDown = true;
@@ -311,8 +315,8 @@ test("a new run from a CSV: addresses found, one not, the route made; picking a 
     });
     return route.fulfill({ json: { found } });
   });
-  await page.goto("/deliveries");
-  await expect(page.getByRole("heading", { name: "Deliveries", level: 1 })).toBeVisible();
+  await page.goto("/routes");
+  await expect(page.getByRole("heading", { name: "Routes", level: 1 })).toBeVisible();
   await page.getByLabel("New run from a CSV").setInputFiles({ name: "Tuesday.csv", mimeType: "text/csv", buffer: Buffer.from(
     "Name,Address,Apt,Phone\nMoshe Katz,12 Lee Ave,1,718-555-0101\nChana Weiss,12 Lee Ave,2,\nYossi Lowy,5 Ross St,,\nDovid Green,1 Nowhere Pl,,\n",
   ) });
@@ -349,7 +353,7 @@ test("a new run from a CSV: addresses found, one not, the route made; picking a 
 test("a search in Stops finds each person, not the stop, and opens their stop with their row lit", async ({ page }) => {
   const db = freshDb();
   await owner(page, db);
-  await page.goto("/deliveries");
+  await page.goto("/routes?run=open");
   await expect(page.getByText("0 of 14")).toBeVisible();
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Stops" }).click();
@@ -376,7 +380,7 @@ test("a run's link shows what's coming up while it's under way, and the report o
     Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { (window as unknown as { copied: string }).copied = text; return Promise.resolve(); } } });
   });
   await owner(page, db);
-  await page.goto("/deliveries");
+  await page.goto("/routes?run=open");
   await expect(page.getByText("0 of 14")).toBeVisible();
   await page.getByRole("button", { name: /^Delivered / }).first().click();
   await expect.poll(() => db.marks.length).toBe(1);
@@ -414,14 +418,14 @@ test("a run's link shows what's coming up while it's under way, and the report o
   await expect(page.getByRole("heading", { name: "This link is off" })).toBeVisible();
 });
 
-test("another driver cannot open the Deliveries tab or its direct URL", async ({ page }) => {
+test("another driver cannot open the Routes tab or its direct URL", async ({ page }) => {
   await mockDatabase(page, new Map(), emptyLedger());
   await signInAs(page, DRIVER_ID, "other.driver@example.com");
   await page.goto("/deliveries");
   await expect(page).toHaveURL(/\/$/);
   const nav = page.getByRole("navigation", { name: "Sections" });
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole("tab", { name: "Deliveries" })).toHaveCount(0);
+  await expect(nav.getByRole("tab", { name: "Routes" })).toHaveCount(0);
 });
 
 test("a signed-out visitor cannot open the direct Deliveries URL", async ({ mocked: page }) => {

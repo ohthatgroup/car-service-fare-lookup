@@ -71,7 +71,7 @@ export function TodayScreen({ search, onSearch }: { search: TodaySearch; onSearc
       {data && userId ? (
         <>
           {reporting ? (
-            <ReportSheet view={search.v ?? "day"} date={shownDate(search, today)} ledger={data} today={today} onClose={() => setReporting(false)} />
+            <ReportSheet view={search.v ?? data.settings.dashboardPeriod ?? "day"} date={shownDate(search, today)} ledger={data} today={today} onClose={() => setReporting(false)} />
           ) : null}
           <AddSheet open={adding} onClose={() => setAdding(false)} ledger={data} date={date} onPick={entry => open({ kind: "entry", entry, date })}
             onDrives={() => open({ kind: "drives", date })} onOtherCosts={() => open({ kind: "dayCost", cost: "other", date })} />
@@ -164,17 +164,18 @@ export function TodayContent({ search, onSearch, today, ledger, status, onAdd, o
   search: TodaySearch; onSearch: (next: TodaySearch) => void; today: string; ledger: Ledger | null; status?: string;
   onAdd?: () => void; onReport?: () => void; onOpen?: (target: Target) => void; waiting?: number; notices?: readonly Notice[];
 }) {
-  const view = search.v ?? "day";
+  const opensOn = ledger?.settings.dashboardPeriod ?? "day";
+  const view = search.v ?? opensOn;
   const date = shownDate(search, today);
   const onDate = (d: string) => onSearch({ ...search, d: d === today ? undefined : d });
   // The period is chosen from the title of the period shown, so the four choices stay out of sight until wanted.
   const period = (title: string) => (
-    <PullDown label="Period" title={title} value={view} options={PERIODS} onChange={value => onSearch({ v: value === "day" ? undefined : value, d: search.d })} />
+    <PullDown label="Period" title={title} value={view} options={PERIODS} onChange={value => onSearch({ v: value === opensOn ? undefined : value, d: search.d })} />
   );
   const props = ledger ? { ledger, date, today, onDate, onOpen, period } : null;
   return (
     <Screen
-      title="Today"
+      title="Dashboard"
       trailing={onAdd ? (
         <span className="flex items-center gap-2">
           {onReport ? (

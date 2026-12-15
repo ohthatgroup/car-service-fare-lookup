@@ -14,10 +14,11 @@ import { AximoteSheet } from "./AximoteSheet";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";
 import { RatesSheet } from "./RatesSheet";
 import { RentalSheet } from "./RentalSheet";
+import { DashboardSheet, PERIOD_LABELS } from "./DashboardSheet";
 import { ReportLinksSheet } from "./ReportLinksSheet";
 import { VehicleSheet } from "./VehicleSheet";
 
-type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote" | "reportLinks"; rental?: RentalRow | null; key: number } | null;
+type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote" | "reportLinks" | "dashboard"; rental?: RentalRow | null; key: number } | null;
 
 /** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and the names that find each place. */
 export function SettingsScreen() {
@@ -56,6 +57,9 @@ export function SettingsScreen() {
         <Row label="Rates" subtitle={rates.passengerPerHr || rates.fuelPerMile ? money(rates.passengerPerHr) + " an hour · " + perMile(rates.fuelPerMile) + " a mile" : "Not set"} onClick={() => show("rates")} />
         <Row label="Where you work" subtitle={[sheetZones ? "Every fare-sheet place" : null, ...zones].filter(Boolean).join(", ") || "None"} onClick={() => show("zones")} />
       </Section>
+      <Section header="Dashboard">
+        <Row label="Default period" detail={PERIOD_LABELS[settings.dashboardPeriod ?? "day"]} onClick={() => show("dashboard")} />
+      </Section>
       <Section header="Rental periods">
         {rentals.map(rental => (
           <Row key={rental.id} label={(rental.vehicle_name ?? "Rental") + (rental.starts_on <= today && today < rental.ends_before ? " · now" : "")}
@@ -80,6 +84,7 @@ export function SettingsScreen() {
       {open?.sheet === "aliases" ? <AliasesSheet key={open.key} open onClose={close} settings={settings} catalog={catalog.data} onSave={patch => void saved(patch)} /> : null}
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}
       {open?.sheet === "reportLinks" ? <ReportLinksSheet key={open.key} open onClose={close} /> : null}
+      {open?.sheet === "dashboard" ? <DashboardSheet key={open.key} open onClose={close} value={settings.dashboardPeriod ?? "day"} onSave={dashboardPeriod => saved({ dashboardPeriod })} /> : null}
       {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} saved={aximote.saved} /> : null}
       {open?.sheet === "rental" ? <RentalSheet key={open.key} open onClose={close} rental={open.rental ?? null} ledger={data} userId={ledger.userId} today={today} /> : null}
     </Screen>

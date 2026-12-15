@@ -29,8 +29,8 @@ test.describe("glass on", () => {
       await page.waitForTimeout(600);
       console.log(`[glass] ${theme}: webgl2=${webgl2} ready=${await page.locator("[data-glass-ready]").count()} hosts=${await page.locator("[data-glass-host]").count()}`);
       await page.screenshot(review(`${theme}-1-quote`));
-      await page.getByRole("tab", { name: "Today" }).click();
-      await expect(page.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+      await page.getByRole("tab", { name: "Dashboard" }).click();
+      await expect(page.getByRole("tab", { name: "Dashboard" })).toHaveAttribute("aria-selected", "true");
       await page.waitForTimeout(1500);
       await page.screenshot(review(`${theme}-2-today-hovered`));
       // A finger lifts; a mouse stays over the tab and keeps the lens lit. Move it away, as a finger would.
@@ -58,8 +58,8 @@ async function cost(page: Page) {
   await page.waitForTimeout(800);
   const started = Date.now();
   for (let i = 0; i < 5; i++) {
-    await page.getByRole("tab", { name: "Today" }).click();
-    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    await page.getByRole("tab", { name: "Dashboard" }).click();
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
     await page.getByRole("tab", { name: "Quote" }).click();
     await expect(page.getByRole("heading", { name: "FareLookup", level: 1 })).toBeVisible();
   }

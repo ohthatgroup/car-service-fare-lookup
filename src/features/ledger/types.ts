@@ -22,6 +22,8 @@ export const CalcSettings = z
     /** Built-in names for a place that the owner removed, by place. */
     hiddenAliases: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
     customStops: z.array(z.string()).optional().catch(undefined),
+    /** The period Dashboard opens on; Day when unset. */
+    dashboardPeriod: z.enum(["day", "week", "rental", "all"]).optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();

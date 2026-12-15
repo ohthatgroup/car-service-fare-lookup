@@ -1,4 +1,4 @@
-import { useId, useRef, type MouseEvent } from "react";
+import { useId, useRef, type MouseEvent, type ReactNode } from "react";
 import { Glass } from "./Glass";
 import { Checkmark, ChevronDown, Ellipsis } from "./icons";
 
@@ -8,7 +8,10 @@ export type MenuItem = { label: string; onSelect: () => void; detail?: string };
  * A screen's one "More" button. Everything but the main action lives in the small glass menu it opens, so a
  * screen offers one thing at a time. Built on the browser's popover: a tap outside or Escape closes it.
  */
-export function MoreMenu({ items, label = "More", below = false }: { items: MenuItem[]; label?: string; below?: boolean }) {
+export function MoreMenu({ items, label = "More", below = false, icon, buttonClassName }: {
+  items: MenuItem[]; label?: string; below?: boolean;
+  /** In place of the ellipsis, such as a plus for a menu of things to add. */ icon?: ReactNode; buttonClassName?: string;
+}) {
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
   if (!items.length) return null;
@@ -21,8 +24,9 @@ export function MoreMenu({ items, label = "More", below = false }: { items: Menu
   };
   return (
     <>
-      <button type="button" popoverTarget={id} onClick={place} aria-label={label} aria-haspopup="menu" className={(below ? "size-tap" : "size-12") + " grid shrink-0 place-items-center rounded-full text-tint transition-colors active:bg-fill"}>
-        <Ellipsis className="size-6" />
+      <button type="button" popoverTarget={id} onClick={place} aria-label={label} aria-haspopup="menu" data-glass-host={buttonClassName ? "" : undefined}
+        className={buttonClassName ?? (below ? "size-tap" : "size-12") + " grid shrink-0 place-items-center rounded-full text-tint transition-colors active:bg-fill"}>
+        {icon ?? <Ellipsis className="size-6" />}
       </button>
       <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} data-glass-host="" className={"more-menu glass rounded-2xl p-1" + (below ? " more-menu-below" : "")}>
         <Glass still />
