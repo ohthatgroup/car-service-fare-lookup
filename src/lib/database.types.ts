@@ -666,6 +666,24 @@ export type Database = {
         }
         Relationships: []
       }
+      fl2_ride_keys: {
+        Row: {
+          created_at: string
+          key_hash: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          key_hash: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          key_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       fl2_rides: {
         Row: {
           alerted_at: string | null
@@ -1017,6 +1035,10 @@ export type Database = {
         Returns: number
       }
       fl_get_public_fare: { Args: { p_code: string }; Returns: Json }
+      fl2_add_ride_by_key: {
+        Args: { p_key: string; p_ride: Json }
+        Returns: string
+      }
       fl_get_delivery_link: { Args: { p_code: string }; Returns: Json }
       fl_get_report_share: { Args: { p_code: string }; Returns: Json }
       fl2_merge_saved_trip: {
