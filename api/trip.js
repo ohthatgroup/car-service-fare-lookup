@@ -107,7 +107,8 @@ module.exports = async function handler(req,res){
     }
     if(!timing) timing = await freeTiming(places,arrive);
     if(timing.notFound) return res.status(200).json({notFound:timing.notFound});
-    const saved = {leave_at:timing.leave ? timing.leave.toISOString() : null,legs:timing.legs,tolls:timing.tolls,traffic:timing.traffic,timed_at:new Date().toISOString()};
+    // A new leave time gets its own head-out alert.
+    const saved = {leave_at:timing.leave ? timing.leave.toISOString() : null,legs:timing.legs,tolls:timing.tolls,traffic:timing.traffic,timed_at:new Date().toISOString(),alerted_at:null};
     const patch = await fetch(SB + "/rest/v1/fl2_rides?id=eq." + id,{method:"PATCH",headers,body:JSON.stringify(saved),signal:AbortSignal.timeout(8000)});
     if(!patch.ok) return res.status(502).json({error:"save"});
     return res.status(200).json(saved);
