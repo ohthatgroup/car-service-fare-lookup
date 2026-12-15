@@ -64,14 +64,8 @@ export async function addRide(ride: RideInput): Promise<string> {
 
 /** Works out the ride's leave time, legs and tolls from its places, and saves them on the ride. */
 export async function timeRide(id: string): Promise<void> {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error("Signed out");
-  const response = await fetch("/api/trip", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-    body: JSON.stringify({ ride: id }),
-  });
-  if (!response.ok) throw new Error("Drive times " + response.status);
+  const { error } = await supabase.functions.invoke("ride-alerts", { body: { kind: "time", ride: id } });
+  if (error) throw new Error("Drive times: " + error.message);
 }
 
 export async function changeRide(id: string, ride: RideInput): Promise<void> {
