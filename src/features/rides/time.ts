@@ -1,0 +1,36 @@
+const NY = "America/New_York";
+
+/** How far New York's clock is ahead of UTC at an instant, in minutes (negative: behind). */
+function offsetMinutes(at: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: NY, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const part = (type: string) => Number(parts.find(p => p.type === type)?.value ?? 0);
+  const wall = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+  return Math.round((wall - at.getTime()) / 60000);
+}
+
+/** The instant a New York date and clock time name, as ISO: "2026-12-15" and "14:55". */
+export function nyInstant(date: string, time: string): string {
+  const guess = new Date(date + "T" + time + ":00Z");
+  let at = new Date(guess.getTime() - offsetMinutes(guess) * 60000);
+  // Across a clock change the first guess can be an hour out; a second pass settles it.
+  at = new Date(guess.getTime() - offsetMinutes(at) * 60000);
+  return at.toISOString();
+}
+
+/** The New York clock time of an instant, "14:55", as a time field takes it. */
+export function nyClock(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+}
+
+/** The New York clock time of an instant as people read it: "2:55 PM". */
+export function nyTimeLabel(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+}
+
+/** A drive's total: "1 hr 5 min · 47 mi". */
+export function driveLabel(legs: readonly { minutes: number; miles: number }[]): string {
+  const minutes = legs.reduce((sum, leg) => sum + leg.minutes, 0);
+  const miles = Math.round(legs.reduce((sum, leg) => sum + leg.miles, 0) * 10) / 10;
+  const time = minutes >= 60 ? Math.floor(minutes / 60) + " hr" + (minutes % 60 ? " " + (minutes % 60) + " min" : "") : minutes + " min";
+  return time + " · " + miles + " mi";
+}
