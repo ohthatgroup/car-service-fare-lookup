@@ -9,6 +9,7 @@ import { useOwnRate, type RateDraft } from "./ownRate";
 import type { PublicFare } from "../share";
 import { PriceHero } from "./PriceHero";
 import { PricePair, type PricePick } from "./PricePair";
+import { LateNightRow } from "./LateNightRow";
 import { RateSheet } from "./RateSheet";
 import { QuoteActions } from "./QuoteActions";
 import { TripCosts } from "./TripCosts";
@@ -121,19 +122,18 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
             : { label: "Suggest a price", onSelect: () => setSuggesting(true) }]),
         ]}
       />
-      {options.any ? (
-        <Section header="Trip">
-          {options.hasRT ? (
-            <SwitchRow label="Round trip" checked={round} onChange={checked => onChange({ trip: checked ? "round" : "oneway" })} />
-          ) : null}
-          {options.minivan && minivanAdd != null ? (
-            <SwitchRow label={MINIVAN} subtitle={"+" + money(minivanAdd)} checked={minivan} onChange={value => onChange({ minivan: value })} />
-          ) : null}
-          {options.airport ? (
-            <SwitchRow label="Airport pickup" subtitle={"+" + money(airportFee(rule) ?? 0)} checked={airport} onChange={value => onChange({ airport: value })} />
-          ) : null}
-        </Section>
-      ) : null}
+      <Section header="Trip">
+        {options.hasRT ? (
+          <SwitchRow label="Round trip" checked={round} onChange={checked => onChange({ trip: checked ? "round" : "oneway" })} />
+        ) : null}
+        {options.minivan && minivanAdd != null ? (
+          <SwitchRow label={MINIVAN} subtitle={"+" + money(minivanAdd)} checked={minivan} onChange={value => onChange({ minivan: value })} />
+        ) : null}
+        {options.airport ? (
+          <SwitchRow label="Airport pickup" subtitle={"+" + money(airportFee(rule) ?? 0)} checked={airport} onChange={value => onChange({ airport: value })} />
+        ) : null}
+        <LateNightRow adjust={adjust} onAdjust={onAdjust} />
+      </Section>
       <SuggestSheet open={suggesting} onClose={() => setSuggesting(false)} fare={match.fare} route={from + " → " + to} />
     </>
   );

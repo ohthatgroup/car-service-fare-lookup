@@ -33,6 +33,17 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
   await page.screenshot(shot("05-price-options"));
 });
 
+test("late night adds the sheet's 10% an hour to the price", async ({ mocked: page }) => {
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$85");
+  await page.getByRole("combobox", { name: "Late night" }).selectOption({ label: "12 AM · +20%" });
+  await expect(price).toContainText("$102");
+  await page.screenshot(shot("08-late-night"));
+  await page.getByRole("combobox", { name: "Late night" }).selectOption({ label: "Off" });
+  await expect(price).toContainText("$85");
+});
+
 test("a price worked out by the formula says so", async ({ mocked: page }) => {
   await page.goto("/?f=Monroe&t=Greenpoint");
   const price = page.getByRole("region", { name: "Price" });
