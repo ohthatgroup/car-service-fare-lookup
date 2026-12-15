@@ -17,17 +17,15 @@ const ROUTES_TAB = { to: "/routes", label: "Routes", Icon: RouteIcon } as const;
 export function OwnerTabBar() {
   const account = useAccount();
   const path = useLocation({ select: location => location.pathname });
-  // A delivery run takes the whole screen, so the bar steps aside while one is open.
-  const runOpen = useLocation({ select: location => (location.search as { run?: string }).run === "open" });
   const isOwner = account.status === "signedIn" && account.owner;
   const tabs = isOwner ? [TABS[0], TABS[1], ROUTES_TAB, TABS[2]] : TABS;
-  const shown = account.status === "signedIn" && !runOpen && tabs.some(tab => tab.to === path);
+  const shown = account.status === "signedIn" && tabs.some(tab => tab.to === path);
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);
   if (!shown) return null;
   return (
-    <nav aria-label="Sections" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+    <nav aria-label="Sections" className="pointer-events-none fixed [[data-full-screen]_&]:hidden inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
       {/* Liquid Glass: the capsule is glass, and a lens of glass travels to the chosen tab (and follows a finger dragged along the bar). */}
       <div data-glass-host="" role="tablist" className={"glass pointer-events-auto mx-auto grid max-w-sm rounded-full p-1 " + (isOwner ? "grid-cols-4" : "grid-cols-3")}>
         <Glass still />

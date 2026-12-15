@@ -21,9 +21,12 @@ export default function DeliveriesScreen({ runOpen, onRunOpen }: { runOpen: bool
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const exit = () => setRunOpen(false);
   const { active, marks } = deliveries;
-  // An address that asks for a run when none is under way shows the list.
-  const noRun = runOpen && deliveries.status === "ready" && !active;
-  useEffect(() => { if (noRun) onRunOpen(false); }, [noRun, onRunOpen]);
+  // The run and its reports take the whole screen, so the tab bar steps aside while one shows.
+  const fullScreen = (runOpen && !!active) || !!report;
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-full-screen", fullScreen);
+    return () => document.documentElement.removeAttribute("data-full-screen");
+  }, [fullScreen]);
 
   if (report?.ending && active && report.runId === active.id) {
     return (

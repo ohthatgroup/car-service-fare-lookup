@@ -120,7 +120,7 @@ test("the first run comes in with the phone's marks, and the run takes the whole
   await expect(page.getByText("4 of 14")).toBeVisible();
   // The stop after the last one marked, with no tab bar.
   await expect(stopTitle(page)).toHaveText(/122 Wythe Ave/);
-  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden();
   expect(db.runs).toHaveLength(1);
   expect(db.runs[0]).toMatchObject({ name: "Brooklyn", run_date: "2026-12-08", source: "legacy", source_key: "brooklyn-2026-12-08" });
   await expect.poll(() => db.marks.length).toBe(4);
