@@ -205,6 +205,13 @@ export async function period(page: Page, name: "Day" | "Week" | "Rental period" 
   await page.getByRole("menuitemradio", { name }).click();
 }
 
+/** Types a new price over the big one on the quote, as a driver would: tap it, type, done. */
+export async function typePrice(page: Page, price: string) {
+  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /change it$/ }).click();
+  await page.getByRole("textbox", { name: "Price" }).fill(price);
+  await page.getByRole("textbox", { name: "Price" }).press("Enter");
+}
+
 export async function more(page: Page, item: string | RegExp) {
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: item }).click();

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { money, perMile } from "../../lib/money";
-import { Row, Screen, Section } from "../../ui";
+import { Row, Screen, Section, SwitchRow } from "../../ui";
 import { AccountSection, useAccount } from "../account";
 import { CommunityChanges } from "../community";
 import { useCatalog } from "../fares";
@@ -57,6 +57,9 @@ export function SettingsScreen() {
       <Section header="Your rate">
         <Row label="Rates" subtitle={rates.passengerPerHr || rates.fuelPerMile ? money(rates.passengerPerHr) + " an hour · " + perMile(rates.fuelPerMile) + " a mile" : "Not set"} onClick={() => show("rates")} />
         <Row label="Where you work" subtitle={[sheetZones ? "Every fare-sheet place" : null, ...zones].filter(Boolean).join(", ") || "None"} onClick={() => show("zones")} />
+      </Section>
+      <Section header="Quote">
+        <SwitchRow label="Mini van" checked={settings.minivanDefault ?? true} onChange={minivanDefault => void saved({ minivanDefault })} />
       </Section>
       <Section header="Dashboard">
         <Row label="Default period" detail={PERIOD_LABELS[settings.dashboardPeriod ?? "day"]} onClick={() => show("dashboard")} />

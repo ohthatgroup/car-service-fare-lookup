@@ -4,15 +4,15 @@ import { money, plainPrice, printedMoney } from "../../lib/money";
 import { useAccount } from "../account";
 import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, type Catalog, type FareMatch } from "../fares";
 import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
+import { useLedger } from "../ledger";
 import { RouteMapButton } from "./RouteMapButton";
 import { SavePriceSheet } from "./SavePriceSheet";
-import type { TripType } from "../pricing";
 import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
 import { AboutSheet } from "./AboutSheet";
 import { OwnRatePrice } from "./OwnRatePrice";
 import { readRecentRoutes, rememberRoute } from "./recent";
 import type { QuoteSearch } from "./route";
-import { SheetPrice } from "./SheetPrice";
+import { QuotePrice, SOURCE_LABEL } from "./QuotePrice";
 import { StopPicker } from "./StopPicker";
 import { ZonePrice } from "./ZonePrice";
 
@@ -150,90 +150,77 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
 }
 
 type PriceProps = { catalog: Catalog; from: string; to: string; search: QuoteSearch; onSearch: Props["onSearch"]; adjust: Adjustments; onAdjust: (value: Adjustments) => void };
-type Source = "known" | "sheet" | "calculated";
 
 /**
- * A route's price, from whichever source is picked: a saved price (yours, else the owner's public fare), the
- * fare sheet, or the formula from Google's drive. The first there is the one shown; the caption picks another.
- * With none, the owner's own rate or "No price".
+ * A route's price: a saved price (your own, else the owner's base price) when there is one, else the formula's
+ * from Google's drive. The fare sheet only stands in when there's no drive. The other price sits under it.
  */
 function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdjust }: PriceProps & { sheet: FareMatch | null }) {
   const account = useAccount();
   const userId = account.status === "signedIn" ? account.userId : null;
   const prices = useRoutePrices();
   const known = prices.data ? knownPrice(prices.data, userId, from, to) : null;
-  // Every route asks Google for its drive, so the calculated price is there beside the sheet's.
   const drive = useDrive(from, to);
   const calculated = drive.data ? calculatedFare(from, to, drive.data) : null;
-  const [picked, setPicked] = useState<Source | null>(null);
+  // A tap on the gray row quotes the other price for this route.
+  const [picked, setPicked] = useState<"known" | "calculated" | null>(null);
+  const minivanDefault = useLedger().data?.settings.minivanDefault ?? (userId != null);
 
-  const matches: Partial<Record<Source, FareMatch>> = {};
-  const base = sheet ?? calculated;
-  if (known) matches.known = knownFare(base, from, to, known);
-  if (sheet) matches.sheet = sheet;
-  if (calculated) matches.calculated = calculated;
-  const sources = (["known", "sheet", "calculated"] as const).filter(key => matches[key]);
-  const source = picked && matches[picked] ? picked : sources[0];
+  const fallback = calculated ? null : drive.isPending ? null : sheet;
+  const base = calculated ?? fallback;
+  const knownMatch = known ? knownFare(base, from, to, known) : null;
+  const plain = calculated ? { source: "calculated" as const, match: calculated } : fallback ? { source: "sheet" as const, match: fallback } : null;
+  const shown = (picked === "calculated" || !knownMatch) && plain ? plain
+    : knownMatch && known ? { source: known.kind, match: knownMatch } : null;
 
-  if (!source) {
+  if (!shown) {
     if (prices.isPending || drive.isPending) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;
     return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={onAdjust} notListed={<NotListed from={from} to={to} />} />;
   }
   const round = search.trip === "round";
-  const label = (key: Source) => {
-    const fare = matches[key]?.fare;
-    const price = fare ? (round && fare.round_trip ? fare.round_trip : fare.price) : "";
-    const name = key === "known" ? (known?.mine ? "Your price" : "Public price") : key === "calculated" ? "Calculated"
-      : sheet?.fare.origin === "formula" ? "Formula" : sheet?.fare.origin === "community" ? "Community price" : "Sheet price";
-    return name + " · " + printedMoney(price);
-  };
+  const priceOf = (match: FareMatch) => printedMoney((round ? match.fare.round_trip : match.fare.price) ?? "");
+  const other = shown.source === "calculated" || shown.source === "sheet"
+    ? knownMatch && known ? { label: SOURCE_LABEL[known.kind], amount: priceOf(knownMatch), onUse: () => setPicked("known") } : undefined
+    : plain ? { label: SOURCE_LABEL[plain.source], amount: priceOf(plain.match), onUse: () => setPicked("calculated") } : undefined;
+  const minivan = search.mv === "1" ? true : search.mv === "0" ? false : minivanDefault;
   return (
-    <ListedPrice key={source} catalog={catalog} match={matches[source] as FareMatch} from={from} to={to} search={search} onSearch={onSearch} adjust={adjust} onAdjust={onAdjust}
-      sources={sources.map(key => ({ value: key, label: label(key) }))} source={source} onSource={value => setPicked(value as Source)} />
-  );
-}
-
-/** A saved price in the shape the quote prices routes: on the sheet's or the formula's row, so trip options still apply. */
-function knownFare(base: FareMatch | null, from: string, to: string, known: KnownPrice): FareMatch {
-  const fare = base?.fare ?? { id: 0, from_place: from, to_place: to, category: "", note: null, origin: "", price: "", round_trip: null, miles: null, minutes: null, tolls: null };
-  const oneWay = known.oneWay ?? plainPrice(fare.price);
-  const round = known.round ?? (known.oneWay != null ? formulaRoundTrip(known.oneWay) : plainPrice(fare.round_trip));
-  return {
-    reversed: base?.reversed ?? false,
-    fare: { ...fare, origin: known.mine ? "mine" : "public", price: oneWay != null ? money(oneWay) : fare.price, round_trip: round != null ? money(round) : null, note: null },
-  };
-}
-
-function ListedPrice({ catalog, match, from, to, search, onSearch, adjust, onAdjust: setAdjust, sources, source, onSource }: PriceProps & {
-  match: FareMatch; sources?: readonly { value: string; label: string }[]; source?: string; onSource?: (value: string) => void;
-}) {
-  // An old link may ask for a round trip on a route the sheet prices one way only.
-  const trip: TripType = search.trip === "round" && match.fare.round_trip ? "round" : "oneway";
-  return (
-    <SheetPrice
+    <QuotePrice
+      key={shown.source}
       catalog={catalog}
-      match={match}
+      match={withRoundTrip(shown.match)}
+      source={shown.source}
       from={from}
       to={to}
-      trip={trip}
-      minivan={search.mv === "1"}
-      airport={search.ap === "1"}
-      onChange={change =>
-        onSearch({
-          ...search,
-          trip: (change.trip ?? trip) === "round" ? "round" : undefined,
-          mv: (change.minivan ?? search.mv === "1") ? "1" : undefined,
-          ap: (change.airport ?? search.ap === "1") ? "1" : undefined,
-        }, true)
-      }
+      round={round}
+      onRound={checked => onSearch({ ...search, trip: checked ? "round" : undefined }, true)}
+      minivan={minivan}
+      onMinivan={value => onSearch({ ...search, mv: value === minivanDefault ? undefined : value ? "1" : "0" }, true)}
       adjust={adjust}
-      onAdjust={setAdjust}
-      sources={sources}
-      source={source}
-      onSource={onSource}
+      onAdjust={onAdjust}
+      other={other}
       corner={<RouteMapButton from={from} to={to} />}
+      onSaved={() => setPicked(null)}
     />
   );
+}
+
+/** Every quote can be a return: a price with no round trip gets the formula's, half again, to the nearest $5. */
+function withRoundTrip(match: FareMatch): FareMatch {
+  if (match.fare.round_trip) return match;
+  const oneWay = plainPrice(match.fare.price);
+  return oneWay == null ? match : { ...match, fare: { ...match.fare, round_trip: money(formulaRoundTrip(oneWay)) } };
+}
+
+/** A saved price in the shape the quote prices routes: on the formula's or the sheet's row, so its miles stay. */
+function knownFare(base: FareMatch | null, from: string, to: string, known: KnownPrice): FareMatch {
+  const fare = base?.fare ?? { id: 0, from_place: from, to_place: to, category: "", note: null, origin: "", price: "", round_trip: null, miles: null, minutes: null, tolls: null };
+  const oneWay = known.oneWay ?? (known.round != null ? null : plainPrice(fare.price));
+  const round = known.round ?? (oneWay != null ? formulaRoundTrip(oneWay) : plainPrice(fare.round_trip));
+  const one = oneWay ?? (round != null ? Math.round(round / 1.5 / 5) * 5 : null);
+  return {
+    reversed: base?.reversed ?? false,
+    fare: { ...fare, origin: known.kind, price: one != null ? money(one) : fare.price, round_trip: round != null ? money(round) : null, note: null },
+  };
 }
 
 /** A route with no price anywhere. A signed-in driver can set one; the owner's becomes the public fare. */

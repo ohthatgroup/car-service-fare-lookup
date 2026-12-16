@@ -5,8 +5,8 @@ import { SignInCard } from "../account";
 import { FORMULA } from "../fares";
 
 /**
- * Where the prices come from: the price sheets, and the formula fitted to them that prices the routes they
- * don't list, shown in full.
+ * Where the prices come from: the formula, shown in full, prices every route; the old price sheet is kept here
+ * for reference.
  */
 export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const go = (url: string) => window.open(url, "_blank", "noopener");
@@ -14,8 +14,8 @@ export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => vo
     <Sheet open={open} onClose={onClose} title="About these prices">
       <SignInCard />
       <Section header="Where prices come from">
-        <Row label="Price sheets" detail="PDF" onClick={() => go(PRICE_SHEET_PDF)} />
-        <Row label="Other routes" detail="Formula" />
+        <Row label="Every route" detail="Formula" />
+        <Row label="Price sheet" detail="PDF" onClick={() => go(PRICE_SHEET_PDF)} />
       </Section>
       <Section header="Formula">
         <Row label="Up to 15 miles" detail={money(FORMULA.city.perMile) + "/mi + " + money(FORMULA.city.perMinute) + "/min"} />

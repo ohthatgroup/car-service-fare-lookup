@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { captureShareSheet, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, signInAs, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -101,19 +101,23 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "04-price");
       await snap(page, "04-price-full", true);
       await page.goto("/?f=Monroe&t=Greenpoint");
-      await expect(page.getByRole("region", { name: "Price" })).toContainText("One way · formula");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Fare sheet · One way");
       await snap(page, "04c-formula-price");
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
-      await page.getByRole("switch", { name: "Round trip" }).check();
-      await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
+      await page.getByRole("switch", { name: "Return" }).check();
       await snap(page, "05-price-options");
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
       await snap(page, "05b-more-menu");
-      await page.getByRole("menuitem", { name: "Adjust price" }).click();
-      await expect(page.getByRole("dialog", { name: "Adjust price" })).toBeVisible();
-      await snap(page, "06-adjust");
+      await page.getByRole("menuitem", { name: /Mini van/ }).click();
+      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /change it$/ }).click();
+      await page.getByRole("textbox", { name: "Price" }).fill("140");
+      await snap(page, "06-typing-price");
+      await page.getByRole("textbox", { name: "Price" }).press("Enter");
+      await page.getByRole("button", { name: /^Late night/ }).click();
+      await expect(page.getByRole("dialog", { name: "Late night" })).toBeVisible();
+      await snap(page, "06b-late-night");
 
       await page.goto("/");
       await page.getByRole("button", { name: "About these prices" }).click();
@@ -185,27 +189,25 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       // On your rate: a new price for the trip.
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate/ }).click();
-      await more(page, "Adjust price");
-      const sheet = page.getByRole("dialog", { name: "Adjust price" });
-      await sheet.getByLabel("One way").fill("120");
-      await snap(page, "24-adjust-rate-sheet");
-      await sheet.getByRole("button", { name: "Done" }).click();
-      await expect(sheet).toBeHidden();
+      await more(page, /Use your rate/);
+      await typePrice(page, "120");
       await snap(page, "24b-adjust-rate-price");
 
-      // On the fare sheet price: a new price and a toll.
+      // On the fare sheet price: a new price and a toll, with the menu that saves it.
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, "Adjust price");
-      await sheet.getByLabel("One way").fill("100");
-      await sheet.getByRole("button", { name: /^Extra charges/ }).click();
-      const options = page.getByRole("dialog", { name: "Extra charges" });
-      await options.getByRole("button", { name: /^Custom/ }).click();
-      await sheet.getByLabel("Charge 1 name").fill("Toll");
-      await sheet.getByLabel("Charge 1 amount").fill("7");
-      await sheet.getByRole("button", { name: "Done" }).click();
-      await expect(sheet).toBeHidden();
+      await typePrice(page, "100");
+      await page.getByRole("button", { name: /^Other charge/ }).click();
+      const charges = page.getByRole("dialog", { name: "Other charges" });
+      await charges.getByLabel("Charge 1 name").fill("Toll");
+      await charges.getByLabel("Charge 1 amount").fill("7");
+      await snap(page, "24-other-charges");
+      await charges.getByRole("button", { name: "Done" }).click();
+      await expect(charges).toBeHidden();
       await snap(page, "24c-adjust-sheet-price");
+      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Save for/ }).click();
+      await expect(page.getByRole("menuitemradio", { name: "Base price" })).toBeVisible();
+      await snap(page, "24e-save-for");
+      await page.keyboard.press("Escape");
 
       // A route the sheet doesn't list: the owner's rate is the only price.
       await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
@@ -216,6 +218,7 @@ for (const theme of ["light", "dark"] as const) {
       await rate.getByRole("button", { name: "Done" }).click();
       await expect(rate).toBeHidden();
       await more(page, "Adjust price");
+      const sheet = page.getByRole("dialog", { name: "Adjust price" });
       await sheet.getByLabel("One way").fill("400");
       await sheet.getByRole("button", { name: "Done" }).click();
       await expect(sheet).toBeHidden();
@@ -255,7 +258,7 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       // No past job on the route: the rate starts from the miles and minutes stored with the price.
       await page.goto("/?f=Monroe&t=Greenpoint");
-      await expect(page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate\s*\$/ })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("/hr");
       await snap(page, "26-rate-from-maps");
       await more(page, "Edit miles and time");
       const rate = page.getByRole("dialog", { name: "Your rate" });
@@ -302,13 +305,8 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "25d-today-rental-by-day");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate/ }).click();
-      await more(page, "Adjust price");
-      const sheet = page.getByRole("dialog", { name: "Adjust price" });
-      await sheet.getByLabel("One way").fill("120");
-      await snap(page, "25e-adjust-by-day");
-      await sheet.getByRole("button", { name: "Done" }).click();
-      await expect(sheet).toBeHidden();
+      await more(page, /Use your rate/);
+      await typePrice(page, "120");
       await snap(page, "25f-quote-by-day");
     });
 
@@ -337,7 +335,7 @@ for (const theme of ["light", "dark"] as const) {
     test("owner quote", async ({ page }) => {
       await owner(page);
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await expect(page.getByRole("radiogroup", { name: "Price to use" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("/hr");
       await snap(page, "20-owner-price");
       await snap(page, "20-owner-price-full", true);
       await page.getByRole("button", { name: "More" }).click();
