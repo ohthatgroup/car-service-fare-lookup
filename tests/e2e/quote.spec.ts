@@ -166,6 +166,7 @@ test("prices saved on the phone still work with no signal", async ({ page }) => 
   await page.waitForFunction(() => localStorage.getItem("fl2-query-cache")?.includes("Williamsburg"), undefined, { timeout: 2000 });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/rest/v1/**", route => route.abort("internetdisconnected"));
+  await page.route("**/functions/v1/**", route => route.abort("internetdisconnected"));
   await page.reload();
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
 });

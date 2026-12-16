@@ -96,7 +96,8 @@ test("Mini van is on for every quote unless Settings turns it off, and More turn
   await expect(page).toHaveURL(/mv=0/);
 
   await page.goto("/settings");
-  await page.getByRole("switch", { name: "Mini van" }).uncheck();
+  await expect(page.getByRole("switch", { name: "Mini van" })).toBeChecked();
+  await page.getByRole("switch", { name: "Mini van" }).click();
   await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ minivanDefault: false }) });
 });
 
