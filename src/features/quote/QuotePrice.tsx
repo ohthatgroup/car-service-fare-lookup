@@ -82,9 +82,15 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
     const other = sheetQuote({ match: with_, trip, minivan, airport: false, customPrice: null, extras: adjust.extras }, rule);
     return other.complex ? "" : money(other.total);
   };
-  const back = custom != null || rating
-    ? { label: SOURCE_LABEL[source], amount: totalWith(match), onUse: () => { setUseRate(false); onAdjust({ ...adjust, customPrice: null }); } }
-    : other ? { label: other.label, amount: totalWith(other.match), onUse: other.onUse } : undefined;
+  // Gray rows under the price, one for each other price this quote can use: the one a typed price or your rate
+  // replaced, the route's other price, and (the owner) your rate. A tap uses it.
+  type Choice = { label: string; amount: ReactNode; onUse: () => void };
+  const choices: Choice[] = [];
+  const clear = () => onAdjust({ ...adjust, customPrice: null });
+  if (custom != null || rating) choices.push({ label: SOURCE_LABEL[source], amount: totalWith(match), onUse: () => { setUseRate(false); clear(); } });
+  if (other) choices.push({ label: other.label, amount: totalWith(other.match), onUse: () => { setUseRate(false); clear(); other.onUse(); } });
+  if (own.status === "ready" && rate && !rating) choices.push({ label: "Your rate", amount: money(rate.total), onUse: () => { clear(); setUseRate(true); } });
+  if (own.status === "needsInputs") choices.push({ label: "Your rate", amount: <span className="text-tint">Set</span>, onUse: () => { setRateEdits(count => count + 1); setEditingRate(true); } });
 
   // A typed price is saved on Share, for whom the menu says.
   const saveRoutePrice = useSaveRoutePrice();
@@ -115,11 +121,11 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
       ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
       : { source: "sheet", price: listPrice };
 
-  // The More menu, in groups: your rate, then this quote's options, then removing a saved price.
+  // The More menu, in groups: your rate's miles and time, then this quote's options, then removing a saved price.
   const minivanAdd = options.minivan ? miniVanAddition(plainPrice(match.fare.price), rule, trip) : null;
+  // Your rate itself is a row under the price; changing its miles and time stays a tap away here.
   const rateItems: MenuItem[] = [
-    ...(own.status === "ready" && rate ? [{ label: "Your rate", detail: money(rate.total), checked: rating, onSelect: () => setUseRate(!rating) }] : []),
-    ...(own.status === "ready" || own.status === "needsInputs" ? [{ label: "Edit miles and time", onSelect: () => { setRateEdits(count => count + 1); setEditingRate(true); } }] : []),
+    ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: () => { setRateEdits(count => count + 1); setEditingRate(true); } }] : []),
   ];
   const quoteItems: MenuItem[] = [
     ...(minivanAdd != null ? [{ label: "Mini van", detail: "+" + money(minivanAdd), checked: minivan, onSelect: () => onMinivan(!minivan) }] : []),
@@ -153,11 +159,15 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
             <span className="text-tint"><PullDown label="Save for" title={saveOptions.find(option => option.value === saveFor)?.label ?? ""} value={saveFor} options={saveOptions} onChange={setSaveFor} /></span>
           </div>
         ) : null}
-        {back && back.amount ? (
-          <button type="button" onClick={back.onUse} className="-mx-5 -mb-4 mt-3 flex min-h-tap w-[calc(100%+2.5rem)] items-center gap-3 rounded-b-card border-t border-separator/60 px-5 py-2.5 text-left text-label-2 active:bg-fill">
-            <span className="flex-1">{back.label}</span>
-            <span className="tabular-nums">{back.amount}</span>
-          </button>
+        {choices.some(choice => choice.amount) ? (
+          <div className="-mx-5 -mb-4 mt-3 overflow-hidden rounded-b-card">
+            {choices.filter(choice => choice.amount).map(choice => (
+              <button key={choice.label} type="button" onClick={choice.onUse} className="flex min-h-tap w-full items-center gap-3 border-t border-separator/60 px-5 py-2.5 text-left text-label-2 active:bg-fill">
+                <span className="flex-1">{choice.label}</span>
+                <span className="tabular-nums">{choice.amount}</span>
+              </button>
+            ))}
+          </div>
         ) : null}
         {match.fare.note ? <p className="mt-3 text-footnote text-label-2">{match.fare.note}</p> : null}
       </section>
