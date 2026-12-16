@@ -11,7 +11,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 const GOOGLE = Deno.env.get("GOOGLE_MAPS_KEY") ?? "";
 const METERS_PER_MILE = 1609.344;
-const NEW_ROUTES_PER_HOUR = 40;
+const NEW_ROUTES_PER_HOUR = 150;
 const KEEP_DAYS = 30;
 const CORS = {
   "Access-Control-Allow-Origin": "*",

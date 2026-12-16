@@ -8,10 +8,17 @@ import type { FareMatch } from "./catalog";
 export const Drive = z.object({ miles: z.number().nonnegative(), minutes: z.number().nonnegative(), tolls: z.number().nonnegative() });
 export type Drive = z.infer<typeof Drive>;
 
-/** The drive for any two places, or null when there's none to be had (no maps key yet, a place not found, too many asks). */
+/**
+ * The drive for any two places. Null when Google finds no route; a failure (no maps key yet, too many asks,
+ * Google down) throws, so it isn't kept and the next look asks again.
+ */
 export async function fetchDrive(from: string, to: string): Promise<Drive | null> {
   const { data, error } = await supabase.functions.invoke<unknown>("directions", { body: { from, to } });
-  if (error || data == null) return null;
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status;
+    if (status === 404) return null;
+    throw new Error("No drive yet");
+  }
   const parsed = Drive.safeParse(data);
   return parsed.success ? parsed.data : null;
 }
