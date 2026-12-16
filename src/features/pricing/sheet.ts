@@ -10,8 +10,29 @@ export type Stops = { amount: string; count: number };
 export type PriceKey = TripType | "zone" | "rate-oneway" | "rate-round";
 export type CustomPrice = { trip: PriceKey; price: number };
 
-export type Extras = { wait: Wait; addons: Addon[]; stops: Stops; tolls: string };
-export const NO_EXTRAS: Extras = { wait: { amount: "", unit: "hour", hours: 1 }, addons: [], stops: { amount: "", count: 1 }, tolls: "" };
+/** Late night: the pickup hour (New York time) of a trip between 11 PM and 7 AM, or null for a daytime trip. */
+export type Extras = { wait: Wait; addons: Addon[]; stops: Stops; tolls: string; lateNight: number | null };
+export const NO_EXTRAS: Extras = { wait: { amount: "", unit: "hour", hours: 1 }, addons: [], stops: { amount: "", count: 1 }, tolls: "", lateNight: null };
+
+/**
+ * The price sheet's night rule: prices are for 7 AM to 11 PM; from 11 PM add 10% for every hour, up to 40%
+ * from 2 AM to 4 AM, then 10% less for every hour back to 7 AM. Keyed by the pickup hour.
+ */
+export const LATE_NIGHT_HOURS = [
+  { hour: 23, label: "11 PM", percent: 10 },
+  { hour: 0, label: "12 AM", percent: 20 },
+  { hour: 1, label: "1 AM", percent: 30 },
+  { hour: 2, label: "2 AM", percent: 40 },
+  { hour: 3, label: "3 AM", percent: 40 },
+  { hour: 4, label: "4 AM", percent: 30 },
+  { hour: 5, label: "5 AM", percent: 20 },
+  { hour: 6, label: "6 AM", percent: 10 },
+] as const;
+
+/** What the night rule adds for a pickup at this hour, in percent; 0 for a daytime hour or none. */
+export function lateNightPercent(hour: number | null | undefined): number {
+  return LATE_NIGHT_HOURS.find(entry => entry.hour === hour)?.percent ?? 0;
+}
 
 export type SheetSelection = {
   match: FareMatch;
@@ -80,6 +101,13 @@ export function extrasLines(extras: Extras): QuoteLine[] {
 }
 
 function withExtras(total: number, lines: QuoteLine[], extras: Extras): SheetQuote & { complex: false } {
+  // Late night is a share of the trip's price, before waiting and other charges.
+  const percent = lateNightPercent(extras.lateNight);
+  if (percent > 0) {
+    const amount = Math.round(total * percent) / 100;
+    lines.push({ label: "Late night (+" + percent + "%)", amount });
+    total += amount;
+  }
   for (const line of extrasLines(extras)) {
     lines.push(line);
     total += line.amount;

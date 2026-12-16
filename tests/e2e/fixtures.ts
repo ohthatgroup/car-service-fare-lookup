@@ -17,6 +17,8 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
     const row = ledger?.tables.fl2_report_shares?.find(share => (share as { code?: string }).code === code) as { snapshot?: unknown } | undefined;
     await route.fulfill({ json: row?.snapshot ?? null });
   });
+  // No maps key in tests: routes the sheet doesn't list get no calculated price unless a test answers this itself.
+  await page.route("**/functions/v1/directions", route => route.fulfill({ status: 503, json: { error: "no maps key" } }));
   await page.route("**/rest/v1/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -110,7 +112,7 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
 
 /** A new driver's ledger: nothing saved yet. */
 export function emptyLedger(): Ledger {
-  const names = ["calc_configs", "calc_trips", "fl2_rentals", "fl2_jobs", "fl2_segments", "fl2_expenses", "fl2_fuel_purchases", "fl2_fuel_allocations", "fl2_payments", "fl2_reconciliations"];
+  const names = ["fl2_route_prices", "calc_configs", "calc_trips", "fl2_rentals", "fl2_jobs", "fl2_segments", "fl2_expenses", "fl2_fuel_purchases", "fl2_fuel_allocations", "fl2_payments", "fl2_reconciliations"];
   return { tables: Object.fromEntries(names.map(name => [name, []])), writes: [] };
 }
 

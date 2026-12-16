@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
-import { useCatalog, type Catalog } from "../fares";
+import { money, plainPrice, printedMoney } from "../../lib/money";
+import { useAccount } from "../account";
+import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, type Catalog, type FareMatch } from "../fares";
+import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
+import { SavePriceSheet } from "./SavePriceSheet";
 import type { TripType } from "../pricing";
 import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
-import { AddPriceSheet } from "../community";
 import { AboutSheet } from "./AboutSheet";
 import { OwnRatePrice } from "./OwnRatePrice";
 import { readRecentRoutes, rememberRoute } from "./recent";
@@ -129,7 +132,7 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
 
   if (zoneBase) {
     const grid = catalog.gridFor(zoneBase);
-    if (!grid || !priced) return <NotListed catalog={catalog} from={from} to={to} addable={false} />;
+    if (!grid || !priced) return <NotListed from={from} to={to} />;
     return (
       <ZonePrice
         grid={grid}
@@ -142,9 +145,68 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
       />
     );
   }
-  if (!match) {
-    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={setAdjust} notListed={<NotListed catalog={catalog} from={from} to={to} />} />;
+  return <PricedRoute catalog={catalog} sheet={match} from={from} to={to} search={search} onSearch={onSearch} adjust={adjust} onAdjust={setAdjust} />;
+}
+
+type PriceProps = { catalog: Catalog; from: string; to: string; search: QuoteSearch; onSearch: Props["onSearch"]; adjust: Adjustments; onAdjust: (value: Adjustments) => void };
+type Source = "known" | "sheet" | "calculated";
+
+/**
+ * A route's price, from whichever source is picked: a saved price (yours, else the owner's public fare), the
+ * fare sheet, or the formula from Google's drive. The first there is the one shown; the caption picks another.
+ * With none, the owner's own rate or "No price".
+ */
+function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdjust }: PriceProps & { sheet: FareMatch | null }) {
+  const account = useAccount();
+  const userId = account.status === "signedIn" ? account.userId : null;
+  const prices = useRoutePrices();
+  const known = prices.data ? knownPrice(prices.data, userId, from, to) : null;
+  // A formula row on the sheet is already the calculated price; any other route asks for its drive.
+  const sheetIsFormula = sheet?.fare.origin === "formula" && sheet.fare.miles != null;
+  const drive = useDrive(from, to, !sheetIsFormula);
+  const calculated = drive.data ? calculatedFare(from, to, drive.data) : null;
+  const [picked, setPicked] = useState<Source | null>(null);
+
+  const matches: Partial<Record<Source, FareMatch>> = {};
+  const base = sheet ?? calculated;
+  if (known) matches.known = knownFare(base, from, to, known);
+  if (sheet) matches.sheet = sheet;
+  if (calculated && !sheetIsFormula) matches.calculated = calculated;
+  const sources = (["known", "sheet", "calculated"] as const).filter(key => matches[key]);
+  const source = picked && matches[picked] ? picked : sources[0];
+
+  if (!source) {
+    if (prices.isPending || (!sheetIsFormula && drive.isPending)) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;
+    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={onAdjust} notListed={<NotListed from={from} to={to} />} />;
   }
+  const round = search.trip === "round";
+  const label = (key: Source) => {
+    const fare = matches[key]?.fare;
+    const price = fare ? (round && fare.round_trip ? fare.round_trip : fare.price) : "";
+    const name = key === "known" ? (known?.mine ? "Your price" : "Public price") : key === "calculated" ? "Calculated"
+      : sheet?.fare.origin === "formula" ? "Formula" : sheet?.fare.origin === "community" ? "Community price" : "Sheet price";
+    return name + " · " + printedMoney(price);
+  };
+  return (
+    <ListedPrice key={source} catalog={catalog} match={matches[source] as FareMatch} from={from} to={to} search={search} onSearch={onSearch} adjust={adjust} onAdjust={onAdjust}
+      sources={sources.map(key => ({ value: key, label: label(key) }))} source={source} onSource={value => setPicked(value as Source)} />
+  );
+}
+
+/** A saved price in the shape the quote prices routes: on the sheet's or the formula's row, so trip options still apply. */
+function knownFare(base: FareMatch | null, from: string, to: string, known: KnownPrice): FareMatch {
+  const fare = base?.fare ?? { id: 0, from_place: from, to_place: to, category: "", note: null, origin: "", price: "", round_trip: null, miles: null, minutes: null, tolls: null };
+  const oneWay = known.oneWay ?? plainPrice(fare.price);
+  const round = known.round ?? (known.oneWay != null ? formulaRoundTrip(known.oneWay) : plainPrice(fare.round_trip));
+  return {
+    reversed: base?.reversed ?? false,
+    fare: { ...fare, origin: known.mine ? "mine" : "public", price: oneWay != null ? money(oneWay) : fare.price, round_trip: round != null ? money(round) : null, note: null },
+  };
+}
+
+function ListedPrice({ catalog, match, from, to, search, onSearch, adjust, onAdjust: setAdjust, sources, source, onSource }: PriceProps & {
+  match: FareMatch; sources?: readonly { value: string; label: string }[]; source?: string; onSource?: (value: string) => void;
+}) {
   // An old link may ask for a round trip on a route the sheet prices one way only.
   const trip: TripType = search.trip === "round" && match.fare.round_trip ? "round" : "oneway";
   return (
@@ -166,23 +228,28 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
       }
       adjust={adjust}
       onAdjust={setAdjust}
+      sources={sources}
+      source={source}
+      onSource={onSource}
     />
   );
 }
 
-function NotListed({ catalog, from, to, addable = true }: { catalog: Catalog; from: string; to: string; addable?: boolean }) {
-  const [adding, setAdding] = useState(false);
+/** A route with no price anywhere. A signed-in driver can set one; the owner's becomes the public fare. */
+function NotListed({ from, to }: { from: string; to: string }) {
+  const account = useAccount();
+  const [setting, setSetting] = useState(false);
   return (
     <>
       <Section>
         <Row label={<>{from} → {to}</>} detail="No price" />
       </Section>
-      {addable ? (
+      {account.status === "signedIn" ? (
         <>
           <Section>
-            <Row label="Add this price" tint onClick={() => setAdding(true)} />
+            <Row label="Set a price" tint onClick={() => setSetting(true)} />
           </Section>
-          <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} />
+          <SavePriceSheet open={setting} onClose={() => setSetting(false)} from={from} to={to} />
         </>
       ) : null}
     </>
