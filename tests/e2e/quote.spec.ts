@@ -96,6 +96,33 @@ test("any two addresses get a calculated price from Google's miles, minutes and 
   await page.getByRole("switch", { name: "Round trip" }).check();
   await expect(price).toContainText("$280");
   await expect(page).toHaveURL(/trip=round/);
+  // The minivan addition is there on an address-to-address trip too.
+  await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
+  await expect(price).toContainText("$303");
+});
+
+test("a sheet route offers the calculated price beside the sheet's", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 20.6, minutes: 48, tolls: 0 } }));
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$85");
+  await price.getByRole("button", { name: /^Price,/ }).click();
+  // $59.14 + 20.6 mi × $2.35, to the nearest $5.
+  await page.getByRole("menuitemradio", { name: "Calculated · $110" }).click();
+  await expect(price).toContainText("$110");
+  await expect(price).toContainText("One way · calculated");
+});
+
+test("a failed drive isn't kept: the calculated price comes once the maps answer", async ({ mocked: page }) => {
+  let answer = false;
+  await page.route("**/functions/v1/directions", route =>
+    answer ? route.fulfill({ json: { miles: 42.5, minutes: 66, tolls: 26.17 } }) : route.fulfill({ status: 503, json: { error: "no maps key" } }));
+  await page.goto("/?f=" + encodeURIComponent("1300 50th St, Brooklyn, NY") + "&t=" + encodeURIComponent("27 Main St, Monsey, NY"));
+  await expect(page.getByText("No price")).toBeVisible();
+  answer = true;
+  await page.getByRole("button", { name: "Swap pickup and drop-off" }).click();
+  await page.getByRole("button", { name: "Swap pickup and drop-off" }).click();
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$185");
 });
 
 test("prices saved on the phone still work with no signal", async ({ page }) => {

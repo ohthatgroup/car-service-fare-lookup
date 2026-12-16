@@ -161,9 +161,8 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
   const userId = account.status === "signedIn" ? account.userId : null;
   const prices = useRoutePrices();
   const known = prices.data ? knownPrice(prices.data, userId, from, to) : null;
-  // A formula row on the sheet is already the calculated price; any other route asks for its drive.
-  const sheetIsFormula = sheet?.fare.origin === "formula" && sheet.fare.miles != null;
-  const drive = useDrive(from, to, !sheetIsFormula);
+  // Every route asks Google for its drive, so the calculated price is there beside the sheet's.
+  const drive = useDrive(from, to);
   const calculated = drive.data ? calculatedFare(from, to, drive.data) : null;
   const [picked, setPicked] = useState<Source | null>(null);
 
@@ -171,12 +170,12 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
   const base = sheet ?? calculated;
   if (known) matches.known = knownFare(base, from, to, known);
   if (sheet) matches.sheet = sheet;
-  if (calculated && !sheetIsFormula) matches.calculated = calculated;
+  if (calculated) matches.calculated = calculated;
   const sources = (["known", "sheet", "calculated"] as const).filter(key => matches[key]);
   const source = picked && matches[picked] ? picked : sources[0];
 
   if (!source) {
-    if (prices.isPending || (!sheetIsFormula && drive.isPending)) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;
+    if (prices.isPending || drive.isPending) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;
     return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={onAdjust} notListed={<NotListed from={from} to={to} />} />;
   }
   const round = search.trip === "round";

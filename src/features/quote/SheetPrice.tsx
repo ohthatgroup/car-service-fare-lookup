@@ -33,7 +33,9 @@ type Props = {
 };
 
 export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, onChange, adjust, onAdjust, sources = [], source, onSource }: Props) {
-  const rule = catalog.rulesByBase.get(match.fare.from_place);
+  // A route from a base takes that base's rules; any other (an address, a saved or calculated price) takes the
+  // first base's, so the minivan addition is there on every trip.
+  const rule = catalog.rulesByBase.get(match.fare.from_place) ?? catalog.rulesByBase.values().next().value;
   const options = sheetOptions(match, rule, trip);
   const round = trip === "round" && options.hasRT;
   const quote = sheetQuote({ match, trip, minivan, airport, customPrice: adjust.customPrice, extras: adjust.extras }, rule);
