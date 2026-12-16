@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, more, period, ownerAximote, signInAsOwner, test, type Ledger } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, period, ownerAximote, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 /** A small JPEG that CI prints for review, like the screen walk's. */
@@ -7,7 +7,8 @@ const review = (name: string) => ({ path: `test-results/screens/review/light-${n
 function ownerLedger(): Ledger {
   return {
     tables: {
-      calc_configs: [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 } }],
+      // Mini van off, so prices read as the sheet's; its own test turns it on.
+      calc_configs: [{ config: { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6, minivanDefault: false } }],
       fl2_rentals: [],
       fl2_jobs: [{ id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", status: "completed", review_state: "confirmed", fare: 85, working_minutes: 90, drive_ids: ["d1"] }],
       fl2_segments: [{ id: "d1", job_id: "j1", category: "passenger", source: "aximote", source_key: "csv:1", distance_mi: 18.4, duration_minutes: 45 }],
@@ -16,51 +17,41 @@ function ownerLedger(): Ledger {
   };
 }
 
-test("the owner sees the sheet price and their rate side by side, and shares the one picked", async ({ page }) => {
+test("the owner's rate is a tap away in More, and the one shown is the one shared", async ({ page }) => {
   const saved = await mockDatabase(page, new Map(), ownerLedger());
   await signInAsOwner(page);
   const shared = await captureShareSheet(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
 
-  const pair = page.getByRole("radiogroup", { name: "Price to use" });
-  await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeChecked();
-  // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
-  await expect(pair.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
-  await page.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("menuitem", { name: "Edit miles and time" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.screenshot(shot("10-owner-price-pair"));
-
-  await pair.getByRole("radio", { name: /Your rate/ }).click();
   const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$85");
+  await expect(price).toContainText(/Fare sheet · One way · \$\d+\.\d\d\/hr/);
+  await page.getByRole("button", { name: "More" }).click();
+  // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
+  await expect(page.getByRole("menuitem", { name: /Use your rate\s*\$90/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Edit miles and time" })).toBeVisible();
+  await page.screenshot(shot("10-owner-more"));
+  await page.getByRole("menuitem", { name: /Use your rate/ }).click();
   await expect(price).toContainText("$90");
-  await expect(price).toContainText("One way · your rate");
+  await expect(price).toContainText("Your rate · One way");
+  await expect(price.getByRole("button", { name: /^Fare sheet\s*\$85/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Share" }).click();
   await expect.poll(async () => (await shared()).length).toBe(1);
   await expect.poll(() => [...saved.values()]).toEqual([expect.objectContaining({ amount: "$90" })]);
 });
 
-test("the owner sets their own price on their rate: the price changes and shows what it leaves per hour", async ({ page }) => {
+test("the owner types their own price on their rate: the price changes and shows what it leaves per hour", async ({ page }) => {
   await mockDatabase(page, new Map(), ownerLedger());
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
-  const pair = page.getByRole("radiogroup", { name: "Price to use" });
-  await pair.getByRole("radio", { name: /Your rate\s*\$90/ }).click();
-
-  await more(page, "Adjust price");
-  const sheet = page.getByRole("dialog", { name: "Adjust price" });
-  await expect(sheet.getByLabel("One way")).toHaveValue("90");
-  await expect(sheet).toContainText("Your rate $90");
-  await sheet.getByLabel("One way").fill("120");
-  await expect(sheet).toContainText("$120");
-  await expect(sheet).toContainText(/Per hour \$\d+\.\d\d/);
-  await sheet.getByRole("button", { name: "Done" }).click();
-
+  await more(page, /Use your rate/);
   const price = page.getByRole("region", { name: "Price" });
-  await expect(pair.getByRole("radio", { name: /Your rate\s*\$120/ })).toBeChecked();
-  await expect(pair.getByRole("radio", { name: /Fare sheet\s*\$85/ })).toBeVisible();
-  await expect(price).toContainText("One way · your price");
+  await expect(price).toContainText("$90");
+
+  await typePrice(page, "120");
+  await expect(price).toContainText("$120");
+  await expect(price).toContainText("Your price · One way");
   const costs = price.getByLabel("Per hour", { exact: true });
   await expect(costs).toContainText(/Gas−\$\d/);
   await expect(costs).toContainText(/Car recovery−\$\d/);
@@ -70,6 +61,44 @@ test("the owner sets their own price on their rate: the price changes and shows 
 
   await more(page, "Log job");
   await expect(page.getByRole("dialog", { name: "Log job" }).getByLabel("Fare")).toHaveValue("120");
+});
+
+test("the owner saves a typed price as the base price everyone sees", async ({ page }) => {
+  const ledger = ownerLedger();
+  ledger.tables.fl2_route_prices = [];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK&trip=round");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$130");
+  await typePrice(page, "140");
+  await price.getByRole("button", { name: /^Save for/ }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveText(["This quote", "My price", "Base price"]);
+  await page.getByRole("menuitemradio", { name: "Base price" }).click();
+  await page.getByRole("button", { name: "Save and share" }).click();
+  await expect.poll(() => ledger.writes.filter(write => write.table === "fl2_route_prices" && write.method === "POST").map(write => write.row))
+    .toEqual([expect.objectContaining({ kind: "base", from_key: "borough park", to_key: "jfk", one_way: null, round_trip: 140 })]);
+  await expect(price).toContainText("Base price · Return");
+  await expect(price).toContainText("$140");
+});
+
+test("Mini van is on for every quote unless Settings turns it off, and More turns it off for one quote", async ({ page }) => {
+  const ledger = ownerLedger();
+  (ledger.tables.calc_configs?.[0] as { config: Record<string, unknown> }).config.minivanDefault = undefined;
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  const price = page.getByRole("region", { name: "Price" });
+  // $85 and the sheet's $10 for a mini van.
+  await expect(price).toContainText("$95");
+  await more(page, /Mini van/);
+  await expect(price).toContainText("$85");
+  await expect(page).toHaveURL(/mv=0/);
+
+  await page.goto("/settings");
+  await expect(page.getByRole("switch", { name: "Mini van" })).toBeChecked();
+  await page.getByRole("switch", { name: "Mini van" }).click();
+  await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ minivanDefault: false }) });
 });
 
 test("on a route the sheet doesn't list, the owner's own price replaces their rate", async ({ page }) => {
@@ -104,15 +133,15 @@ test("on a route with no past job, the owner adds miles and time", async ({ page
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=Islip");
 
-  await page.getByRole("button", { name: /Add miles and time/ }).click();
+  await more(page, "Edit miles and time");
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").fill("20");
   await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Hours").fill("1");
   await sheet.getByRole("button", { name: "Done" }).click();
 
-  // An hour at $55.50 and 20 miles of fuel, rounded to $5: $60. Picked once entered.
-  await expect(page.getByRole("radio", { name: /Your rate\s*\$60/ })).toBeChecked();
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("One way · your rate");
+  // An hour at $55.50 and 20 miles of fuel, rounded to $5: $60. Used once entered.
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$60");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("Your rate · One way");
 });
 
 test("a route with Google Maps miles and time starts the rate from them", async ({ page }) => {
@@ -144,7 +173,7 @@ test("the owner logs the job when it's done, paid today, and it reaches the ledg
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
 
-  await page.getByRole("radio", { name: /Your rate/ }).click();
+  await more(page, /Use your rate/);
   await more(page, "Log job");
   const sheet = page.getByRole("dialog", { name: "Log job" });
   await expect(sheet.getByLabel("Fare")).toHaveValue("90");
@@ -164,7 +193,7 @@ test("with no signal the job waits on the phone and sends when signal returns", 
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await expect(page.getByRole("radio", { name: /Your rate\s*\$90/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
 
   ledger.offline = true;
   await context.setOffline(true);
@@ -369,11 +398,8 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
 
   // The quote: the car is paid by the day, so a trip's per hour leaves it out.
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await page.getByRole("radiogroup", { name: "Price to use" }).getByRole("radio", { name: /Your rate/ }).click();
-  await more(page, "Adjust price");
-  const sheet = page.getByRole("dialog", { name: "Adjust price" });
-  await sheet.getByLabel("One way").fill("120");
-  await sheet.getByRole("button", { name: "Done" }).click();
+  await more(page, /Use your rate/);
+  await typePrice(page, "120");
   const costs = page.getByRole("region", { name: "Price" }).getByLabel("Per hour", { exact: true });
   await expect(costs).toContainText(/Gas−\$\d/);
   await expect(costs).not.toContainText("Car recovery");
@@ -385,7 +411,7 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await expect(page.getByRole("radiogroup", { name: "Price to use" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
@@ -402,7 +428,7 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   await sheet.getByRole("button", { name: "Done" }).click();
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$122.12");
-  await expect(price).toContainText("by the hour");
+  await expect(price).toContainText("By the hour");
   await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ hourlyMiles: 20 }) });
 });
 

@@ -8,7 +8,7 @@ export const QuoteSearch = z.object({
   f: z.string().max(250).optional().catch(undefined),
   t: z.string().max(250).optional().catch(undefined),
   trip: z.enum(["oneway", "round"]).optional().catch(undefined),
-  mv: z.literal("1").optional().catch(undefined),
+  mv: z.enum(["1", "0"]).optional().catch(undefined),
   ap: z.literal("1").optional().catch(undefined),
   gf: z.string().max(250).optional().catch(undefined),
   gr: z.string().max(250).optional().catch(undefined),

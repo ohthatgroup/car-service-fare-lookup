@@ -670,6 +670,7 @@ export type Database = {
         Row: {
           from_key: string
           from_place: string
+          kind: string
           one_way: number | null
           round_trip: number | null
           to_key: string
@@ -680,6 +681,7 @@ export type Database = {
         Insert: {
           from_key: string
           from_place: string
+          kind?: string
           one_way?: number | null
           round_trip?: number | null
           to_key: string
@@ -690,6 +692,7 @@ export type Database = {
         Update: {
           from_key?: string
           from_place?: string
+          kind?: string
           one_way?: number | null
           round_trip?: number | null
           to_key?: string

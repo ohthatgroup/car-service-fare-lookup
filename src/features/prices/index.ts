@@ -1,1 +1,1 @@
-export { fetchRoutePrices, knownPrice, priceKey, RoutePrice, useRoutePrices, useSaveRoutePrice, type KnownPrice } from "./store";
+export { fetchRoutePrices, knownPrice, priceKey, RoutePrice, useRoutePrices, useSaveRoutePrice, type KnownPrice, type PriceKind } from "./store";

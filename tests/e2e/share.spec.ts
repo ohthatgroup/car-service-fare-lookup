@@ -1,33 +1,31 @@
-import { captureShareSheet, expect, mockDatabase, more, test } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, test, typePrice } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
-test("a driver adjusts the price, adds waiting and a toll, and shares it in one tap", async ({ page }) => {
+test("a driver types a price, adds waiting and a toll, and shares it in one tap", async ({ page }) => {
   const saved = await mockDatabase(page);
   const sharedUrls = await captureShareSheet(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$85");
 
-  await more(page, "Adjust price");
-  const sheet = page.getByRole("dialog", { name: "Adjust price" });
-  await sheet.getByLabel("One way").fill("90");
-  await sheet.getByRole("button", { name: /^Extra charges/ }).click();
-  const options = page.getByRole("dialog", { name: "Extra charges" });
-  await options.getByRole("button", { name: /^Waiting/ }).click();
-  await sheet.getByLabel("Rate per hour").fill("40");
-  await sheet.getByRole("button", { name: "More hours" }).click();
-  await sheet.getByRole("button", { name: /^Extra charges/ }).click();
-  await options.getByRole("button", { name: /^Custom/ }).click();
-  await sheet.getByLabel("Charge 1 name").fill("Toll");
-  await sheet.getByLabel("Charge 1 amount").fill("7");
-  await expect(sheet).toContainText("$157");
-  await page.screenshot(shot("10-adjust"));
-  await sheet.getByRole("button", { name: "Done" }).click();
+  await typePrice(page, "90");
+  await page.getByRole("button", { name: /^Waiting\s*Set/ }).click();
+  const waiting = page.getByRole("dialog", { name: "Waiting" });
+  await waiting.getByLabel("Rate per hour").fill("40");
+  await waiting.getByRole("button", { name: "More hours" }).click();
+  await waiting.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: /^Other charge\s*Add/ }).click();
+  const charges = page.getByRole("dialog", { name: "Other charges" });
+  await charges.getByLabel("Charge 1 name").fill("Toll");
+  await charges.getByLabel("Charge 1 amount").fill("7");
+  await charges.getByRole("button", { name: "Done" }).click();
   await expect(price).toContainText("$157");
   await expect(price).toContainText("Wait (1.5 hr × $40/hr)");
   await expect(price).toContainText("Base fare$90");
-  await expect(price).toContainText("One way · your price");
+  await expect(price).toContainText("Your price · One way");
+  await expect(page.getByRole("button", { name: /^Waiting\s*\$40\/hr × 1\.5/ })).toBeVisible();
+  await page.screenshot(shot("10-add-ons"));
 
   await page.getByRole("button", { name: "Share" }).click();
   await expect.poll(sharedUrls).toHaveLength(1);

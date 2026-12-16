@@ -24,6 +24,8 @@ export const CalcSettings = z
     customStops: z.array(z.string()).optional().catch(undefined),
     /** The period Dashboard opens on; Day when unset. */
     dashboardPeriod: z.enum(["day", "week", "rental", "all"]).optional().catch(undefined),
+    /** Quotes include the mini van addition unless switched off for one quote; on when unset. */
+    minivanDefault: z.boolean().optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();

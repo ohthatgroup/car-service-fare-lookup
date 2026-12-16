@@ -1,5 +1,5 @@
 import { Section, WrapSelect } from "../../ui";
-import { LateNightRow } from "./LateNightRow";
+import { AddOns } from "./AddOns";
 import type { ZoneGrid } from "../fares";
 import { plainPrice } from "../../lib/money";
 import { useLedger } from "../ledger";
@@ -45,9 +45,7 @@ export function ZonePrice({ grid, label, row, col, onChange, adjust, onAdjust }:
         <ZoneSelect label="Street or avenue" value={r} options={grid.rows} onChange={value => pick({ gr: value })} />
         <ZoneSelect label="Cross street" value={c} options={grid.cols} onChange={value => pick({ gc: value })} />
       </Section>
-      <Section header="Trip">
-        <LateNightRow adjust={adjust} onAdjust={onAdjust} />
-      </Section>
+      <AddOns adjust={adjust} onAdjust={onAdjust} />
     </>
   );
 }

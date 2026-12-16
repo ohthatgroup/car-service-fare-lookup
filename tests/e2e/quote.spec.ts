@@ -1,4 +1,4 @@
-import { expect, mockDatabase, test } from "./fixtures";
+import { expect, mockDatabase, more, test, typePrice } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -20,13 +20,14 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
   await dropoff.getByRole("button", { name: /JFK/ }).click();
 
   const price = page.getByRole("region", { name: "Price" });
+  // No maps key in tests, so the fare sheet stands in for the calculated price.
   await expect(price).toContainText("$85");
-  await expect(price).toContainText("One way · fare sheet");
+  await expect(price).toContainText("Fare sheet · One way");
   await page.screenshot(shot("04-price"));
 
-  await page.getByRole("switch", { name: "Round trip" }).check();
+  await page.getByRole("switch", { name: "Return" }).check();
   await expect(price).toContainText("$130");
-  await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
+  await more(page, "Mini van");
   await expect(price).toContainText("$145");
   await expect(page).toHaveURL(/trip=round/);
   await expect(page).toHaveURL(/mv=1/);
@@ -37,10 +38,14 @@ test("late night adds the sheet's 10% an hour to the price", async ({ mocked: pa
   await page.goto("/?f=Borough%20Park&t=JFK");
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$85");
-  await page.getByRole("combobox", { name: "Late night" }).selectOption({ label: "12 AM · +20%" });
+  await expect(page.getByRole("button", { name: /^Late night\s*Set/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Late night/ }).click();
+  await page.getByRole("dialog", { name: "Late night" }).getByRole("button", { name: "12 AM · +20%" }).click();
   await expect(price).toContainText("$102");
+  await expect(page.getByRole("button", { name: /^Late night\s*12 AM · \+20%/ })).toBeVisible();
   await page.screenshot(shot("08-late-night"));
-  await page.getByRole("combobox", { name: "Late night" }).selectOption({ label: "Off" });
+  await page.getByRole("button", { name: /^Late night/ }).click();
+  await page.getByRole("dialog", { name: "Late night" }).getByRole("button", { name: "None" }).click();
   await expect(price).toContainText("$85");
 });
 
@@ -48,13 +53,14 @@ test("a price worked out by the formula says so", async ({ mocked: page }) => {
   await page.goto("/?f=Monroe&t=Greenpoint");
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$290");
-  await expect(price).toContainText("One way · formula");
+  await expect(price).toContainText("Fare sheet · One way");
 });
 
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
   await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round&mv=1");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
-  await expect(page.getByRole("switch", { name: /Minivan \/ SUV/ })).toBeChecked();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: /Mini van\s*On/ })).toBeVisible();
 });
 
 test("swapping the stops keeps the round trip", async ({ mocked: page }) => {
@@ -64,7 +70,7 @@ test("swapping the stops keeps the round trip", async ({ mocked: page }) => {
   await page.getByRole("button", { name: "Swap pickup and drop-off" }).click();
   await expect(page.getByRole("button", { name: /^Pickup\s*JFK/ })).toBeVisible();
   await expect(price).toContainText("$130");
-  await expect(page.getByRole("switch", { name: "Round trip" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Return" })).toBeChecked();
 });
 
 test("zone links open the Flatbush grid price", async ({ mocked: page }) => {
@@ -89,28 +95,43 @@ test("any two addresses get a calculated price from Google's miles, minutes and 
   const price = page.getByRole("region", { name: "Price" });
   // $59.14 base + 42.5 mi × $2.35 + $26.17 tolls, to the nearest $5.
   await expect(price).toContainText("$185");
-  await expect(price).toContainText("One way · calculated");
+  await expect(price).toContainText("Calculated · One way");
   expect(asked[0]).toEqual({ from: "1300 50th St, Brooklyn, NY", to: "27 Main St, Monsey, NY" });
   await page.screenshot(shot("07-calculated"));
 
-  await page.getByRole("switch", { name: "Round trip" }).check();
+  await page.getByRole("switch", { name: "Return" }).check();
   await expect(price).toContainText("$280");
   await expect(page).toHaveURL(/trip=round/);
   // The minivan addition is there on an address-to-address trip too.
-  await page.getByRole("switch", { name: /Minivan \/ SUV/ }).check();
+  await more(page, "Mini van");
   await expect(price).toContainText("$303");
 });
 
-test("a sheet route offers the calculated price beside the sheet's", async ({ mocked: page }) => {
+test("with the maps answering, a sheet route is priced by the formula, not the sheet", async ({ mocked: page }) => {
   await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 20.6, minutes: 48, tolls: 0 } }));
   await page.goto("/?f=Borough%20Park&t=JFK");
   const price = page.getByRole("region", { name: "Price" });
-  await expect(price).toContainText("$85");
-  await price.getByRole("button", { name: /^Price,/ }).click();
   // $59.14 + 20.6 mi × $2.35, to the nearest $5.
-  await page.getByRole("menuitemradio", { name: "Calculated · $110" }).click();
   await expect(price).toContainText("$110");
-  await expect(price).toContainText("One way · calculated");
+  await expect(price).toContainText("Calculated · One way");
+  await expect(price).not.toContainText("$85");
+});
+
+test("a typed price is for this quote, with the calculated price a tap away under it", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 20.6, minutes: 48, tolls: 0 } }));
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$110");
+  await typePrice(page, "95");
+  await expect(price).toContainText("$95");
+  await expect(price).toContainText("Your price · One way");
+  // Signed out, there's nowhere to save it: it's for this quote and its link.
+  await expect(price.getByRole("button", { name: /^Save for/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+  await page.screenshot(shot("08b-typed-price"));
+  await price.getByRole("button", { name: /^Calculated\s*\$110/ }).click();
+  await expect(price).toContainText("$110");
+  await expect(price).toContainText("Calculated · One way");
 });
 
 test("View map shows the quoted trip's road, miles, drive and tolls", async ({ mocked: page }) => {
@@ -145,6 +166,7 @@ test("prices saved on the phone still work with no signal", async ({ page }) => 
   await page.waitForFunction(() => localStorage.getItem("fl2-query-cache")?.includes("Williamsburg"), undefined, { timeout: 2000 });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.route("**/rest/v1/**", route => route.abort("internetdisconnected"));
+  await page.route("**/functions/v1/**", route => route.abort("internetdisconnected"));
   await page.reload();
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$150");
 });
