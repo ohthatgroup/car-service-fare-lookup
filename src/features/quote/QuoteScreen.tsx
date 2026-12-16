@@ -4,6 +4,7 @@ import { money, plainPrice, printedMoney } from "../../lib/money";
 import { useAccount } from "../account";
 import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, type Catalog, type FareMatch } from "../fares";
 import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
+import { RouteMapButton } from "./RouteMapButton";
 import { SavePriceSheet } from "./SavePriceSheet";
 import type { TripType } from "../pricing";
 import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
@@ -230,6 +231,7 @@ function ListedPrice({ catalog, match, from, to, search, onSearch, adjust, onAdj
       sources={sources}
       source={source}
       onSource={onSource}
+      corner={<RouteMapButton from={from} to={to} />}
     />
   );
 }

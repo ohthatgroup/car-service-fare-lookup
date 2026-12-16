@@ -19,7 +19,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-type Drive = { miles: number; minutes: number; tolls: number };
+type Drive = { miles: number; minutes: number; tolls: number; polyline: string | null };
 
 const seconds = (value: unknown) => (typeof value === "string" && /^\d+(\.\d+)?s$/.test(value) ? parseFloat(value) : 0);
 const amount = (p: { units?: string; nanos?: number }) => Number(p.units ?? 0) + Number(p.nanos ?? 0) / 1e9;
@@ -41,7 +41,7 @@ async function google(from: string, to: string): Promise<Drive | null> {
   };
   const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE, "X-Goog-FieldMask": "routes.legs.duration,routes.legs.distanceMeters,routes.travelAdvisory.tollInfo" },
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE, "X-Goog-FieldMask": "routes.legs.duration,routes.legs.distanceMeters,routes.legs.polyline.encodedPolyline,routes.travelAdvisory.tollInfo" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(9000),
   });
@@ -55,6 +55,7 @@ async function google(from: string, to: string): Promise<Drive | null> {
     miles: Math.round((leg.distanceMeters ?? 0) / METERS_PER_MILE * 10) / 10,
     minutes: Math.round(seconds(leg.duration) / 60),
     tolls: Math.round(tolls * 100) / 100,
+    polyline: typeof leg.polyline?.encodedPolyline === "string" ? leg.polyline.encodedPolyline : null,
   };
 }
 
@@ -88,9 +89,10 @@ Deno.serve(async request => {
   if (!from || !to || keyOf(from) === keyOf(to)) return reply({ error: "bad request" }, 400);
 
   const route = keyOf(from) + " → " + keyOf(to);
-  const { data: kept } = await db.from("fl2_directions").select("miles, minutes, tolls, made_at").eq("route", route).maybeSingle();
-  if (kept && Date.now() - new Date(kept.made_at).getTime() < KEEP_DAYS * 86400_000) {
-    return reply({ miles: Number(kept.miles), minutes: kept.minutes, tolls: Number(kept.tolls ?? 0) });
+  const { data: kept } = await db.from("fl2_directions").select("miles, minutes, tolls, polyline, made_at").eq("route", route).maybeSingle();
+  // A route kept before lines were kept is asked again once, for its line.
+  if (kept && Date.now() - new Date(kept.made_at).getTime() < KEEP_DAYS * 86400_000 && (kept.polyline || !GOOGLE)) {
+    return reply({ miles: Number(kept.miles), minutes: kept.minutes, tolls: Number(kept.tolls ?? 0), polyline: kept.polyline ?? null });
   }
   if (!GOOGLE) return reply({ error: "no maps key" }, 503);
   if (await tooMany(request)) return reply({ error: "too many" }, 429);
