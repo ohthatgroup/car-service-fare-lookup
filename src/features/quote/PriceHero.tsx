@@ -7,7 +7,7 @@ import type { QuoteLine } from "../pricing";
  * sheet price and their rate side by side) takes the single amount's place.
  */
 export function PriceHero({ amount, caption, lines, details, footnote, pair }: {
-  amount: string; caption: string; lines?: QuoteLine[];
+  amount: string; caption: ReactNode; lines?: QuoteLine[];
   /** In place of the lines: for the owner, what the price leaves per hour. */
   details?: ReactNode;
   footnote?: ReactNode; pair?: ReactNode;
@@ -17,13 +17,13 @@ export function PriceHero({ amount, caption, lines, details, footnote, pair }: {
     <section className="mb-6 rounded-card bg-surface px-5 pt-4 pb-4" aria-label="Price">
       {pair ? (
         <>
-          <p className="text-subhead font-medium text-label-2">{caption}</p>
+          <div className="text-subhead font-medium text-label-2">{caption}</div>
           {pair}
         </>
       ) : (
         <>
           <p className="font-rounded text-[3.5rem] leading-none font-bold tracking-tight tabular-nums" aria-live="polite">{amount}</p>
-          <p className="mt-1.5 text-subhead font-medium text-label-2">{caption}</p>
+          <div className="mt-1.5 text-subhead font-medium text-label-2">{caption}</div>
         </>
       )}
       {details ?? (breakdown.length > 1 ? (

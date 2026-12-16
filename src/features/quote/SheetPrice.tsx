@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { money, plainPrice } from "../../lib/money";
-import { Section, SwitchRow } from "../../ui";
-import { SuggestSheet, useProposals, VOTES_NEEDED } from "../community";
+import { PullDown, Section, SwitchRow, type MenuItem } from "../../ui";
+import { useAccount } from "../account";
+import { useSaveRoutePrice } from "../prices";
 import type { Catalog, FareMatch } from "../fares";
 import { airportFee, extrasLines, MINIVAN, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine, type TripType } from "../pricing";
 import type { Adjustments } from "./adjust";
@@ -25,9 +26,13 @@ type Props = {
   onChange: (change: { trip?: TripType; minivan?: boolean; airport?: boolean }) => void;
   adjust: Adjustments;
   onAdjust: (value: Adjustments) => void;
+  /** Where the price can come from (your or the public price, the sheet, calculated), when there's a choice. */
+  sources?: readonly { value: string; label: string }[];
+  source?: string;
+  onSource?: (value: string) => void;
 };
 
-export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, onChange, adjust, onAdjust }: Props) {
+export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, onChange, adjust, onAdjust, sources = [], source, onSource }: Props) {
   const rule = catalog.rulesByBase.get(match.fare.from_place);
   const options = sheetOptions(match, rule, trip);
   const round = trip === "round" && options.hasRT;
@@ -40,14 +45,19 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   // A route the sheet doesn't list, priced by the formula from its Google drive.
   const calculated = match.fare.origin === "calculated";
   const formula = match.fare.origin === "formula" || calculated;
+  // A saved price: the driver's own, or the owner's public fare.
+  const mine = match.fare.origin === "mine";
+  const publicPrice = match.fare.origin === "public";
+  const known = mine || publicPrice;
 
   // The owner's own rate, beside the sheet price. Stays with this route until the stops change.
   const [pick, setPick] = useState<PricePick>("sheet");
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState(0);
-  const [suggesting, setSuggesting] = useState(false);
-  const pendingVote = useProposals().data?.find(p => p.fare_id === match.fare.id);
+  const [saving, setSaving] = useState<"idle" | "failed">("idle");
+  const account = useAccount();
+  const saveRoutePrice = useSaveRoutePrice();
   const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras), listed: match.fare });
   const useRate = pick === "rate" && own.status === "ready";
 
@@ -63,11 +73,12 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
   }
   const shareLines = lines.filter(line => line.label !== "List price");
   // Where the base price came from, for the rider's breakdown.
-  const basis: PublicFare["basis"] = useRate ? { source: "rate" } : ownPrice ? { source: "custom" } : community ? { source: "community", price: listPrice }
+  const basis: PublicFare["basis"] = useRate ? { source: "rate" } : ownPrice ? { source: "custom" } : known ? { source: "custom", price: listPrice }
+    : community ? { source: "community", price: listPrice }
     : formula ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
     : { source: "sheet", price: listPrice };
   const caption = (round ? "Round trip" : "One way")
-    + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : community ? " · community price" : calculated ? " · calculated" : formula ? " · formula" : " · fare sheet");
+    + (useRate ? (ratePrice ? " · your price" : own.result.hourly ? " · by the hour" : " · your rate") : ownPrice ? " · your price" : mine ? " · your price" : publicPrice ? " · public price" : community ? " · community price" : calculated ? " · calculated" : formula ? " · formula" : " · fare sheet");
   // For the owner: what the price in use leaves per hour after gas, car recovery and time, shown once it's adjusted.
   const total = useRate && rate ? rate.total : quote.complex ? null : quote.total;
   const costs = own.status === "ready" && total != null ? own.at(total) : null;
@@ -76,11 +87,24 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
     setEdits(count => count + 1);
     setEditing(true);
   };
+  // The price in use (before waiting and charges) becomes your saved price for this trip; the owner's is public.
+  const basePrice = lines.find(line => line.label === "Base fare")?.amount ?? null;
+  const savePrice = (price: number | null) => {
+    setSaving("idle");
+    saveRoutePrice(from, to, round ? { round: price } : { oneWay: price }).then(() => onSource?.("known"), () => setSaving("failed"));
+  };
+  const priceItems: MenuItem[] = account.status !== "signedIn" ? [] : [
+    ...(basePrice != null && !(mine && !ownPrice && !useRate) ? [{ label: "Save price", onSelect: () => savePrice(basePrice) }] : []),
+    ...(mine ? [{ label: "Remove saved price", onSelect: () => savePrice(null) }] : []),
+  ];
+  const captionNode = sources.length > 1 && source && onSource
+    ? <PullDown label="Price" title={caption} value={source} options={sources} onChange={onSource} />
+    : caption;
   return (
     <>
       <PriceHero
         amount={amount}
-        caption={caption}
+        caption={captionNode}
         lines={lines}
         details={adjusted && costs ? <TripCosts trip={costs} /> : undefined}
         footnote={match.fare.note}
@@ -109,7 +133,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         fare={{ from, to, round, amount, lines: shareLines, showLines: adjust.shareBreakdown, basis }}
         trip={useRate ? rateKey : round ? "round" : "oneway"}
         listPrice={useRate && own.status === "ready" ? own.result.fare : listPrice}
-        listLabel={useRate ? "Your rate" : community ? "Community price" : calculated ? "Calculated price" : formula ? "Formula price" : "Fare sheet price"}
+        listLabel={useRate ? "Your rate" : mine ? "Your price" : publicPrice ? "Public price" : community ? "Community price" : calculated ? "Calculated price" : formula ? "Formula price" : "Fare sheet price"}
         perHour={costs?.effectivePerHour}
         hasBreakdown={shareLines.length > 1}
         adjust={adjust}
@@ -117,11 +141,10 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         logFare={own.status === "hidden" ? undefined : useRate && rate ? rate.total : quote.total}
         more={[
           ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: edit }] : []),
-          ...(calculated ? [] : [pendingVote
-            ? { label: "Price vote", detail: pendingVote.votes + " of " + VOTES_NEEDED, onSelect: () => setSuggesting(true) }
-            : { label: "Suggest a price", onSelect: () => setSuggesting(true) }]),
+          ...priceItems,
         ]}
       />
+      {saving === "failed" ? <p role="alert" className="px-4 pb-3 text-footnote text-red">Your price didn’t save. Try again.</p> : null}
       <Section header="Trip">
         {options.hasRT ? (
           <SwitchRow label="Round trip" checked={round} onChange={checked => onChange({ trip: checked ? "round" : "oneway" })} />
@@ -134,7 +157,6 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
         ) : null}
         <LateNightRow adjust={adjust} onAdjust={onAdjust} />
       </Section>
-      <SuggestSheet open={suggesting} onClose={() => setSuggesting(false)} fare={match.fare} route={from + " → " + to} />
     </>
   );
 }
