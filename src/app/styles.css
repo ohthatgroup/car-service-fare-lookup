@@ -258,18 +258,17 @@
   transform-origin: bottom left;
 }
 .more-menu-below { inset: auto; transform-origin: top right; }
-/* The menu itself, as iOS draws it: a thick, nearly solid material, rows set off by hairlines and groups by a band. */
+/* The menu itself, as iOS draws it: solid, so nothing behind reads through, rows set off by hairlines and groups by a band. */
 .menu-material {
   padding: 0;
   overflow: hidden;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--sys-surface) 96%, transparent);
-  backdrop-filter: blur(30px) saturate(180%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  color: var(--sys-label);
+  background: var(--sys-surface);
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 10px 40px rgb(0 0 0 / 0.22);
 }
 @media (prefers-color-scheme: dark) {
-  .menu-material { background: color-mix(in srgb, #2c2c2e 96%, transparent); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 10px 40px rgb(0 0 0 / 0.6); }
+  .menu-material { background: #2c2c2e; box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 10px 40px rgb(0 0 0 / 0.6); }
 }
 .menu-row {
   display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.75rem;
