@@ -197,7 +197,7 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       // On your rate: a new price for the trip.
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, /^Your rate/);
+      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
       await typePrice(page, "120");
       await snap(page, "24b-adjust-rate-price");
 
@@ -313,7 +313,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "25d-today-rental-by-day");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, /^Your rate/);
+      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
       await typePrice(page, "120");
       await snap(page, "25f-quote-by-day");
     });
