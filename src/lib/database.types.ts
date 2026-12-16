@@ -666,6 +666,39 @@ export type Database = {
         }
         Relationships: []
       }
+      fl2_route_prices: {
+        Row: {
+          from_key: string
+          from_place: string
+          one_way: number | null
+          round_trip: number | null
+          to_key: string
+          to_place: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          from_key: string
+          from_place: string
+          one_way?: number | null
+          round_trip?: number | null
+          to_key: string
+          to_place: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          from_key?: string
+          from_place?: string
+          one_way?: number | null
+          round_trip?: number | null
+          to_key?: string
+          to_place?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       fl2_rides: {
         Row: {
           alerted_at: string | null
