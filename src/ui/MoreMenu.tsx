@@ -1,8 +1,11 @@
 import { useId, useRef, type MouseEvent, type ReactNode } from "react";
-import { Glass } from "./Glass";
 import { Checkmark, ChevronDown, Ellipsis } from "./icons";
 
-export type MenuItem = { label: string; onSelect: () => void; detail?: string };
+/**
+ * One item in a menu. `detail` is a second line under the label; `checked` makes it an on/off item with a
+ * check when on; `danger` is for a removal; `group` starts a new group, set off by a thicker line.
+ */
+export type MenuItem = { label: string; onSelect: () => void; detail?: string; checked?: boolean; danger?: boolean; group?: boolean };
 
 /**
  * A screen's one "More" button. Everything but the main action lives in the small glass menu it opens, so a
@@ -28,23 +31,29 @@ export function MoreMenu({ items, label = "More", below = false, icon, buttonCla
         className={buttonClassName ?? (below ? "size-tap" : "size-12") + " grid shrink-0 place-items-center rounded-full text-tint transition-colors active:bg-fill"}>
         {icon ?? <Ellipsis className="size-6" />}
       </button>
-      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} data-glass-host="" className={"more-menu glass rounded-2xl p-1" + (below ? " more-menu-below" : "")}>
-        <Glass still />
-        {items.map(item => (
-          <button
-            key={item.label}
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              menu.current?.hidePopover();
-              item.onSelect();
-            }}
-            className="flex min-h-tap w-full items-center gap-3 rounded-xl px-4 text-left active:bg-fill"
-          >
-            <span className="flex-1">{item.label}</span>
-            {item.detail ? <span className="text-label-2 tabular-nums">{item.detail}</span> : null}
-          </button>
-        ))}
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className={"more-menu menu-material" + (below ? " more-menu-below" : "")}>
+        {items.map((item, index) => {
+          const checkable = items.some(other => other.checked !== undefined);
+          return (
+            <button
+              key={item.label}
+              type="button"
+              role={item.checked !== undefined ? "menuitemcheckbox" : "menuitem"}
+              aria-checked={item.checked}
+              onClick={() => {
+                menu.current?.hidePopover();
+                item.onSelect();
+              }}
+              className={"menu-row" + (index > 0 ? (item.group ? " menu-row-group" : " menu-row-line") : "") + (item.danger ? " text-red" : "")}
+            >
+              {checkable ? <span className="grid w-4 shrink-0 place-items-center" aria-hidden="true">{item.checked ? <Checkmark className="w-3.5" /> : null}</span> : null}
+              <span className="min-w-0 flex-1">
+                <span className="block">{item.label}</span>
+                {item.detail ? <span className="block text-subhead text-label-2 tabular-nums">{item.detail}</span> : null}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </>
   );
@@ -73,9 +82,8 @@ export function PullDown<T extends string>({ label, title, value, options, onCha
         <span aria-live="polite" className="min-w-0 text-center text-balance wrap-anywhere">{title}</span>
         <ChevronDown className="w-3 shrink-0 text-tint" />
       </button>
-      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} data-glass-host="" className="more-menu more-menu-pull glass w-60 rounded-2xl p-1">
-        <Glass still />
-        {options.map(option => (
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-pull menu-material w-60">
+        {options.map((option, index) => (
           <button
             key={option.value}
             type="button"
@@ -85,10 +93,10 @@ export function PullDown<T extends string>({ label, title, value, options, onCha
               menu.current?.hidePopover();
               if (option.value !== value) onChange(option.value);
             }}
-            className="flex min-h-tap w-full items-center gap-3 rounded-xl px-4 text-left active:bg-fill"
+            className={"menu-row" + (index > 0 ? " menu-row-line" : "")}
           >
+            <span className="grid w-4 shrink-0 place-items-center" aria-hidden="true">{option.value === value ? <Checkmark className="w-3.5" /> : null}</span>
             <span className="flex-1">{option.label}</span>
-            {option.value === value ? <Checkmark className="w-4 text-tint" /> : null}
           </button>
         ))}
       </div>

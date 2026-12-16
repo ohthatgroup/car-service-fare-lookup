@@ -35,7 +35,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   // 1. Quote, pick your rate, share it. Opening the app has already saved the day's new drives, to match later.
   await page.goto("/?f=Borough%20Park&t=JFK");
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments"]);
-  await more(page, /Use your rate\s*\$90/);
+  await more(page, /^Your rate\s*\$90/);
   await page.getByRole("button", { name: "Share" }).click();
   await expect.poll(async () => (await shared()).length).toBe(1);
   await expect.poll(() => [...saved.values()]).toEqual([expect.objectContaining({ amount: "$90" })]);

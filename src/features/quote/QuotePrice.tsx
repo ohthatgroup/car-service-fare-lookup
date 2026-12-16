@@ -4,7 +4,7 @@ import { PullDown, type MenuItem } from "../../ui";
 import { useAccount } from "../account";
 import { useSaveRoutePrice, type PriceKind } from "../prices";
 import type { Catalog, FareMatch } from "../fares";
-import { extrasLines, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
+import { extrasLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
 import type { PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AddOns } from "./AddOns";
@@ -115,14 +115,21 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
       ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
       : { source: "sheet", price: listPrice };
 
-  const more: MenuItem[] = [
-    ...(options.minivan ? [{ label: "Mini van", detail: minivan ? "On" : "Off", onSelect: () => onMinivan(!minivan) }] : []),
-    ...(own.status === "ready" && rate ? [{ label: rating ? "Use " + SOURCE_LABEL[source].toLowerCase() : "Use your rate", detail: rating ? (listPrice != null ? money(listPrice) : undefined) : money(rate.total), onSelect: () => setUseRate(!rating) }] : []),
+  // The More menu, in groups: your rate, then this quote's options, then removing a saved price.
+  const minivanAdd = options.minivan ? miniVanAddition(plainPrice(match.fare.price), rule, trip) : null;
+  const rateItems: MenuItem[] = [
+    ...(own.status === "ready" && rate ? [{ label: "Your rate", detail: money(rate.total), checked: rating, onSelect: () => setUseRate(!rating) }] : []),
     ...(own.status === "ready" || own.status === "needsInputs" ? [{ label: "Edit miles and time", onSelect: () => { setRateEdits(count => count + 1); setEditingRate(true); } }] : []),
-    ...(lines.length > 1 ? [{ label: "Breakdown on links", detail: adjust.shareBreakdown ? "On" : "Off", onSelect: () => onAdjust({ ...adjust, shareBreakdown: !adjust.shareBreakdown }) }] : []),
-    ...(signedIn && source === "mine" ? [{ label: "Remove my price", onSelect: () => remove("mine") }] : []),
-    ...(owner && source === "base" ? [{ label: "Remove base price", onSelect: () => remove("base") }] : []),
   ];
+  const quoteItems: MenuItem[] = [
+    ...(minivanAdd != null ? [{ label: "Mini van", detail: "+" + money(minivanAdd), checked: minivan, onSelect: () => onMinivan(!minivan) }] : []),
+    ...(lines.length > 1 ? [{ label: "Breakdown on link", checked: adjust.shareBreakdown, onSelect: () => onAdjust({ ...adjust, shareBreakdown: !adjust.shareBreakdown }) }] : []),
+  ];
+  const removeItems: MenuItem[] = [
+    ...(signedIn && source === "mine" ? [{ label: "Remove my price", danger: true, onSelect: () => remove("mine") }] : []),
+    ...(owner && source === "base" ? [{ label: "Remove base price", danger: true, onSelect: () => remove("base") }] : []),
+  ];
+  const more = [rateItems, quoteItems, removeItems].flatMap(group => group.map((item, index) => ({ ...item, group: index === 0 })));
 
   return (
     <>
