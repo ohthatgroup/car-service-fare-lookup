@@ -198,7 +198,7 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
       adjust={adjust}
       onAdjust={onAdjust}
       other={other}
-      corner={<RouteMapButton from={from} to={to} />}
+      corner={<RouteMapButton drive={drive.data} />}
       onSaved={() => setPicked(null)}
     />
   );
