@@ -104,13 +104,13 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("region", { name: "Price" })).toContainText("Fare sheet · One way");
       await snap(page, "04c-formula-price");
       // With the maps answering: the calculated price, then a typed one (test data).
-      await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 56, minutes: 85, tolls: 22.25 } }));
+      await page.route("**/functions/v1/directions", route => (route.request().postDataJSON() as { from: string }).from.startsWith("1300")
+        ? route.fulfill({ json: { miles: 56, minutes: 85, tolls: 22.25 } }) : route.fallback());
       await page.goto("/?f=" + encodeURIComponent("1300 50th St, Brooklyn, NY") + "&t=" + encodeURIComponent("27 Main St, Monsey, NY"));
       await expect(page.getByRole("region", { name: "Price" })).toContainText("Calculated · One way");
       await snap(page, "04d-calculated-price");
       await typePrice(page, "200");
       await snap(page, "04e-typed-price");
-      await page.unroute("**/functions/v1/directions");
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await page.getByRole("switch", { name: "Return" }).check();
@@ -343,7 +343,8 @@ for (const theme of ["light", "dark"] as const) {
     test("owner quote", async ({ page }) => {
       await owner(page);
       // A saved price opens first, with the calculated price under it (test data).
-      await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 56, minutes: 85, tolls: 22.25 } }));
+      await page.route("**/functions/v1/directions", route => (route.request().postDataJSON() as { from: string }).from === "Monsey"
+        ? route.fulfill({ json: { miles: 56, minutes: 85, tolls: 22.25 } }) : route.fallback());
       await page.route("**/rest/v1/fl2_route_prices**", route => route.fulfill({ json: [{ user_id: OWNER_ID, kind: "mine", from_key: "monsey", to_key: "albany colonie ny", one_way: 200, round_trip: null }] }));
       await page.goto("/?f=Monsey&t=" + encodeURIComponent("Albany (Colonie NY)"));
       await expect(page.getByRole("region", { name: "Price" })).toContainText("My price · One way");
@@ -352,8 +353,6 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Save for/ }).click();
       await snap(page, "20a2-owner-save-for");
       await page.keyboard.press("Escape");
-      await page.unroute("**/functions/v1/directions");
-      await page.unroute("**/rest/v1/fl2_route_prices**");
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("/hr");
       await snap(page, "20-owner-price");
@@ -361,7 +360,6 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
       await snap(page, "20b-owner-more-menu");
-      await page.keyboard.press("Escape");
       await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
       await expect(page.getByRole("dialog", { name: "Your rate" })).toBeVisible();
       await snap(page, "21-rate-sheet");

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
-import { money, plainPrice, printedMoney } from "../../lib/money";
+import { money, plainPrice } from "../../lib/money";
 import { useAccount } from "../account";
 import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, type Catalog, type FareMatch } from "../fares";
 import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
@@ -178,10 +178,9 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
     return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={onAdjust} notListed={<NotListed from={from} to={to} />} />;
   }
   const round = search.trip === "round";
-  const priceOf = (match: FareMatch) => printedMoney((round ? match.fare.round_trip : match.fare.price) ?? "");
   const other = shown.source === "calculated" || shown.source === "sheet"
-    ? knownMatch && known ? { label: SOURCE_LABEL[known.kind], amount: priceOf(knownMatch), onUse: () => setPicked("known") } : undefined
-    : plain ? { label: SOURCE_LABEL[plain.source], amount: priceOf(plain.match), onUse: () => setPicked("calculated") } : undefined;
+    ? knownMatch && known ? { label: SOURCE_LABEL[known.kind], match: withRoundTrip(knownMatch), onUse: () => setPicked("known") } : undefined
+    : plain ? { label: SOURCE_LABEL[plain.source], match: withRoundTrip(plain.match), onUse: () => setPicked("calculated") } : undefined;
   const minivan = search.mv === "1" ? true : search.mv === "0" ? false : minivanDefault;
   return (
     <QuotePrice

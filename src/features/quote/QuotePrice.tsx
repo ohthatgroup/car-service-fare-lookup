@@ -33,7 +33,7 @@ type Props = {
   adjust: Adjustments;
   onAdjust: (value: Adjustments) => void;
   /** The other price for this route, in a gray row under this one: tap to quote it instead. */
-  other?: { label: string; amount: string; onUse: () => void };
+  other?: { label: string; match: FareMatch; onUse: () => void };
   /** A small button on the price card, such as the route's map. */
   corner?: ReactNode;
   /** After the price is saved, so the quote shows the saved price. */
@@ -77,10 +77,14 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
 
   const label = custom != null ? "Your price" : rating ? (own.result.hourly ? "By the hour" : "Your rate") : SOURCE_LABEL[source];
   const caption = [label, round ? "Return" : "One way", perHour != null ? money(perHour) + "/hr" : null].filter(Boolean).join(" · ");
-  // Back to the price this one replaced, or the route's other price.
+  // Back to the price this one replaced, or the route's other price: what the quote comes to with it, add-ons and all.
+  const totalWith = (with_: FareMatch) => {
+    const other = sheetQuote({ match: with_, trip, minivan, airport: false, customPrice: null, extras: adjust.extras }, rule);
+    return other.complex ? "" : money(other.total);
+  };
   const back = custom != null || rating
-    ? { label: SOURCE_LABEL[source], amount: listPrice != null ? money(listPrice) : "", onUse: () => { setUseRate(false); onAdjust({ ...adjust, customPrice: null }); } }
-    : other;
+    ? { label: SOURCE_LABEL[source], amount: totalWith(match), onUse: () => { setUseRate(false); onAdjust({ ...adjust, customPrice: null }); } }
+    : other ? { label: other.label, amount: totalWith(other.match), onUse: other.onUse } : undefined;
 
   // A typed price is saved on Share, for whom the menu says.
   const saveRoutePrice = useSaveRoutePrice();
