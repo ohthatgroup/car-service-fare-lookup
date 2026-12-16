@@ -77,7 +77,8 @@ export function QuoteActions({ fare, trip, listPrice, listLabel, perHour, hasBre
               items={[
                 ...(adjustable ? [{ label: "Adjust price", onSelect: () => setAdjusting(true) }] : []),
                 ...(canLog ? [{ label: "Log job", onSelect: () => { setLogged(null); setLogging(count => count + 1); } }] : []),
-                ...more,
+                // The quote's own items start a new group, after the menu's actions.
+                ...more.map((item, index) => (index === 0 && (adjustable || canLog) ? { ...item, group: true } : index === 0 ? { ...item, group: false } : item)),
               ]}
             />
             <button type="button" onClick={share} data-glass-host="" className="glass-tint flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full font-semibold">

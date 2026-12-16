@@ -214,5 +214,6 @@ export async function typePrice(page: Page, price: string) {
 
 export async function more(page: Page, item: string | RegExp) {
   await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: item }).click();
+  const menu = page.getByRole("menu", { name: "More" });
+  await menu.getByRole("menuitem", { name: item }).or(menu.getByRole("menuitemcheckbox", { name: item })).click();
 }

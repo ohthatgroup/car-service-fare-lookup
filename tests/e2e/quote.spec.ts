@@ -60,7 +60,7 @@ test("links sent before the rewrite open the same price, through everyday names"
   await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round&mv=1");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
   await page.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("menuitem", { name: /Mini van\s*On/ })).toBeVisible();
+  await expect(page.getByRole("menuitemcheckbox", { name: /^Mini van/ })).toBeChecked();
 });
 
 test("swapping the stops keeps the round trip", async ({ mocked: page }) => {

@@ -118,7 +118,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
       await snap(page, "05b-more-menu");
-      await page.getByRole("menuitem", { name: /Mini van/ }).click();
+      await page.getByRole("menuitemcheckbox", { name: /^Mini van/ }).click();
       await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /change it$/ }).click();
       await page.getByRole("textbox", { name: "Price" }).fill("140");
       await snap(page, "06-typing-price");
@@ -197,7 +197,7 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       // On your rate: a new price for the trip.
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, /Use your rate/);
+      await more(page, /^Your rate/);
       await typePrice(page, "120");
       await snap(page, "24b-adjust-rate-price");
 
@@ -313,7 +313,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "25d-today-rental-by-day");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, /Use your rate/);
+      await more(page, /^Your rate/);
       await typePrice(page, "120");
       await snap(page, "25f-quote-by-day");
     });

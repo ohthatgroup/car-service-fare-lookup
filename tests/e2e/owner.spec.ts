@@ -28,10 +28,10 @@ test("the owner's rate is a tap away in More, and the one shown is the one share
   await expect(price).toContainText(/Fare sheet · One way · \$\d+\.\d\d\/hr/);
   await page.getByRole("button", { name: "More" }).click();
   // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90.
-  await expect(page.getByRole("menuitem", { name: /Use your rate\s*\$90/ })).toBeVisible();
+  await expect(page.getByRole("menuitemcheckbox", { name: /^Your rate\s*\$90/ })).not.toBeChecked();
   await expect(page.getByRole("menuitem", { name: "Edit miles and time" })).toBeVisible();
   await page.screenshot(shot("10-owner-more"));
-  await page.getByRole("menuitem", { name: /Use your rate/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /^Your rate/ }).click();
   await expect(price).toContainText("$90");
   await expect(price).toContainText("Your rate · One way");
   await expect(price.getByRole("button", { name: /^Fare sheet\s*\$85/ })).toBeVisible();
@@ -45,7 +45,7 @@ test("the owner types their own price on their rate: the price changes and shows
   await mockDatabase(page, new Map(), ownerLedger());
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await more(page, /Use your rate/);
+  await more(page, /^Your rate/);
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$90");
 
@@ -173,7 +173,7 @@ test("the owner logs the job when it's done, paid today, and it reaches the ledg
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
 
-  await more(page, /Use your rate/);
+  await more(page, /^Your rate/);
   await more(page, "Log job");
   const sheet = page.getByRole("dialog", { name: "Log job" });
   await expect(sheet.getByLabel("Fare")).toHaveValue("90");
@@ -398,7 +398,7 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
 
   // The quote: the car is paid by the day, so a trip's per hour leaves it out.
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await more(page, /Use your rate/);
+  await more(page, /^Your rate/);
   await typePrice(page, "120");
   const costs = page.getByRole("region", { name: "Price" }).getByLabel("Per hour", { exact: true });
   await expect(costs).toContainText(/Gas−\$\d/);
