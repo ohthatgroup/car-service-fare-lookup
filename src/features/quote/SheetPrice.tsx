@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { money, plainPrice } from "../../lib/money";
 import { PullDown, Section, SwitchRow, type MenuItem } from "../../ui";
 import { useAccount } from "../account";
@@ -30,9 +30,11 @@ type Props = {
   sources?: readonly { value: string; label: string }[];
   source?: string;
   onSource?: (value: string) => void;
+  /** A small button on the price card, such as the route's map. */
+  corner?: ReactNode;
 };
 
-export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, onChange, adjust, onAdjust, sources = [], source, onSource }: Props) {
+export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, onChange, adjust, onAdjust, sources = [], source, onSource, corner }: Props) {
   // A route from a base takes that base's rules; any other (an address, a saved or calculated price) takes the
   // first base's, so the minivan addition is there on every trip.
   const rule = catalog.rulesByBase.get(match.fare.from_place) ?? catalog.rulesByBase.values().next().value;
@@ -107,6 +109,7 @@ export function SheetPrice({ catalog, match, from, to, trip, minivan, airport, o
       <PriceHero
         amount={amount}
         caption={captionNode}
+        corner={corner}
         lines={lines}
         details={adjusted && costs ? <TripCosts trip={costs} /> : undefined}
         footnote={match.fare.note}

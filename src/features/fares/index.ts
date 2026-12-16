@@ -7,4 +7,4 @@ export { FORMULA, formulaParts, formulaPrice, formulaRoundTrip } from "./formula
 export type { FormulaPart } from "./formula";
 export { addAlias, applyHidden, mergeHidden, placeAliases, removeAlias, renameAlias, withPatch, type AliasPatch, type AliasSettings, type HiddenEdits, type PlaceAlias } from "./placeAliases";
 export { searchPlaces, type PlaceHit } from "./search";
-export { calculatedFare, Drive, fetchDrive, useDrive } from "./directions";
+export { calculatedFare, decodePolyline, Drive, fetchDrive, useDrive } from "./directions";

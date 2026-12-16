@@ -113,6 +113,18 @@ test("a sheet route offers the calculated price beside the sheet's", async ({ mo
   await expect(price).toContainText("One way · calculated");
 });
 
+test("View map shows the quoted trip's road, miles, drive and tolls", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", route =>
+    route.fulfill({ json: { miles: 42.5, minutes: 66, tolls: 26.17, polyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@" } }));
+  await page.goto("/?f=" + encodeURIComponent("1300 50th St, Brooklyn, NY") + "&t=" + encodeURIComponent("27 Main St, Monsey, NY"));
+  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: "View map" }).click();
+  const map = page.getByRole("dialog", { name: "Map" });
+  await expect(map).toContainText("42.5 mi");
+  await expect(map).toContainText("1 hr 6 min");
+  await expect(map).toContainText("$26.17");
+  await page.screenshot({ path: "test-results/screens/09-view-map.png", fullPage: true });
+});
+
 test("a failed drive isn't kept: the calculated price comes once the maps answer", async ({ mocked: page }) => {
   let answer = false;
   await page.route("**/functions/v1/directions", route =>
