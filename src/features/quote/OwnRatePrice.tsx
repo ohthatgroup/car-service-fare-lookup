@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { Row, Section } from "../../ui";
-import { AddPriceSheet } from "../community";
+import { useAccount } from "../account";
+import { useSaveRoutePrice } from "../prices";
 import type { Catalog } from "../fares";
 import { extrasLines, rateQuote, waitHoursOf } from "../pricing";
 import type { Adjustments } from "./adjust";
@@ -21,7 +22,9 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState(0);
-  const [adding, setAdding] = useState(false);
+  const account = useAccount();
+  const saveRoutePrice = useSaveRoutePrice();
+  const [saveFailed, setSaveFailed] = useState(false);
   const own = useOwnRate({ catalog, from, to, round: false, sheetTotal: null, draft, waitHours: waitHoursOf(adjust.extras) });
   if (own.status === "hidden") return notListed;
 
@@ -44,12 +47,13 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
         <PriceHero amount={money(fare)} lines={lines} details={adjusted && trip ? <TripCosts trip={trip} /> : undefined}
           caption={(custom ? "One way · your price" : own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(trip?.takeHome ?? own.result.takeHome)} />
       ) : null}
+      {ready ? null : notListed}
       {ready ? null : (
         <Section>
           <Row label={own.status === "loading" ? "Loading…" : "Add miles and time"} tint onClick={own.status === "loading" ? undefined : edit} />
         </Section>
       )}
-      <AddPriceSheet open={adding} onClose={() => setAdding(false)} catalog={catalog} from={from} to={to} />
+      {saveFailed ? <p role="alert" className="px-4 pb-3 text-footnote text-red">Your price didn’t save. Try again.</p> : null}
       {own.status === "ready" || own.status === "needsInputs" ? (
         <RateSheet
           key={edits}
@@ -73,7 +77,10 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
           adjust={adjust}
           onAdjust={onAdjust}
           logFare={fare}
-          more={[{ label: "Edit miles and time", onSelect: edit }, { label: "Add this price", onSelect: () => setAdding(true) }]}
+          more={[
+            { label: "Edit miles and time", onSelect: edit },
+            ...(account.status === "signedIn" ? [{ label: "Save price", onSelect: () => { setSaveFailed(false); saveRoutePrice(from, to, { oneWay: quote?.lines.find(line => line.label === "Base fare")?.amount ?? fare }).catch(() => setSaveFailed(true)); } }] : []),
+          ]}
         />
       ) : null}
     </>

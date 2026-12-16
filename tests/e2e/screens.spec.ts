@@ -115,11 +115,6 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("dialog", { name: "Adjust price" })).toBeVisible();
       await snap(page, "06-adjust");
 
-      await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, "Suggest a price");
-      await expect(page.getByRole("dialog", { name: "Suggest a price" })).toBeVisible();
-      await snap(page, "07-suggest");
-
       await page.goto("/");
       await page.getByRole("button", { name: "About these prices" }).click();
       await expect(page.getByRole("dialog", { name: "About these prices" })).toBeVisible();
@@ -128,9 +123,6 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/?f=Borough%20Park&t=Nowhere");
       await expect(page.getByText("No price")).toBeVisible();
       await snap(page, "09-not-listed");
-      await page.getByRole("button", { name: "Add this price" }).click();
-      await expect(page.getByRole("dialog", { name: "Add this price" })).toBeVisible();
-      await snap(page, "10-add-price");
 
       await page.goto("/?gf=Borough%20Park&gr=34%2C%2035%2C%20Flatbush%20av.&gc=S%2FT");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$35");

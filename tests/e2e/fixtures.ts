@@ -112,7 +112,7 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
 
 /** A new driver's ledger: nothing saved yet. */
 export function emptyLedger(): Ledger {
-  const names = ["calc_configs", "calc_trips", "fl2_rentals", "fl2_jobs", "fl2_segments", "fl2_expenses", "fl2_fuel_purchases", "fl2_fuel_allocations", "fl2_payments", "fl2_reconciliations"];
+  const names = ["fl2_route_prices", "calc_configs", "calc_trips", "fl2_rentals", "fl2_jobs", "fl2_segments", "fl2_expenses", "fl2_fuel_purchases", "fl2_fuel_allocations", "fl2_payments", "fl2_reconciliations"];
   return { tables: Object.fromEntries(names.map(name => [name, []])), writes: [] };
 }
 

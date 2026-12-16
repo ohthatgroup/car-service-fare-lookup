@@ -2,7 +2,7 @@ import { captureShareSheet, expect, mockDatabase, more, ownerAximote, signInAsOw
 
 /**
  * A driver's whole day in one run, as Shimmy would use it: quote and share, log the job with no signal and see it send,
- * Today's totals, matching the day's drives, a settings change, a vote and an undo. All data here is made up.
+ * Today's totals, matching the day's drives, a settings change, an undo and a saved price. All data here is made up.
  */
 test("a driver's day, start to finish", async ({ page, context }) => {
   await page.clock.setFixedTime(new Date("2026-11-26T18:00:00Z"));
@@ -13,6 +13,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
       fl2_jobs: [{ id: "j1", business_date: "2026-11-26", pickup: "Borough Park", destination: "JFK", status: "completed", review_state: "confirmed", fare: 85, working_minutes: 90, drive_ids: ["d1"], created_at: "2026-11-26T14:01:00Z" }],
       fl2_segments: [{ id: "d1", job_id: "j1", category: "passenger", source: "aximote", source_key: "csv:1", distance_mi: 18.4, duration_minutes: 45 }],
       fl2_payments: [],
+      fl2_route_prices: [],
     },
     writes: [],
   };
@@ -21,15 +22,7 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   const shared = await captureShareSheet(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
   const community: { path: string; body: unknown }[] = [];
-  const vote = { id: 7, fare_id: 1, new_price: "$90.00", new_round_trip: null, votes: 3, status: "open", fare: { from_place: "Borough Park", to_place: "JFK", price: "$85.00", round_trip: "$130.00" } };
-  const open = [vote];
-  await page.route("**/rest/v1/proposals**", route => route.fulfill({ json: open }));
-  await page.route("**/rest/v1/rpc/cast_vote", async route => {
-    const body = route.request().postDataJSON() as { p_value: number };
-    community.push({ path: "cast_vote", body });
-    vote.votes += body.p_value;
-    await route.fulfill({ json: vote.votes });
-  });
+  await page.route("**/rest/v1/proposals**", route => route.fulfill({ json: [] }));
   await page.route("**/rest/v1/rpc/fl_undo_community", async route => {
     community.push({ path: "fl_undo_community", body: route.request().postDataJSON() });
     await route.fulfill({ status: 204, body: "" });
@@ -90,11 +83,11 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await page.getByRole("button", { name: /Monsey → Upstate Camp/ }).click();
   await expect.poll(() => community.map(entry => entry.path)).toEqual(["fl_undo_community"]);
 
-  // 7. Vote on the open price change, from the quote.
+  // 7. Save the quoted price as the public fare for the route.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Quote" }).click();
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await more(page, /Price vote/);
-  await page.getByRole("dialog", { name: "Suggest a price" }).getByRole("button", { name: "Agree", exact: true }).click();
-  await expect.poll(() => community.map(entry => entry.path)).toEqual(["fl_undo_community", "cast_vote"]);
-  await expect(page.getByRole("dialog", { name: "Suggest a price" })).toContainText("4 of 10");
+  await more(page, "Save price");
+  await expect.poll(() => ledger.writes.filter(write => write.table === "fl2_route_prices").map(write => write.row))
+    .toEqual([expect.objectContaining({ from_key: "borough park", to_key: "jfk", one_way: 85, round_trip: null })]);
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("your price");
 });
