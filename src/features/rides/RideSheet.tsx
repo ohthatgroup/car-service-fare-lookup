@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow, WrapInput } from "../../ui";
+import { useGoogleKey } from "../fares";
 import { customerNames, jobEntry, matchingCustomers, savedCustomer, useLedger, useOutbox, workDay } from "../ledger";
 import type { Ride, RideInput } from "./store";
 import { driveLabel, nyClock, nyInstant, nyTimeLabel } from "./time";
@@ -37,6 +38,18 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
   const [paid, setPaid] = useState(true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const google = useGoogleKey();
+  const [traffic, setTraffic] = useState<"busy" | { good: boolean; text: string } | null>(null);
+  // The ride as saved now: Check traffic changes its leave time while the sheet is open.
+  const timed = (ride && rides.rides.find(item => item.id === ride.id)) ?? ride;
+  const checkTraffic = () => {
+    if (!ride) return;
+    setTraffic("busy");
+    rides.checkTraffic(ride.id).then(
+      () => setTraffic({ good: true, text: "Traffic counted" }),
+      (error: unknown) => setTraffic({ good: false, text: error instanceof Error ? error.message : "Didn’t work" }),
+    );
+  };
   const dateId = useId();
   const timeId = useId();
 
@@ -102,11 +115,18 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
         <Row label="Add stop" tint onClick={() => setStops(list => [...list, ""])} />
         <PlaceField label="End" value={end} onChange={setEnd} />
       </Section>
-      {ride && !changed && (ride.leaveAt || ride.legs) ? (
+      {timed && !changed && (timed.leaveAt || timed.legs || google.usable) ? (
         <Section>
-          {ride.leaveAt ? <Row label="Leave" detail={nyTimeLabel(ride.leaveAt)} /> : null}
-          {ride.legs ? <Row label="Driving" detail={driveLabel(ride.legs)} /> : null}
-          {ride.tolls != null ? <Row label="Tolls" detail={money(ride.tolls)} /> : null}
+          {timed.leaveAt ? <Row label="Leave" detail={nyTimeLabel(timed.leaveAt)} /> : null}
+          {timed.legs ? <Row label="Driving" detail={driveLabel(timed.legs)} /> : null}
+          {timed.tolls != null ? <Row label="Tolls" detail={money(timed.tolls)} /> : null}
+          {google.usable ? (
+            <Row label="Traffic"
+              detail={traffic === "busy" ? "Checking…"
+                : traffic ? <span className={traffic.good ? "text-green" : "text-red"}>{(traffic.good ? "✓ " : "✕ ") + traffic.text}</span>
+                : timed.traffic ? "Counted" : <span className="text-tint">Check</span>}
+              onClick={traffic === "busy" ? undefined : checkTraffic} />
+          ) : null}
         </Section>
       ) : null}
       <Section>

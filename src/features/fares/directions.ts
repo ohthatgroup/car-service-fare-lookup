@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "../../lib/supabase";
 import { formulaPrice, formulaRoundTrip } from "./formula";
@@ -15,27 +15,49 @@ export const Drive = z.object({
 export type Drive = z.infer<typeof Drive>;
 
 /**
- * The drive for any two places. Null when Google finds no route; a failure (no maps key yet, too many asks,
- * Google down) throws, so it isn't kept and the next look asks again.
+ * A route's drive as far as the app knows it without asking Google: the kept drive, or none yet. `ready` says a
+ * press of Get price can ask: both places are pinned and the driver has a Google key.
  */
-export async function fetchDrive(from: string, to: string): Promise<Drive | null> {
-  const { data, error } = await supabase.functions.invoke<unknown>("directions", { body: { from, to } });
+export type DriveState = { kind: "drive"; drive: Drive } | { kind: "none"; ready: boolean } | { kind: "notFound" };
+
+const NoDrive = z.object({ none: z.literal(true), ready: z.boolean() });
+
+/**
+ * The drive for two places. Without `ask` it only reads what is kept and Google isn't called; with it (a press of
+ * Get price) Google is asked. A failure (no key, too many asks, Google down) throws, so it isn't kept.
+ */
+export async function fetchDrive(from: string, to: string, ask = false): Promise<DriveState> {
+  const { data, error } = await supabase.functions.invoke<unknown>("directions", { body: { from, to, ...(ask ? { ask: true } : {}) } });
   if (error) {
     const status = (error as { context?: { status?: number } }).context?.status;
-    if (status === 404) return null;
-    throw new Error("No drive yet");
+    if (status === 404) return { kind: "notFound" };
+    throw new Error(status === 403 ? "No Google key" : "No drive yet");
   }
-  const parsed = Drive.safeParse(data);
-  return parsed.success ? parsed.data : null;
+  const drive = Drive.safeParse(data);
+  if (drive.success) return { kind: "drive", drive: drive.data };
+  const none = NoDrive.safeParse(data);
+  return none.success ? { kind: "none", ready: none.data.ready } : { kind: "none", ready: false };
 }
 
+const driveKey = (from: string, to: string) => ["drive", from.trim().toLowerCase(), to.trim().toLowerCase()];
+
+/** The kept drive for a route; never asks Google. */
 export function useDrive(from: string, to: string, enabled = true) {
   return useQuery({
-    queryKey: ["drive", from.trim().toLowerCase(), to.trim().toLowerCase()],
+    queryKey: driveKey(from, to),
     queryFn: () => fetchDrive(from, to),
     enabled,
     staleTime: 24 * 3600_000,
     retry: false,
+  });
+}
+
+/** Get price: asks Google for the route once, on a press, and keeps the answer, found or not, for this quote. */
+export function useGetPrice(from: string, to: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => fetchDrive(from, to, true),
+    onSuccess: state => queryClient.setQueryData(driveKey(from, to), state),
   });
 }
 

@@ -1,19 +1,20 @@
 // Rides' drives and head-out alerts.
 //  - {"kind":"key"}: the public key a phone subscribes to alerts with. The VAPID keys are made on the first call
 //    and kept in fl2_push_keys, which only the service role reads.
-//  - {"kind":"time","ride":id}, signed in: works out the driver's own ride now and saves it.
-//  - Anything else, once a minute from pg_cron: works out rides not yet worked out (from ChatGPT, say); with a
-//    Google key, works out again with the traffic of the hour the rides leaving within 90 minutes, every 15 minutes;
-//    then sends "Head out now" for each ride whose leave time has come, once.
-// Drives: with GOOGLE_MAPS_KEY (an Edge Function secret), Google Routes counts the traffic expected at that hour and
-// gives the tolls (E-ZPass); without it, NYC GeoSearch / the Census find the places and OSRM times the drive,
-// with no traffic and no tolls.
+//  - {"kind":"time","ride":id}, signed in: works out the driver's own ride now, on free maps, and saves it.
+//  - {"kind":"time","ride":id,"traffic":true}, signed in: the driver pressed Check traffic: Google Routes, on their
+//    own Google key, counts the traffic expected at that hour and gives the tolls (E-ZPass).
+//  - Anything else, once a minute from pg_cron: works out rides not yet worked out (from ChatGPT, say), on free
+//    maps; then sends "Head out now" for each ride whose leave time has come, once.
+// Free maps: NYC GeoSearch / the Census find the places and OSRM times the drive, with no traffic and no tolls.
+// Google is never asked without the driver's press, so nothing here can run up their bill.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
-const GOOGLE = Deno.env.get("GOOGLE_MAPS_KEY") ?? "";
+const OWNER_KEY = Deno.env.get("GOOGLE_MAPS_KEY") ?? "";
+const OWNER_ID = "5ef9a6f2-14c6-4325-a934-e98e20110fa7";
 const AGENT = "FareLookup rides (farelookup.vercel.app)";
 const METERS_PER_MILE = 1609.344;
 
@@ -31,10 +32,16 @@ async function getJson(url: string, init: RequestInit = {}) {
 const seconds = (value: unknown) => (typeof value === "string" && /^\d+(\.\d+)?s$/.test(value) ? parseFloat(value) : 0);
 const price = (p: { units?: string; nanos?: number }) => Number(p.units ?? 0) + Number(p.nanos ?? 0) / 1e9;
 
-async function google(places: string[], departure: Date | null, tolls: boolean): Promise<{ legs: Leg[]; tolls: number | null }> {
-  const at = (address: string) => ({ address });
+/** A place the driver picked or a fare-sheet place goes to Google by its kept place id; anything else by its words. */
+async function waypoint(text: string): Promise<Record<string, string>> {
+  const { data } = await db.from("fl2_places").select("place_id").eq("key", text.trim().replace(/\s+/g, " ").toLowerCase()).maybeSingle();
+  return data?.place_id ? { placeId: data.place_id } : { address: text };
+}
+
+async function google(key: string, places: string[], departure: Date | null, tolls: boolean): Promise<{ legs: Leg[]; tolls: number | null }> {
+  const points = await Promise.all(places.map(waypoint));
   const body: Record<string, unknown> = {
-    origin: at(places[0]), destination: at(places[places.length - 1]), intermediates: places.slice(1, -1).map(at),
+    origin: points[0], destination: points[points.length - 1], intermediates: points.slice(1, -1),
     travelMode: "DRIVE", routingPreference: "TRAFFIC_AWARE_OPTIMAL", units: "IMPERIAL",
   };
   // Google only takes a time from now on; a past one means now.
@@ -42,7 +49,7 @@ async function google(places: string[], departure: Date | null, tolls: boolean):
   if (tolls) { body.extraComputations = ["TOLLS"]; body.routeModifiers = { tollPasses: ["US_NY_EZPASSNY", "US_NJ_EZPASSNJ"] }; }
   const mask = "routes.legs.duration,routes.legs.distanceMeters" + (tolls ? ",routes.travelAdvisory.tollInfo" : "");
   const data = await getJson("https://routes.googleapis.com/directions/v2:computeRoutes", {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE, "X-Goog-FieldMask": mask }, body: JSON.stringify(body),
+    method: "POST", headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": mask }, body: JSON.stringify(body),
   });
   const route = data?.routes?.[0];
   if (!route?.legs) throw new Error("no route");
@@ -52,18 +59,18 @@ async function google(places: string[], departure: Date | null, tolls: boolean):
 }
 
 /** Leave time for the first stop by `arrive`: the first leg with the traffic of that hour, asked twice so the hour is right. */
-async function googleTiming(places: string[], arrive: Date | null): Promise<Timing> {
+async function googleTiming(key: string, places: string[], arrive: Date | null): Promise<Timing> {
   let leave: Date | null = null;
   if (arrive) {
     let guess = new Date(arrive.getTime() - 30 * 60_000);
     for (let pass = 0; pass < 2; pass++) {
-      const first = await google(places.slice(0, 2), guess, false);
+      const first = await google(key, places.slice(0, 2), guess, false);
       leave = new Date(arrive.getTime() - first.legs[0].minutes * 60_000);
       if (Math.abs(leave.getTime() - guess.getTime()) < 5 * 60_000) break;
       guess = leave;
     }
   }
-  const whole = await google(places, leave, true);
+  const whole = await google(key, places, leave, true);
   return { legs: whole.legs, tolls: whole.tolls, leave, traffic: true };
 }
 
@@ -96,13 +103,16 @@ async function freeTiming(places: string[], arrive: Date | null): Promise<Timing
   return { legs, tolls: null, leave: arrive ? new Date(arrive.getTime() - legs[0].minutes * 60_000) : null, traffic: false };
 }
 
-/** Works out a ride's drive and saves it. A new leave time gets its own alert. */
-async function timeRide(ride: RideRow): Promise<Record<string, unknown>> {
+/** Works out a ride's drive and saves it: on Google with a key (a press of Check traffic), else on free maps. */
+async function timeRide(ride: RideRow, key = ""): Promise<Record<string, unknown>> {
   const stops = Array.isArray(ride.stops) ? (ride.stops as unknown[]).map(String) : [];
   const places = [ride.start_place, ...stops, ride.end_place].map(text => String(text).slice(0, 200));
   const arrive = ride.first_stop_at ? new Date(ride.first_stop_at) : null;
   let timing: Timing | { notFound: string } | null = null;
-  if (GOOGLE) { try { timing = await googleTiming(places, arrive); } catch { timing = null; } }
+  if (key) {
+    // The driver asked for Google: its answer, or a plain failure, never free maps in its place.
+    try { timing = await googleTiming(key, places, arrive); } catch { return { error: "not found" }; }
+  }
   timing ??= await freeTiming(places, arrive);
   const saved = "notFound" in timing
     ? { timed_at: new Date().toISOString() }
@@ -159,7 +169,7 @@ async function sendAlerts() {
 }
 
 Deno.serve(async req => {
-  const body = await req.json().catch(() => ({})) as { kind?: string; ride?: string };
+  const body = await req.json().catch(() => ({})) as { kind?: string; ride?: string; traffic?: boolean };
   if (body.kind === "key") return Response.json({ key: (await keys()).public_key });
 
   if (body.kind === "time") {
@@ -169,19 +179,20 @@ Deno.serve(async req => {
     if (!user?.user) return new Response(null, { status: 401 });
     const { data: ride } = await db.from("fl2_rides").select(RIDE).eq("id", String(body.ride ?? "")).eq("user_id", user.user.id).maybeSingle();
     if (!ride) return new Response(null, { status: 404 });
-    try { return Response.json(await timeRide(ride)); } catch (error) { return Response.json({ error: String(error) }, { status: 502 }); }
+    let key = "";
+    if (body.traffic === true) {
+      const { data: own } = await db.from("fl2_google_keys").select("api_key").eq("user_id", user.user.id).maybeSingle();
+      key = own?.api_key ?? (user.user.id === OWNER_ID ? OWNER_KEY : "");
+      if (!key) return Response.json({ error: "no key" }, { status: 403 });
+    }
+    try {
+      const timed = await timeRide(ride, key);
+      return "error" in timed ? Response.json(timed, { status: 404 }) : Response.json(timed);
+    } catch (error) { return Response.json({ error: String(error) }, { status: 502 }); }
   }
 
-  const now = Date.now();
   // Rides that came in without the app open (from ChatGPT, say), a few a minute.
   const { data: untimed } = await db.from("fl2_rides").select(RIDE).eq("status", "upcoming").is("timed_at", null).limit(5);
   for (const ride of untimed ?? []) { try { await timeRide(ride); } catch { /* next minute */ } }
-  // With traffic to count, the rides leaving soon are worked out again every 15 minutes.
-  if (GOOGLE) {
-    const { data: soon } = await db.from("fl2_rides").select(RIDE).eq("status", "upcoming").is("alerted_at", null)
-      .gte("leave_at", new Date(now).toISOString()).lte("leave_at", new Date(now + 90 * 60_000).toISOString())
-      .lte("timed_at", new Date(now - 15 * 60_000).toISOString()).limit(5);
-    for (const ride of soon ?? []) { try { await timeRide(ride); } catch { /* next minute */ } }
-  }
   return Response.json({ timed: untimed?.length ?? 0, ...(await sendAlerts()) });
 });

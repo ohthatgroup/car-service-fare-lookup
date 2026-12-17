@@ -371,6 +371,24 @@ export type Database = {
         }
         Relationships: []
       }
+      fl2_google_keys: {
+        Row: {
+          api_key: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          api_key: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          api_key?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       fl2_jobs: {
         Row: {
           business_date: string

@@ -62,10 +62,16 @@ export async function addRide(ride: RideInput): Promise<string> {
   return id;
 }
 
-/** Works out the ride's leave time, legs and tolls from its places, and saves them on the ride. */
-export async function timeRide(id: string): Promise<void> {
-  const { error } = await supabase.functions.invoke("ride-alerts", { body: { kind: "time", ride: id } });
-  if (error) throw new Error("Drive times: " + error.message);
+/**
+ * Works out the ride's leave time, legs and tolls from its places, and saves them on the ride: on free maps, or on
+ * Google with the traffic of that hour when the driver pressed Check traffic (on their own Google key).
+ */
+export async function timeRide(id: string, traffic = false): Promise<void> {
+  const { error } = await supabase.functions.invoke("ride-alerts", { body: { kind: "time", ride: id, ...(traffic ? { traffic: true } : {}) } });
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status;
+    throw new Error(status === 404 ? "Not found" : status === 403 ? "No Google key" : "Didn’t work");
+  }
 }
 
 export async function changeRide(id: string, ride: RideInput): Promise<void> {

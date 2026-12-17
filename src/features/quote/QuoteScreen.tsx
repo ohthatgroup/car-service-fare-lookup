@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
 import { money, plainPrice } from "../../lib/money";
 import { useAccount } from "../account";
-import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, type Catalog, type FareMatch } from "../fares";
+import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, useGetPrice, type Catalog, type FareMatch } from "../fares";
 import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
 import { useLedger } from "../ledger";
 import { RouteMapButton } from "./RouteMapButton";
@@ -12,7 +12,7 @@ import { AboutSheet } from "./AboutSheet";
 import { OwnRatePrice } from "./OwnRatePrice";
 import { readRecentRoutes, rememberRoute } from "./recent";
 import type { QuoteSearch } from "./route";
-import { QuotePrice, SOURCE_LABEL } from "./QuotePrice";
+import { getPriceAmount, QuotePrice, SOURCE_LABEL, type GetPrice } from "./QuotePrice";
 import { StopPicker } from "./StopPicker";
 import { ZonePrice } from "./ZonePrice";
 
@@ -154,6 +154,7 @@ type PriceProps = { catalog: Catalog; from: string; to: string; search: QuoteSea
 /**
  * A route's price: a saved price (your own, else the owner's base price) when there is one, else the formula's
  * from Google's drive. The fare sheet only stands in when there's no drive. The other price sits under it.
+ * Google is only asked on a press of Get price; a drive it gave is kept, for everyone, and reads at no cost.
  */
 function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdjust }: PriceProps & { sheet: FareMatch | null }) {
   const account = useAccount();
@@ -161,7 +162,13 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
   const prices = useRoutePrices();
   const known = prices.data ? knownPrice(prices.data, userId, from, to) : null;
   const drive = useDrive(from, to);
-  const calculated = drive.data ? calculatedFare(from, to, drive.data) : null;
+  const asking = useGetPrice(from, to);
+  const driveData = drive.data?.kind === "drive" ? drive.data.drive : null;
+  const calculated = driveData ? calculatedFare(from, to, driveData) : null;
+  const getPrice: GetPrice | undefined = asking.isPending ? { state: "busy", onPress: () => undefined }
+    : drive.data?.kind === "notFound" ? { state: "notFound", onPress: () => undefined }
+    : drive.data?.kind === "none" && drive.data.ready ? { state: asking.isError ? "failed" : "ready", onPress: () => asking.mutate() }
+    : undefined;
   // A tap on the gray row quotes the other price for this route.
   const [picked, setPicked] = useState<"known" | "calculated" | null>(null);
   const minivanDefault = useLedger().data?.settings.minivanDefault ?? (userId != null);
@@ -175,7 +182,12 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
 
   if (!shown) {
     if (prices.isPending || drive.isPending) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;
-    return <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={onAdjust} notListed={<NotListed from={from} to={to} />} />;
+    return (
+      <>
+        {getPrice ? <GetPriceRow getPrice={getPrice} /> : null}
+        <OwnRatePrice catalog={catalog} from={from} to={to} adjust={adjust} onAdjust={onAdjust} notListed={<NotListed from={from} to={to} named={!getPrice} />} />
+      </>
+    );
   }
   const round = search.trip === "round";
   const other = shown.source === "calculated" || shown.source === "sheet"
@@ -197,7 +209,8 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
       adjust={adjust}
       onAdjust={onAdjust}
       other={other}
-      corner={<RouteMapButton drive={drive.data} />}
+      getPrice={calculated ? undefined : getPrice}
+      corner={<RouteMapButton drive={driveData} />}
       onSaved={() => setPicked(null)}
     />
   );
@@ -222,15 +235,27 @@ function knownFare(base: FareMatch | null, from: string, to: string, known: Know
   };
 }
 
+/** A route with no price yet: one press asks Google, then the price shows, or Not found in red. */
+function GetPriceRow({ getPrice }: { getPrice: GetPrice }) {
+  const pressable = getPrice.state === "ready" || getPrice.state === "failed";
+  return (
+    <Section>
+      <Row label={SOURCE_LABEL.calculated} detail={getPriceAmount(getPrice.state)} onClick={pressable ? getPrice.onPress : undefined} />
+    </Section>
+  );
+}
+
 /** A route with no price anywhere. A signed-in driver can set one; the owner's becomes the public fare. */
-function NotListed({ from, to }: { from: string; to: string }) {
+function NotListed({ from, to, named = true }: { from: string; to: string; named?: boolean }) {
   const account = useAccount();
   const [setting, setSetting] = useState(false);
   return (
     <>
-      <Section>
-        <Row label={<>{from} → {to}</>} detail="No price" />
-      </Section>
+      {named ? (
+        <Section>
+          <Row label={<>{from} → {to}</>} detail="No price" />
+        </Section>
+      ) : null}
       {account.status === "signedIn" ? (
         <>
           <Section>

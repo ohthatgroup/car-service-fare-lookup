@@ -158,6 +158,51 @@ test("a failed drive isn't kept: the calculated price comes once the maps answer
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$185");
 });
 
+test("Google is only asked on a press of Get price, which shows the price it found", async ({ mocked: page }) => {
+  const asked: unknown[] = [];
+  await page.route("**/functions/v1/directions", async route => {
+    const body = route.request().postDataJSON() as { ask?: boolean };
+    asked.push(body);
+    await route.fulfill({ json: body.ask ? { miles: 15.6, minutes: 30, tolls: 14.92 } : { none: true, ready: true } });
+  });
+  await page.goto("/?f=LaGuardia&t=" + encodeURIComponent("Riverdale / Bronx"));
+  const getPrice = page.getByRole("button", { name: /Calculated\s*Get price/ });
+  await expect(getPrice).toBeVisible();
+  expect(asked.every(body => !(body as { ask?: boolean }).ask)).toBe(true);
+  await page.screenshot(shot("07a-get-price"));
+  await getPrice.click();
+  const price = page.getByRole("region", { name: "Price" });
+  // 15.6 mi is out of town: $59.14 + 15.6 × $2.35 + $14.92 tolls, to the nearest $5.
+  await expect(price).toContainText("$110");
+  await expect(price).toContainText("Calculated · One way");
+  expect(asked.filter(body => (body as { ask?: boolean }).ask)).toHaveLength(1);
+  await page.screenshot(shot("07b-got-price"));
+});
+
+test("a route Google can't find says Not found, in red, and keeps the sheet price", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", async route => {
+    const body = route.request().postDataJSON() as { ask?: boolean };
+    await route.fulfill(body.ask ? { status: 404, json: { error: "not found" } } : { json: { none: true, ready: true } });
+  });
+  await page.goto("/?f=Monsey&t=Williamsburg");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$150");
+  await expect(price).toContainText("Fare sheet");
+  await price.getByRole("button", { name: /Calculated\s*Get price/ }).click();
+  await expect(price.getByText("Not found")).toBeVisible();
+  await expect(price.getByText("Not found")).toHaveClass(/text-red/);
+  await expect(price).toContainText("$150");
+  await page.screenshot(shot("07c-not-found"));
+});
+
+test("with no key or no pinned places there's no Get price, and Google isn't asked", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { none: true, ready: false } }));
+  await page.goto("/?f=Monsey&t=Williamsburg");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$150");
+  await expect(page.getByText("Get price")).toHaveCount(0);
+});
+
 test("prices saved on the phone still work with no signal", async ({ page }) => {
   await mockDatabase(page);
   await page.goto("/?f=Monsey&t=Williamsburg");

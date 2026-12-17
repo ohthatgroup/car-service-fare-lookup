@@ -19,5 +19,7 @@ export function useRides() {
     change: (id: string, ride: RideInput) => after(changeRide(id, ride).then(() => void retime(id))),
     finish: (id: string, jobId: string) => after(closeRide(id, { status: "done", jobId })),
     remove: (id: string) => after(closeRide(id, { status: "cancelled" })),
+    /** Check traffic: Google's leave time and tolls for this ride, on a press. Throws with what went wrong. */
+    checkTraffic: (id: string) => after(timeRide(id, true)),
   };
 }

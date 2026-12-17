@@ -3,7 +3,7 @@ import { money, perMile } from "../../lib/money";
 import { Row, Screen, Section, SwitchRow } from "../../ui";
 import { AccountSection, useAccount } from "../account";
 import { CommunityChanges } from "../community";
-import { useCatalog } from "../fares";
+import { useCatalog, useGoogleKey } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
 import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
@@ -12,6 +12,7 @@ import { useRunLinks } from "../deliveries";
 import { dateOffset } from "../today/totals";
 import { AlertsRow } from "./AlertsRow";
 import { AximoteSheet } from "./AximoteSheet";
+import { GoogleKeySheet } from "./GoogleKeySheet";
 import { AliasesSheet, ZonesSheet } from "./PlacesSheets";
 import { RatesSheet } from "./RatesSheet";
 import { RentalSheet } from "./RentalSheet";
@@ -19,7 +20,7 @@ import { DashboardSheet, PERIOD_LABELS } from "./DashboardSheet";
 import { ReportLinksSheet } from "./ReportLinksSheet";
 import { VehicleSheet } from "./VehicleSheet";
 
-type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote" | "reportLinks" | "dashboard"; rental?: RentalRow | null; key: number } | null;
+type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote" | "google" | "reportLinks" | "dashboard"; rental?: RentalRow | null; key: number } | null;
 
 /** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and the names that find each place. */
 export function SettingsScreen() {
@@ -27,6 +28,7 @@ export function SettingsScreen() {
   const account = useAccount();
   const owner = account.status === "signedIn" && account.owner;
   const aximote = useAximote();
+  const googleKey = useGoogleKey();
   const reportLinks = useReportLinks();
   const runLinks = useRunLinks();
   const linkCount = (reportLinks.data?.length ?? 0) + (runLinks.data?.length ?? 0);
@@ -60,6 +62,7 @@ export function SettingsScreen() {
       </Section>
       <Section header="Quote">
         <SwitchRow label="Mini van" checked={settings.minivanDefault ?? true} onChange={minivanDefault => void saved({ minivanDefault })} />
+        <Row label="Google key" detail={googleKey.checked ? (googleKey.saved ? "Connected" : "Add") : undefined} onClick={() => show("google")} />
       </Section>
       <Section header="Dashboard">
         <Row label="Default period" detail={PERIOD_LABELS[settings.dashboardPeriod ?? "day"]} onClick={() => show("dashboard")} />
@@ -94,6 +97,7 @@ export function SettingsScreen() {
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}
       {open?.sheet === "reportLinks" ? <ReportLinksSheet key={open.key} open onClose={close} /> : null}
       {open?.sheet === "dashboard" ? <DashboardSheet key={open.key} open onClose={close} value={settings.dashboardPeriod ?? "day"} onSave={dashboardPeriod => saved({ dashboardPeriod })} /> : null}
+      {open?.sheet === "google" ? <GoogleKeySheet key={open.key} open onClose={close} /> : null}
       {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} saved={aximote.saved} /> : null}
       {open?.sheet === "rental" ? <RentalSheet key={open.key} open onClose={close} rental={open.rental ?? null} ledger={data} userId={ledger.userId} today={today} /> : null}
     </Screen>

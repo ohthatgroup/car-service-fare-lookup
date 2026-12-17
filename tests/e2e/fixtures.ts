@@ -19,6 +19,8 @@ export async function mockDatabase(page: Page, saved = new Map<string, unknown>(
   });
   // No maps key in tests: routes the sheet doesn't list get no calculated price unless a test answers this itself.
   await page.route("**/functions/v1/directions", route => route.fulfill({ status: 503, json: { error: "no maps key" } }));
+  // No address suggestions unless a test answers this itself.
+  await page.route("**/functions/v1/places", route => route.fulfill({ json: { suggestions: [] } }));
   await page.route("**/rest/v1/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
