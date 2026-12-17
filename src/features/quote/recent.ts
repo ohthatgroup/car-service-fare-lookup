@@ -22,3 +22,21 @@ export function rememberRoute(route: RecentRoute): RecentRoute[] {
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode: recents are a convenience */ }
   return next;
 }
+
+const ADDRESSES = "fl2_picked_addresses";
+const ADDRESS_LIMIT = 50;
+
+/** Addresses picked from Google on this phone, newest first, so they match while typing without asking Google again. */
+export function readPickedAddresses(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(ADDRESSES) ?? "[]");
+    return Array.isArray(value) ? value.filter((row): row is string => typeof row === "string").slice(0, ADDRESS_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberPickedAddress(label: string): void {
+  const next = [label, ...readPickedAddresses().filter(row => row.toLowerCase() !== label.toLowerCase())].slice(0, ADDRESS_LIMIT);
+  try { localStorage.setItem(ADDRESSES, JSON.stringify(next)); } catch { /* private mode: a convenience */ }
+}
