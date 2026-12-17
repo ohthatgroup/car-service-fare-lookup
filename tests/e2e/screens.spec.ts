@@ -885,6 +885,50 @@ for (const theme of ["light", "dark"] as const) {
       expect(actuals?.p_drives).toHaveLength(2);
     });
 
+    test("owner Get price, address suggestions and Google key", async ({ page }) => {
+      await owner(page);
+      // Google answers only on a press (test data).
+      let found = true;
+      await page.route("**/functions/v1/directions", async route => {
+        const body = route.request().postDataJSON() as { ask?: boolean };
+        if (!body.ask) await route.fulfill({ json: { none: true, ready: true } });
+        else if (found) await route.fulfill({ json: { miles: 15.6, minutes: 30, tolls: 14.92 } });
+        else await route.fulfill({ status: 404, json: { error: "not found" } });
+      });
+      await page.goto("/?f=LaGuardia&t=" + encodeURIComponent("Riverdale / Bronx"));
+      await expect(page.getByRole("button", { name: /Calculated\s*Get price/ })).toBeVisible();
+      await snap(page, "23b-get-price");
+      await page.getByRole("button", { name: /Calculated\s*Get price/ }).click();
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Calculated · One way");
+      await snap(page, "23c-got-price");
+      found = false;
+      await page.goto("/?f=Monsey&t=Williamsburg");
+      const price = page.getByRole("region", { name: "Price" });
+      await price.getByRole("button", { name: /Calculated\s*Get price/ }).click();
+      await expect(price.getByText("Not found")).toBeVisible();
+      await snap(page, "23d-not-found");
+
+      await page.route("**/functions/v1/places", route => route.fulfill({ json: { suggestions: [
+        { placeId: "p1", label: "1274 50th St, Brooklyn, NY", main: "1274 50th St", secondary: "Brooklyn, NY" },
+        { placeId: "p2", label: "1274 50th St, Union City, NJ", main: "1274 50th St", secondary: "Union City, NJ" },
+      ] } }));
+      await page.goto("/");
+      await page.getByRole("button", { name: /^Pickup/ }).click();
+      await page.getByRole("searchbox", { name: "Search pickups" }).fill("1274 50th");
+      await expect(page.getByRole("button", { name: /Brooklyn, NY/ })).toBeVisible();
+      await snap(page, "23e-address-suggestions");
+
+      await page.goto("/settings");
+      await page.getByRole("button", { name: /^Google key/ }).click();
+      await expect(page.getByRole("dialog", { name: "Google key" })).toBeVisible();
+      await snap(page, "46-google-key");
+      await page.route("**/functions/v1/places", route => route.fulfill({ status: 400, json: { error: "Routes API is off for this key." } }));
+      await page.getByRole("dialog", { name: "Google key" }).getByLabel("API key").fill("AIzaSyTestTestTestTestTestTestTest");
+      await page.getByRole("button", { name: "Test", exact: true }).click();
+      await expect(page.getByText("Routes API is off for this key.")).toBeVisible();
+      await snap(page, "46b-google-key-bad");
+    });
+
     test("owner Settings", async ({ page }) => {
       await owner(page);
       await page.goto("/settings");
