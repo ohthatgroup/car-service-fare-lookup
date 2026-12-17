@@ -908,15 +908,35 @@ for (const theme of ["light", "dark"] as const) {
       await expect(price.getByText("Not found")).toBeVisible();
       await snap(page, "23d-not-found");
 
-      await page.route("**/functions/v1/places", route => route.fulfill({ json: { suggestions: [
-        { placeId: "p1", label: "1274 50th St, Brooklyn, NY", main: "1274 50th St", secondary: "Brooklyn, NY" },
-        { placeId: "p2", label: "1274 50th St, Union City, NJ", main: "1274 50th St", secondary: "Union City, NJ" },
-      ] } }));
-      await page.goto("/");
-      await page.getByRole("button", { name: /^Pickup/ }).click();
-      await page.getByRole("searchbox", { name: "Search pickups" }).fill("1274 50th");
+      // Typing never asks Google; Search Google asks once, on the press.
+      const searches: unknown[] = [];
+      await page.route("**/functions/v1/places", async route => {
+        const body = route.request().postDataJSON() as { kind: string };
+        if (body.kind === "suggest") searches.push(body);
+        await route.fulfill({ json: body.kind === "pick" ? { label: "1274 50th St, Brooklyn, NY" } : { suggestions: [
+          { placeId: "p1", label: "1274 50th St, Brooklyn, NY", main: "1274 50th St", secondary: "Brooklyn, NY" },
+          { placeId: "p2", label: "1274 50th St, Union City, NJ", main: "1274 50th St", secondary: "Union City, NJ" },
+        ] } });
+      });
+      await page.goto("/?f=Monsey");
+      await page.getByRole("button", { name: /^Drop-off/ }).click();
+      await page.getByRole("searchbox", { name: "Search drop-offs" }).pressSequentially("1274 50th", { delay: 60 });
+      await expect(page.getByRole("button", { name: "Search Google" })).toBeVisible();
+      await page.waitForTimeout(800);
+      expect(searches).toHaveLength(0);
+      await snap(page, "23e-search-google");
+      await page.getByRole("button", { name: "Search Google" }).click();
       await expect(page.getByRole("button", { name: /Brooklyn, NY/ })).toBeVisible();
-      await snap(page, "23e-address-suggestions");
+      expect(searches).toHaveLength(1);
+      await snap(page, "23f-address-suggestions");
+      await page.getByRole("button", { name: /Brooklyn, NY/ }).click();
+      // Picked once, it matches while typing next time, still with no ask.
+      await expect(page).toHaveURL(/t=1274/);
+      await page.getByRole("button", { name: /^Drop-off/ }).click();
+      await page.getByRole("searchbox", { name: "Search drop-offs" }).fill("1274");
+      await expect(page.getByRole("button", { name: "1274 50th St, Brooklyn, NY" })).toBeVisible();
+      expect(searches).toHaveLength(1);
+      await snap(page, "23g-picked-address");
 
       await page.goto("/settings");
       await page.getByRole("button", { name: /^Google key/ }).click();
