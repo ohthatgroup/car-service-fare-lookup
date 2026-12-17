@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { printedMoney } from "../../lib/money";
 import { Row, SearchField, Section, Sheet } from "../../ui";
-import { searchPlaces, type Catalog } from "../fares";
+import { pickPlace, searchPlaces, suggestPlaces, useGoogleKey, type Catalog, type PlaceSuggestion } from "../fares";
 import { useLedger } from "../ledger";
 import { dropoffGroups } from "./dropoffs";
 import { readRecentRoutes } from "./recent";
@@ -22,6 +23,7 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
   const close = () => { setQuery(""); setBrowseAll(false); onClose(); };
   const pick = (place: string) => { setQuery(""); setBrowseAll(false); onPick(place); };
   const typed = query.trim();
+  const google = useAddressSuggestions(typed, open);
   const settings = useLedger().data?.settings;
   const hits = searchPlaces(catalog, typed, other, settings);
   const priceTo = (place: string) => {
@@ -42,14 +44,27 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
   return (
     <Sheet open={open} onClose={close} title={which === "pickup" ? "Pickup" : "Drop-off"} fullscreen headerExtra={search}>
       {typed ? (
-        <Section>
-          {hits.slice(0, 40).map(hit => (
-            <Row key={hit.place} label={hit.place} subtitle={hit.matchedName} detail={priceTo(hit.place)} onClick={() => pick(hit.place)} />
-          ))}
-          {!hits.some(hit => hit.matchedName == null && hit.place.toLowerCase() === typed.toLowerCase()) ? (
-            <Row label={<>Use “{typed}”</>} tint onClick={() => pick(typed)} />
+        <>
+          {hits.length || !google.usable ? (
+            <Section>
+              {hits.slice(0, 40).map(hit => (
+                <Row key={hit.place} label={hit.place} subtitle={hit.matchedName} detail={priceTo(hit.place)} onClick={() => pick(hit.place)} />
+              ))}
+              {!google.usable && !hits.some(hit => hit.matchedName == null && hit.place.toLowerCase() === typed.toLowerCase()) ? (
+                <Row label={<>Use “{typed}”</>} tint onClick={() => pick(typed)} />
+              ) : null}
+            </Section>
           ) : null}
-        </Section>
+          {google.usable && (google.suggestions.length || google.failed) ? (
+            <Section>
+              {google.suggestions.map(suggestion => (
+                <Row key={suggestion.placeId} label={suggestion.main} subtitle={suggestion.secondary || undefined}
+                  onClick={google.picking ? undefined : () => void google.pick(suggestion).then(pick, () => undefined)} />
+              ))}
+              {google.failed ? <Row label={<span className="text-red">{google.failed}</span>} /> : null}
+            </Section>
+          ) : null}
+        </>
       ) : which === "dropoff" && other ? (
         <DropoffSuggestions catalog={catalog} pickup={other} onPick={pick} />
       ) : (
@@ -106,4 +121,50 @@ function DropoffSuggestions({ catalog, pickup, onPick }: { catalog: Catalog; pic
       ) : null}
     </>
   );
+}
+
+/**
+ * Google's address suggestions for what's typed, on the driver's own key: three letters or more, a moment after the
+ * last key. One typing session runs until an address is picked; the pick keeps that address's place id.
+ */
+function useAddressSuggestions(typed: string, open: boolean) {
+  const key = useGoogleKey();
+  const usable = key.usable && open;
+  const session = useRef<string>(crypto.randomUUID());
+  const [settled, setSettled] = useState("");
+  const [picking, setPicking] = useState(false);
+  const [pickFailed, setPickFailed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(typed), 350);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  const asking = usable && settled.length >= 3 && settled === typed;
+  const suggestions = useQuery({
+    queryKey: ["place-suggestions", settled],
+    queryFn: () => suggestPlaces(settled, session.current),
+    enabled: asking,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  const pick = async (suggestion: PlaceSuggestion) => {
+    setPicking(true);
+    setPickFailed(false);
+    try {
+      const label = await pickPlace(suggestion, session.current);
+      session.current = crypto.randomUUID();
+      return label;
+    } catch (error) {
+      setPickFailed(true);
+      throw error;
+    } finally {
+      setPicking(false);
+    }
+  };
+  return {
+    usable,
+    suggestions: asking || typed.length >= 3 ? suggestions.data ?? [] : [],
+    picking,
+    pick,
+    failed: pickFailed ? "Couldn’t keep that address" : suggestions.isError && typed.length >= 3 ? "No suggestions" : null,
+  };
 }

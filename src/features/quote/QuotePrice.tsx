@@ -34,17 +34,28 @@ type Props = {
   onAdjust: (value: Adjustments) => void;
   /** The other price for this route, in a gray row under this one: tap to quote it instead. */
   other?: { label: string; match: FareMatch; onUse: () => void };
+  /** No calculated price yet: a gray Calculated row whose press asks Google, then says found or Not found. */
+  getPrice?: GetPrice;
   /** A small button on the price card, such as the route's map. */
   corner?: ReactNode;
   /** After the price is saved, so the quote shows the saved price. */
   onSaved: (kind: PriceKind) => void;
 };
 
+export type GetPrice = { state: "ready" | "busy" | "notFound" | "failed"; onPress: () => void };
+
+/** What the Calculated row reads before Google has the route: Get price, then Checking, then the answer. */
+export function getPriceAmount(state: GetPrice["state"]): ReactNode {
+  return state === "ready" ? <span className="text-tint">Get price</span>
+    : state === "busy" ? "Checking…"
+    : <span className="text-red">{state === "notFound" ? "Not found" : "Didn’t work · Try again"}</span>;
+}
+
 /**
  * A route's quote. The big price is the one to read out or share; tap it to type another. A typed price can be
  * saved for this quote only, as My price, or (the owner) as the Base price everyone sees. Add-ons sit below.
  */
-export function QuotePrice({ catalog, match, source, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, other, corner, onSaved }: Props) {
+export function QuotePrice({ catalog, match, source, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, other, getPrice, corner, onSaved }: Props) {
   const account = useAccount();
   const signedIn = account.status === "signedIn";
   const owner = signedIn && account.owner;
@@ -89,6 +100,7 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
   const clear = () => onAdjust({ ...adjust, customPrice: null });
   if (custom != null || rating) choices.push({ label: SOURCE_LABEL[source], amount: totalWith(match), onUse: () => { setUseRate(false); clear(); } });
   if (other) choices.push({ label: other.label, amount: totalWith(other.match), onUse: () => { setUseRate(false); clear(); other.onUse(); } });
+  if (getPrice) choices.push({ label: SOURCE_LABEL.calculated, amount: getPriceAmount(getPrice.state), onUse: () => { if (getPrice.state === "ready" || getPrice.state === "failed") getPrice.onPress(); } });
   if (own.status === "ready" && rate && !rating) choices.push({ label: "Your rate", amount: money(rate.total), onUse: () => { clear(); setUseRate(true); } });
   if (own.status === "needsInputs") choices.push({ label: "Your rate", amount: <span className="text-tint">Set</span>, onUse: () => { setRateEdits(count => count + 1); setEditingRate(true); } });
 
