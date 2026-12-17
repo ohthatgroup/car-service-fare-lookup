@@ -934,7 +934,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page).toHaveURL(/t=1274/);
       await page.getByRole("button", { name: /^Drop-off/ }).click();
       await page.getByRole("searchbox", { name: "Search drop-offs" }).fill("1274");
-      await expect(page.getByRole("button", { name: "1274 50th St, Brooklyn, NY" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "1274 50th St, Brooklyn, NY", exact: true })).toBeVisible();
       expect(searches).toHaveLength(1);
       await snap(page, "23g-picked-address");
 
