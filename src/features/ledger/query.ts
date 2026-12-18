@@ -59,14 +59,14 @@ export async function fetchLedger(userId: string): Promise<Ledger> {
     syncDeviceSettings(userId, localStorage, settingsApi(userId)),
     supabase.from("fl2_rentals").select("id,starts_on,ends_before,fixed_cost,planned_hours,hourly_goal,vehicle_name,repayment_required")
       .eq("user_id", userId).order("starts_on"),
-    everyRow((a, b) => supabase.from("fl2_jobs").select("id,business_date,pickup,destination,customer,status,review_state,fare,working_minutes,waiting_minutes,driving_minutes,rental_id,rental_hourly_snapshot,started_at,created_at,drive_ids")
+    everyRow((a, b) => supabase.from("fl2_jobs").select("id,business_date,pickup,destination,customer,status,review_state,fare,working_minutes,waiting_minutes,driving_minutes,rental_id,rental_hourly_snapshot,started_at,ended_at,notes,source,created_at,drive_ids")
       .eq("user_id", userId).order("business_date", { ascending: false }).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_segments").select("id,job_id,business_date,started_at,ended_at,category,source,source_key,origin,destination,distance_mi,duration_minutes,reported_fuel_cost,fuel_gallons")
       .eq("user_id", userId).order("business_date", { ascending: false }).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_expenses").select("id,job_id,job_ids,business_date,category,amount,review_state,source,notes,source_key").eq("user_id", userId).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_fuel_purchases").select("id,business_date,purchased_at,amount,gallons,source_key").eq("user_id", userId).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_fuel_allocations").select("segment_id,allocated_cost,method").eq("user_id", userId).order("segment_id").range(a, b)),
-    everyRow((a, b) => supabase.from("fl2_payments").select("id,job_id,received_on,amount,source_key").eq("user_id", userId).order("id").range(a, b)),
+    everyRow((a, b) => supabase.from("fl2_payments").select("id,job_id,received_on,received_at,method,amount,source_key").eq("user_id", userId).order("id").range(a, b)),
     everyRow((a, b) => supabase.from("fl2_reconciliations").select("business_date,state,reviewed_at,notes").eq("user_id", userId).order("business_date").range(a, b)),
   ]);
   const error = rentals.error ?? jobs.error ?? drives.error ?? expenses.error ?? purchases.error ?? allocations.error ?? payments.error ?? reconciliations.error;

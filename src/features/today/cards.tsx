@@ -83,9 +83,13 @@ function SplitBar({ takeHome, car, costs }: { takeHome: number; car: number; cos
 }
 
 /** The result, then where the fares went, then time against the plan. A row under the result can lead on from it. */
-export function TakeHome({ takeHome, flags, onFix, estimated = flags.length > 0, gross, costs, car, hours, planned, extra, row }: {
-  takeHome: number; flags: readonly Flag[]; onFix?: (fix: Layer) => void; estimated?: boolean; gross: number; costs: number; car: number; hours: number;
+export function TakeHome({ takeHome, flags, onFix, estimated = flags.length > 0, gross, costs, car, hours, planned, extra, row, time = true }: {
+  takeHome: number; flags: readonly Flag[]; onFix?: (fix: Layer) => void; estimated?: boolean; costs: number; car: number; hours: number;
   planned: number | null; extra?: ReactNode; row?: ReactNode;
+  /** Null where a shared report leaves the fares out. */
+  gross: number | null;
+  /** Whether the time card shows; a shared report may leave it out. */
+  time?: boolean;
 }) {
   return (
     <>
@@ -93,13 +97,13 @@ export function TakeHome({ takeHome, flags, onFix, estimated = flags.length > 0,
         <p className="text-subhead text-label-2">{estimated ? "Estimated take-home" : "Take-home"}</p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <span className="font-rounded text-[3rem] leading-none font-bold tracking-tight tabular-nums">{money(round(takeHome))}</span>
-          <span className="text-subhead text-label-2 tabular-nums">of {money(round(gross))}</span>
+          {gross != null ? <span className="text-subhead text-label-2 tabular-nums">of {money(round(gross))}</span> : null}
         </p>
         <Flags flags={flags} onFix={onFix} />
         <SplitBar takeHome={takeHome} car={car} costs={costs} />
       </section>
       {row}
-      <section className={(extra ? "mb-3" : "mb-7") + " flex items-center gap-4 rounded-card bg-surface px-5 py-4"} aria-label="Time">
+      {time ? <section className={(extra ? "mb-3" : "mb-7") + " flex items-center gap-4 rounded-card bg-surface px-5 py-4"} aria-label="Time">
         <Ring value={hours} of={planned} />
         <dl className="grid flex-1 grid-cols-2 gap-3">
           <div>
@@ -112,8 +116,32 @@ export function TakeHome({ takeHome, flags, onFix, estimated = flags.length > 0,
             <dd className="text-headline font-semibold tabular-nums">{hours > 0 ? money(round(takeHome / hours)) : "—"}</dd>
           </div>
         </dl>
-      </section>
+      </section> : null}
       {extra ? <section className="mb-7 overflow-hidden rounded-card bg-surface [&>*+*]:border-t [&>*+*]:border-separator/60">{extra}</section> : null}
+    </>
+  );
+}
+
+/** A shared report without costs: the fares, then the time worked, each when the report shows it. */
+export function FaresCard({ gross, hours, planned }: { gross: number | null; hours: number | null; planned: number | null }) {
+  return (
+    <>
+      {gross != null ? (
+        <section className="mb-3 rounded-card bg-surface px-5 pt-5 pb-5" aria-label="Fares">
+          <p className="text-subhead text-label-2">Fares</p>
+          <p className="mt-1 font-rounded text-[3rem] leading-none font-bold tracking-tight tabular-nums">{money(round(gross))}</p>
+        </section>
+      ) : null}
+      {hours != null ? (
+        <section className="mb-7 flex items-center gap-4 rounded-card bg-surface px-5 py-4" aria-label="Time">
+          <Ring value={hours} of={planned} />
+          <dl className="flex-1">
+            <dt className="text-footnote text-label-2">Worked</dt>
+            <dd className="text-headline font-semibold tabular-nums">{hoursLabel(hours)}</dd>
+            {planned ? <dd className="text-footnote text-label-2 tabular-nums">of {hoursLabel(planned)}</dd> : null}
+          </dl>
+        </section>
+      ) : <div className="mb-4" />}
     </>
   );
 }

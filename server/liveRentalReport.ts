@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Ledger, customerKey, onWorkDays, workDay } from "../src/features/ledger/reportModel";
-import { buildReport, customersLedger, customersRange, reportTitle, type ReportRange } from "../src/features/today/report";
+import { buildReport, customersLedger, customersRange, limitReport, reportTitle, type ReportRange } from "../src/features/today/report";
+import { EVERYTHING } from "../src/features/today/reportShows";
 import { SharedReport, snapshotOf } from "../src/features/today/sharedReportModel";
 
 const customerKeys = z.array(z.string()).min(1).max(500);
@@ -53,7 +54,24 @@ export function liveReportFrom(value: unknown, now = new Date()): SharedReport |
   const scope = savedCustomerScope(frozen, range, ledger, "customer_keys" in value ? value.customer_keys : null);
   if (scope === undefined) return frozen;
   const today = workDay(now);
-  const report = scope ? buildReport(customersRange(range), customersLedger(ledger, scope), today) : buildReport(range, ledger, today);
-  const live = SharedReport.safeParse({ ...snapshotOf(report, now), title: frozen.title, live: true });
+  const full = scope ? buildReport(customersRange(range), customersLedger(ledger, scope), today) : buildReport(range, ledger, today);
+  const report = limitReport(full, frozen.shows ?? EVERYTHING);
+  const live = SharedReport.safeParse({ ...withSentDetails(snapshotOf(report, now), frozen), title: frozen.title, live: true });
   return live.success ? live.data : frozen;
+}
+
+/**
+ * What a fresh copy may say beyond its numbers, as the link was sent: a link from before Shows gains no times, notes
+ * or payment methods, and the live read leaves notes out, so each ride keeps the note it was sent with.
+ */
+function withSentDetails(fresh: SharedReport, frozen: SharedReport): SharedReport {
+  if (!frozen.shows) {
+    const rest: SharedReport = { ...fresh };
+    delete rest.shows;
+    return { ...rest, rows: fresh.rows.map(row => ({ ...row, start: null, end: null, waiting: null, notes: null, methods: [] })) };
+  }
+  if (!frozen.shows.notes) return fresh;
+  const sent = new Map<string, (string | null)[]>();
+  for (const row of frozen.rows) if (row.kind === "ride") sent.set(row.date + "|" + row.ride, [...(sent.get(row.date + "|" + row.ride) ?? []), row.notes ?? null]);
+  return { ...fresh, rows: fresh.rows.map(row => (row.kind === "ride" ? { ...row, notes: row.notes ?? sent.get(row.date + "|" + row.ride)?.shift() ?? null } : row)) };
 }
