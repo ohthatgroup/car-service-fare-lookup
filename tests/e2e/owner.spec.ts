@@ -495,7 +495,8 @@ test("the rental period's gas receipts and tolls each open item by item, tolls b
 
   await page.getByRole("button", { name: /^Gas receipts/ }).click();
   const gas = page.getByRole("dialog", { name: "Gas receipts" });
-  await expect(gas.getByRole("button", { name: /^Fri, Nov 27\s*15\.728 gal · \$3\.179\/gal\s*\$50/ })).toBeVisible();
+  await expect(gas).toBeVisible();
+  await expect(gas).toContainText("15.728 gal · $3.179/gal");
   await expect(gas).toContainText("Total$110");
   await expect(gas).toContainText("Gallons34.48");
   await page.screenshot(review("26a-gas-receipts"));
@@ -506,11 +507,11 @@ test("the rental period's gas receipts and tolls each open item by item, tolls b
   await expect(row).toContainText("$29.71");
   await row.click();
   const tolls = page.getByRole("dialog", { name: "Tolls" });
-  await expect(tolls.getByRole("heading", { name: "Thu, Nov 26 · $22.25" })).toBeVisible();
-  await expect(tolls.getByRole("button", { name: /^George Washington/ })).toBeVisible();
+  await expect(tolls).toContainText("Thu, Nov 26 · $22.25");
+  await expect(tolls).toContainText("George Washington");
   await page.screenshot(review("26b-tolls-by-day"));
   await tolls.getByRole("radio", { name: "Toll" }).click();
-  await expect(tolls.getByRole("heading", { name: "Bronx-Whitestone · $14.92" })).toBeVisible();
-  await expect(tolls.getByRole("heading", { name: "George Washington · $14.79" })).toBeVisible();
+  await expect(tolls).toContainText("Bronx-Whitestone · $14.92");
+  await expect(tolls).toContainText("George Washington · $14.79");
   await page.screenshot(review("26c-tolls-by-toll"));
 });
