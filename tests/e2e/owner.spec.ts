@@ -348,9 +348,11 @@ test("Settings: rates change your rate, and a rental period saves its last day a
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.goto("/settings");
+  await page.screenshot(shot("15-settings"));
+  await page.getByRole("button", { name: "My costs" }).click();
 
   await expect(page.getByRole("button", { name: /Rates.*\$55\.50 an hour/ })).toBeVisible();
-  await page.screenshot(shot("15-settings"));
+  await page.screenshot(shot("15b-settings-costs"));
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
   await rates.getByLabel("Earnings an hour").fill("45");
@@ -380,6 +382,7 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
   await signInAsOwner(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
   await page.goto("/settings");
+  await page.getByRole("button", { name: "My costs" }).click();
 
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
@@ -434,13 +437,14 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ hourlyMiles: 20 }) });
 });
 
-test("an alias added in Place aliases finds the place, and a removed one stops", async ({ page }) => {
+test("an alias added in Places finds the place, and a removed one stops", async ({ page }) => {
   await mockDatabase(page, new Map(), ownerLedger());
   await signInAsOwner(page);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Place aliases" }).click();
-  const list = page.getByRole("dialog", { name: "Place aliases" });
-  await list.getByRole("searchbox", { name: "Search places" }).fill("kennedy");
+  await page.getByRole("button", { name: "Places" }).click();
+  const list = page.getByRole("dialog", { name: "Places" });
+  await page.screenshot(shot("32-places"));
+  await list.getByRole("searchbox", { name: "Search areas" }).fill("kennedy");
   await list.getByRole("button", { name: /^JFK/ }).click();
   const place = page.getByRole("dialog", { name: "JFK" });
   await expect(place.getByRole("button", { name: "Kennedy Airport" })).toBeVisible();
@@ -457,6 +461,7 @@ test("an alias added in Place aliases finds the place, and a removed one stops",
   await expect(place.getByRole("button", { name: "Kennedy Airport" })).toHaveCount(0);
 
   // Straight to the quote screen, as the tab bar does.
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -479,6 +484,7 @@ test("the mini van line takes the name set in Settings, on the quote and the sha
   await signInAsOwner(page);
   const shared = await captureShareSheet(page);
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Pricing" }).click();
   await expect(page.getByRole("button", { name: /^Mini van line\s*Minivan \/ SUV \(8 passenger\)/ })).toBeVisible();
   await page.getByRole("button", { name: /^Mini van line/ }).click();
   const sheet = page.getByRole("dialog", { name: "Mini van line" });

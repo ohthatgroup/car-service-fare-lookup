@@ -60,6 +60,7 @@ test("Dashboard opens on the period chosen in Settings", async ({ page }) => {
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Day" }).click();
   await page.getByRole("button", { name: /^Default period/ }).click();
   await page.getByRole("dialog", { name: "Default period" }).getByRole("button", { name: /^Week/ }).click();
   await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs" && JSON.stringify(write.row).includes("\"dashboardPeriod\":\"week\""))).toBe(true);

@@ -1,5 +1,5 @@
 import { supabase } from "../../lib/supabase";
-import { todayNY, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { ownPlaceAt, todayNY, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { fetchTrips } from "./aximote";
 import { isRecorded, matchDrives, tripFuelCost, type AximoteTrip, type DriveKind } from "./drives";
 import { jobEnd, jobStart, nightDays } from "./jobChoices";
@@ -126,7 +126,8 @@ export function toMatch(date: string, ledger: Ledger): { drive: DriveRow; sugges
   const ids = new Set(drives.map(drive => drive.id));
   const jobs: JobRow[] = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
   const unclassified = drives.filter(drive => drive.category === "unclassified" && drive.started_at);
-  const proposals = matchDrives(unclassified.map(asTrip), jobs, ledger.drives.filter(drive => !ids.has(drive.id)));
+  const own = (trip: AximoteTrip) => !!ownPlaceAt(ledger.settings.ownPlaces, trip.origin) || !!ownPlaceAt(ledger.settings.ownPlaces, trip.destination);
+  const proposals = matchDrives(unclassified.map(asTrip), jobs, ledger.drives.filter(drive => !ids.has(drive.id)), own);
   return drives.map(drive => {
     const proposal = proposals.find(p => p.trip.source_key === drive.id);
     // The drive back from the last ride wins over a ride logged hours later, which it can't have been the drive to.
@@ -140,8 +141,26 @@ export function toMatch(date: string, ledger: Ledger): { drive: DriveRow; sugges
       : proposal
       ? { jobId: proposal.jobId, kind: proposal.kind }
       : { jobId: drive.job_id, kind: drive.category === "unclassified" ? null : (drive.category as DriveKind) };
-    return { drive, suggested };
+    return { drive, suggested: drive.category === "unclassified" ? atOwnPlace(drive, suggested, date, ledger) : suggested };
   });
+}
+
+/**
+ * A drive to or from one of the driver's own places is never the ride itself: home to home is personal, a drive
+ * that ends there is the drive back from the last ride (personal when there was none), and one that starts there
+ * is the drive to the pickup.
+ */
+function atOwnPlace(drive: DriveRow, suggested: Choice, date: string, ledger: Ledger): Choice {
+  const places = ledger.settings.ownPlaces;
+  const from = ownPlaceAt(places, drive.origin);
+  const to = ownPlaceAt(places, drive.destination);
+  if (!from && !to) return suggested;
+  if (from && to) return { jobId: null, kind: "personal" };
+  if (to) {
+    const back = suggested.kind === "empty_return" && suggested.jobId ? suggested.jobId : returnFrom(drive, date, ledger)?.id ?? null;
+    return back ? { jobId: back, kind: "empty_return" } : { jobId: null, kind: "personal" };
+  }
+  return { jobId: suggested.jobId, kind: "pickup" };
 }
 
 /** Whether a choice says enough to save: personal, or a job and a kind. */

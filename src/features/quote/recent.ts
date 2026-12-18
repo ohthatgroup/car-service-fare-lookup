@@ -40,3 +40,10 @@ export function rememberPickedAddress(label: string): void {
   const next = [label, ...readPickedAddresses().filter(row => row.toLowerCase() !== label.toLowerCase())].slice(0, ADDRESS_LIMIT);
   try { localStorage.setItem(ADDRESSES, JSON.stringify(next)); } catch { /* private mode: a convenience */ }
 }
+
+/** Drops an address from this phone's picked list, so it stops matching while typing. */
+export function forgetPickedAddress(label: string): string[] {
+  const next = readPickedAddresses().filter(row => row.toLowerCase() !== label.toLowerCase());
+  try { localStorage.setItem(ADDRESSES, JSON.stringify(next)); } catch { /* private mode: a convenience */ }
+  return next;
+}

@@ -71,13 +71,16 @@ test("a driver's day, start to finish", async ({ page, context }) => {
 
   // 5. Change a rate in Settings; it's saved to the account.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "My costs" }).click();
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
   await rates.getByLabel("Earnings an hour").fill("45");
   await rates.getByRole("button", { name: "Done" }).click();
   await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs")).toBe(true);
 
-  // 6. Undo a community price from Settings, after the phone's confirmation.
+  // 6. Undo a community price from Settings > Pricing, after the phone's confirmation.
+  await page.getByRole("dialog", { name: "My costs" }).getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Pricing" }).click();
   page.once("dialog", dialog => void dialog.accept());
   await page.getByRole("button", { name: /Monsey → Upstate Camp/ }).click();
   await expect.poll(() => community.map(entry => entry.path)).toEqual(["fl_undo_community"]);

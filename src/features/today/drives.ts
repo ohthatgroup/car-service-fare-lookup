@@ -38,7 +38,7 @@ export function isRecorded(trip: AximoteTrip, drives: readonly DriveRow[]): bool
  * ones before it were the drive to the pickup, and anything after it the passenger too (more stops).
  * Drives after the last job wait for the driver to say what they were.
  */
-export function matchDrives(trips: readonly AximoteTrip[], jobs: readonly JobRow[], drives: readonly DriveRow[]): Proposal[] {
+export function matchDrives(trips: readonly AximoteTrip[], jobs: readonly JobRow[], drives: readonly DriveRow[], ownPlace: (trip: AximoteTrip) => boolean = () => false): Proposal[] {
   const sorted = [...trips].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
   const logged = jobs
     .filter(job => job.status === "completed" && job.created_at)
@@ -54,7 +54,9 @@ export function matchDrives(trips: readonly AximoteTrip[], jobs: readonly JobRow
     if (job) groups.set(job.id, [...(groups.get(job.id) ?? []), trip]);
   }
   for (const group of groups.values()) {
-    const longest = group.reduce((best, trip) => ((trip.distance_mi ?? 0) > (best.distance_mi ?? 0) ? trip : best));
+    // A drive to or from the driver's own place never carried the passenger, however long.
+    const riders = group.filter(trip => !ownPlace(trip));
+    const longest = (riders.length ? riders : group).reduce((best, trip) => ((trip.distance_mi ?? 0) > (best.distance_mi ?? 0) ? trip : best));
     const at = group.indexOf(longest);
     group.forEach((trip, index) => {
       const proposal = proposals.get(trip);

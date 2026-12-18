@@ -9,7 +9,7 @@ import { captureShareSheet, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDataba
 
 const settings = {
   monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6, dailyHours: 8, weeklyHours: 45,
-  operatingZones: ["Williamsburg"], allFareSheetZones: true, aliases: { Boro: "Borough Park" }, vehicle: { name: "Suburban LT" },
+  operatingZones: ["Williamsburg"], allFareSheetZones: true, ownPlaces: [{ id: "h", name: "Home", address: "1300 50th St, Brooklyn, NY 11219", start: true }], aliases: { Boro: "Borough Park" }, vehicle: { name: "Suburban LT" },
 };
 
 function ledger(extra: Record<string, unknown> = {}): Ledger {
@@ -74,8 +74,9 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
       await snap(page, "41-driver-today");
       await page.getByRole("tab", { name: "Settings" }).click();
-      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await snap(page, "42-driver-settings", true);
+      await page.getByRole("button", { name: "Connections" }).click();
+      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await page.getByRole("button", { name: /^Aximote/ }).click();
       await expect(page.getByRole("dialog", { name: "Aximote" })).toBeVisible();
       await snap(page, "43-driver-connect-aximote");
@@ -953,11 +954,11 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       await page.goto("/settings");
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await snap(page, "40-settings");
-      await snap(page, "40-settings-full", true);
-      for (const [row, dialog, name] of [[/^Rates/, "Rates", "41-rates"], [/^Where you work/, "Where you work", "42-zones"], [/^Vehicle/, "Vehicle", "43-vehicle"], [/^Add rental period/, "New rental period", "44-rental"], [/^Aximote/, "Aximote", "45-owner-aximote"]] as const) {
+      for (const [group, row, dialog, name] of [["My costs", /^Rates/, "Rates", "41-rates"], ["Places", /^Home/, "Home", "42-own-place"], ["Sharing", /^Vehicle/, "Vehicle", "43-vehicle"], ["My costs", /^Add rental period/, "New rental period", "44-rental"], ["Connections", /^Aximote/, "Aximote", "45-owner-aximote"]] as const) {
         await page.goto("/settings");
+        await page.getByRole("button", { name: group, exact: true }).click();
+        await snap(page, name + "-group");
         await page.getByRole("button", { name: row }).click();
         await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();
         await snap(page, name);

@@ -62,3 +62,33 @@ export function useGoogleKey() {
     },
   };
 }
+
+/** A place the app keeps by Google's id: a fare-sheet place's pin, or an address picked from Google. */
+export const KeptPlace = z.object({ key: z.string(), label: z.string(), address: z.string().nullable(), kind: z.enum(["sheet", "picked"]) });
+export type KeptPlace = z.infer<typeof KeptPlace>;
+
+/** For the owner: every kept place, read without asking Google; forget drops a picked address that leads to the wrong spot. */
+export function useKeptPlaces() {
+  const account = useAccount();
+  const owner = account.status === "signedIn" && isOwner(account.userId);
+  const queryClient = useQueryClient();
+  const list = useQuery({
+    queryKey: ["kept-places"],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke<unknown>("places", { body: { kind: "list" } });
+      if (error) throw new Error("Couldn’t load addresses");
+      const parsed = z.object({ places: z.array(KeptPlace) }).safeParse(data);
+      return parsed.success ? parsed.data.places : [];
+    },
+    enabled: owner,
+    staleTime: 5 * 60_000,
+  });
+  return {
+    places: list.data ?? [],
+    forget: async (key: string) => {
+      const { error } = await supabase.functions.invoke("places", { body: { kind: "forget", key } });
+      if (error) throw new Error("Couldn’t remove it. Try again.");
+      await queryClient.invalidateQueries({ queryKey: ["kept-places"] });
+    },
+  };
+}

@@ -28,6 +28,13 @@ export const CalcSettings = z
     minivanDefault: z.boolean().optional().catch(undefined),
     /** The mini van line's name on quotes and shared fares; the built-in name when unset or blank. */
     minivanLabel: z.string().max(60).optional().catch(undefined),
+    /** The driver's own places (home, a base): drives to and from them are never a ride, and rides and runs start and end at the marked one. */
+    ownPlaces: z.array(z.object({
+      id: z.string(),
+      name: z.string().max(40),
+      address: z.string().max(250),
+      start: z.boolean().optional().catch(undefined),
+    })).optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();

@@ -11,3 +11,4 @@ export { customerKey, customerNames, matchingCustomers, savedCustomer, tidyCusto
 export { patchSettings, saveSettings, type SaveResult } from "./deviceSettings";
 export { useSaveSettings } from "./useSettings";
 export { actualsArgs, DAY_COST, dayCostRow, edits, useLedgerEdit, type Actuals, type DayCost, type DriveChange } from "./edits";
+export { ownPlaceAt, startPlace, streetKey, type OwnPlace } from "./ownPlaces";
