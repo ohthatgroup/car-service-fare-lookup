@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Report } from "./report";
 import { ShowsSchema } from "./reportShows";
+import { ReportView } from "./reportView";
 
 const amount = z.number().finite();
 const text = (max: number) => z.string().max(max);
@@ -72,3 +73,7 @@ export const REPORT_CODE = /^[a-f0-9]{32}$/;
 export function reportLinkFor(origin: string, code: string): string {
   return origin + "/r/" + code;
 }
+
+/** What a link can hold: a whole report (version 1), or a report as picked under Shows (version 2). */
+export const StoredReport = z.union([SharedReport, ReportView]);
+export type StoredReport = z.infer<typeof StoredReport>;

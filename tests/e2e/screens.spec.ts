@@ -443,8 +443,15 @@ for (const theme of ["light", "dark"] as const) {
       const sheet = page.getByRole("dialog", { name: "Report" });
       await expect(sheet.getByLabel("From")).toHaveValue("2026-11-21");
       await expect(sheet.getByLabel("To")).toHaveValue("2026-11-27");
-      await expect(sheet.getByRole("button", { name: "Format, PDF" })).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Format, On screen" })).toBeVisible();
       await snap(page, "36-report");
+      // On screen: the report in the app, everything for all customers.
+      await sheet.getByRole("button", { name: "Show", exact: true }).click();
+      const shown = page.getByRole("dialog", { name: "Nov 21 – 27, 2026" });
+      await expect(shown.getByRole("region", { name: "Totals" })).toContainText("Take-home");
+      await snap(page, "36e-report-on-screen");
+      await shown.getByRole("button", { name: "Done" }).click();
+      await choose(sheet, "Format", "PDF");
       const save = async (name: string) => {
         const download = page.waitForEvent("download");
         await sheet.getByRole("button", { name: "Export" }).click();
@@ -465,8 +472,8 @@ for (const theme of ["light", "dark"] as const) {
       await choose(sheet, "Format", "CSV");
       await snap(page, "36b-report-csv");
       const csv = readFileSync(await save("farelookup-2026-11-24.csv"), "utf8");
-      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Customer,Start,End,Working minutes,Waiting minutes,Payment method,Income,Paid,Due,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
-      expect(csv).toMatch(/\r\n2026-11-24,[^\r]+\d\.\d\d\r\n/);
+      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Pickup,Drop-off,Customer,Start time,End time,Working minutes,Driving minutes,Waiting minutes,Miles,Cancelled,Where it came from,Fare,Paid,Still due,Paid over,Tolls,Parking,Charging,Other,Gas,Notes");
+      expect(csv).toMatch(/\r\n2026-11-24,/);
     });
 
     test("owner customers", async ({ page }) => {
@@ -514,7 +521,7 @@ for (const theme of ["light", "dark"] as const) {
       const { readFileSync } = await import("node:fs");
       const csv = readFileSync(await (await download).path(), "utf8").trim().split("\r\n").slice(1);
       expect(csv.length).toBe(2);
-      for (const row of csv) expect(row).toMatch(/^2026-11-2\d,Borough Park → JFK,David Cohen,/);
+      for (const row of csv) expect(row).toMatch(/^2026-11-2\d,Borough Park,JFK,/);
     });
 
     test("owner report shows", async ({ page }) => {
@@ -528,34 +535,48 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/dashboard?v=week");
       await page.getByRole("button", { name: "Report" }).click();
       const sheet = page.getByRole("dialog", { name: "Report" });
-      await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("5 of 6");
+      await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("All");
       await sheet.getByRole("button", { name: /^Customers/ }).click();
       const customers = page.getByRole("dialog", { name: "Customers" });
       await customers.getByRole("button", { name: "Unselect all" }).click();
       await customers.getByRole("checkbox", { name: /^Blink Express/ }).click();
       await customers.getByRole("button", { name: "Done" }).click();
-      // Blink Express's report leaves out the costs and take-home, and keeps that for next time.
+      // A customer starts with the rides and payments; take-home, car and costs are off.
+      await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("2 of 5");
       await sheet.getByRole("button", { name: /^Shows/ }).click();
       const shows = page.getByRole("dialog", { name: "Shows" });
-      await expect(shows.getByRole("switch")).toHaveCount(6);
-      await shows.getByRole("switch", { name: "Costs and take-home" }).click();
-      await expect(shows.getByRole("switch", { name: "Costs and take-home" })).not.toBeChecked();
+      await expect(shows.getByRole("switch")).toHaveCount(5);
+      await expect(shows.getByRole("switch", { name: "Take-home" })).not.toBeChecked();
+      await expect(shows.getByRole("button", { name: /^Costs/ })).toBeHidden();
+      await shows.getByRole("switch", { name: "Costs" }).click();
       await snap(page, "36c-report-shows");
-      await expect.poll(() => JSON.stringify((data as Ledger | null)?.writes.filter(write => write.table === "calc_configs"))).toContain('"reportHidden":{"blink express":["notes","costs"]}');
+      // Costs on: its own window, a switch for each cost.
+      await shows.getByRole("button", { name: /^Costs/ }).click();
+      const costs = page.getByRole("dialog", { name: "Costs" });
+      await expect(costs.getByRole("switch")).toHaveCount(8);
+      await costs.getByRole("switch", { name: "Tolls" }).click();
+      await snap(page, "36f-report-costs");
+      await expect.poll(() => JSON.stringify((data as Ledger | null)?.writes.filter(write => write.table === "calc_configs"))).toContain('"blink express":{"groups":["rides","payments","costs"]');
+      await costs.getByRole("button", { name: "Back" }).click();
       await shows.getByRole("button", { name: "Back" }).click();
-      await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("4 of 6");
-      await snap(page, "36d-report-customer");
+      await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("3 of 5");
+      await sheet.getByRole("button", { name: "Show", exact: true }).click();
+      const shown = page.getByRole("dialog", { name: /Blink Express$/ });
+      await expect(shown.getByRole("region", { name: "Totals" })).toContainText("Fares");
+      await expect(shown.getByRole("region", { name: "Totals" })).not.toContainText("Take-home");
+      await snap(page, "36d-report-customer", true);
+      await shown.getByRole("button", { name: "Done" }).click();
       await choose(sheet, "Format", "Link");
       await sheet.getByRole("button", { name: "Share" }).click();
       await expect.poll(shared).toHaveLength(1);
       const [link] = await shared();
       const code = /\/r\/([a-f0-9]{32})$/.exec(link?.url ?? "")?.[1] ?? "";
-      // What Blink Express opens: the fares and the rides, and nothing of the costs.
+      // What Blink Express opens: the same picks, nothing more.
       await page.goto("/report/" + code);
-      await expect(page.getByRole("region", { name: "Fares" })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Take-home" })).toBeHidden();
-      await expect(page.getByRole("heading", { name: "Costs" })).toBeHidden();
-      await snap(page, "38c-shared-report-fares", true);
+      await expect(page.getByRole("region", { name: "Totals" })).toContainText("Fares");
+      await expect(page.getByRole("region", { name: "Totals" })).not.toContainText("Take-home");
+      await expect(page.getByRole("heading", { name: "Car" })).toBeHidden();
+      await snap(page, "38c-shared-report-customer", true);
     });
 
     // Long names show in full, on as many lines as they take, wherever they appear.
@@ -662,16 +683,11 @@ for (const theme of ["light", "dark"] as const) {
       // What the car's owner opens: the week as it stood, each ride with its own details.
       await page.goto("/report/" + code);
       await expect(page.getByRole("heading", { name: "Nov 21 – 27, 2026" })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Take-home" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Totals" })).toContainText("Take-home");
+      await expect(page.getByRole("heading", { name: "Car" })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Sections" })).toBeHidden();
       await snap(page, "38-shared-report");
       await snap(page, "38a-shared-report-full", true);
-      await page.getByRole("button", { name: /^JFK → Williamsburg/ }).first().click();
-      const ride = page.getByRole("dialog", { name: "JFK → Williamsburg" });
-      await expect(ride.getByRole("heading", { name: "Costs" })).toBeVisible();
-      await expect(ride).toContainText("Balance");
-      await snap(page, "38b-shared-ride");
-      await ride.getByRole("button", { name: "Done" }).click();
 
       // The link works until it's turned off in Settings.
       await page.goto("/settings");

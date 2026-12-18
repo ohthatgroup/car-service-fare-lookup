@@ -40,7 +40,7 @@ export function PaymentEditSheet({ payment, userId, today, onClose }: { payment:
   );
 }
 
-const COST_TITLE: Record<string, string> = { toll: "Toll", parking: "Parking", other: "Cost" };
+const COST_TITLE: Record<string, string> = { toll: "Toll", parking: "Parking", charging: "Charging", other: "Cost" };
 
 /** A toll, parking, other cost or rental payment: its amount, and for tolls and parking the jobs it was for. */
 export function CostEditSheet({ expense, ledger, userId, today, onClose }: { expense: ExpenseRow; ledger: Ledger; userId: string; today: string; onClose: () => void }) {

@@ -62,8 +62,8 @@ export type Report = {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const sum = <T,>(rows: readonly T[], value: (row: T) => number | null | undefined) => rows.reduce((total, row) => total + (Number(value(row)) || 0), 0);
-const CATEGORY: Record<string, string> = { toll: "Toll", parking: "Parking", fuel: "Gas", other: "Other" };
-const PLURAL: Record<string, string> = { Toll: "Tolls", Parking: "Parking", Gas: "Gas", Other: "Other" };
+const CATEGORY: Record<string, string> = { toll: "Toll", parking: "Parking", charging: "Charging", fuel: "Gas", other: "Other" };
+const PLURAL: Record<string, string> = { Toll: "Tolls", Parking: "Parking", Charging: "Charging", Gas: "Gas", Other: "Other" };
 
 /** The first day anything counts, for an all-time report's dates: by the day, the car costs from its rental's first day. */
 export function firstDate(ledger: Ledger, today: string): string {

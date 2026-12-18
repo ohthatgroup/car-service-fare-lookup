@@ -5,7 +5,7 @@ import type { DriveRow, ExpenseRow, JobRow, Ledger } from "../ledger/reportModel
 import { expenseJobIds } from "./reportFields";
 import { jobCarRate, jobDrives, MANUAL_FUEL, RENTAL_PAYMENT } from "./totals";
 
-export const COST_LABEL: Record<string, string> = { toll: "Toll", parking: "Parking", other: "Other" };
+export const COST_LABEL: Record<string, string> = { toll: "Toll", parking: "Parking", charging: "Charging", other: "Other" };
 
 export type CostLine = { expense: ExpenseRow; label: string; amount: number; jobs: number };
 

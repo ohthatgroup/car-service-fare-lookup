@@ -4,8 +4,9 @@ import type { Database } from "../../lib/database.types";
 import { useAccount } from "../account";
 import type { Report } from "./report";
 
-import { REPORT_CODE, SharedReport, reportLinkFor, snapshotOf } from "./sharedReportModel";
-export { REPORT_CODE, SharedReport, reportLinkFor, snapshotOf, type SharedRow } from "./sharedReportModel";
+import { REPORT_CODE, SharedReport, StoredReport, reportLinkFor, snapshotOf } from "./sharedReportModel";
+import { ReportView } from "./reportView";
+export { REPORT_CODE, SharedReport, StoredReport, reportLinkFor, snapshotOf, type SharedRow } from "./sharedReportModel";
 
 export type ReportShareResult = "shared" | "copied" | "cancelled";
 
@@ -15,15 +16,26 @@ export type ReportShareResult = "shared" | "copied" | "cancelled";
  * can't be saved, since the link would lead nowhere.
  */
 export async function shareReport(report: Report, origin = window.location.origin, customerKeys: readonly string[] | null = null): Promise<ReportShareResult> {
-  if (!navigator.onLine) throw new Error("No signal. Try again.");
   // Checked as the link's page will read it, so a link never goes out to a page that can't show it.
   const snapshot = SharedReport.safeParse(snapshotOf(report));
   if (!snapshot.success) throw new Error("This report is too long for a link. Pick fewer days.");
+  return shareSnapshot(snapshot.data, origin, customerKeys);
+}
+
+/** A report as picked, shared the same way. */
+export async function shareView(view: ReportView, origin = window.location.origin, customerKeys: readonly string[] | null = null): Promise<ReportShareResult> {
+  const snapshot = ReportView.safeParse(view);
+  if (!snapshot.success) throw new Error("This report is too long for a link. Pick fewer days.");
+  return shareSnapshot(snapshot.data, origin, customerKeys);
+}
+
+async function shareSnapshot(snapshot: StoredReport, origin: string, customerKeys: readonly string[] | null): Promise<ReportShareResult> {
+  if (!navigator.onLine) throw new Error("No signal. Try again.");
   const code = crypto.randomUUID().replaceAll("-", "");
   const url = reportLinkFor(origin, code);
-  const saved = saveReport(code, snapshot.data, customerKeys);
+  const saved = saveReport(code, snapshot, customerKeys);
   if (navigator.share) {
-    const opened = navigator.share({ title: report.title, url }).then(
+    const opened = navigator.share({ title: snapshot.title, url }).then(
       () => "shared" as const,
       (error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return "cancelled" as const;
@@ -40,7 +52,7 @@ export async function shareReport(report: Report, origin = window.location.origi
   return "copied";
 }
 
-async function saveReport(code: string, snapshot: SharedReport, customerKeys: readonly string[] | null): Promise<void> {
+async function saveReport(code: string, snapshot: StoredReport, customerKeys: readonly string[] | null): Promise<void> {
   // Keys live next to the snapshot, never inside it: the old public RPC can read only the snapshot.
   const row: Database["public"]["Tables"]["fl2_report_shares"]["Insert"] = {
     code, title: snapshot.title, snapshot, ...(customerKeys?.length ? { live_customer_keys: [...customerKeys] } : {}),
@@ -50,7 +62,7 @@ async function saveReport(code: string, snapshot: SharedReport, customerKeys: re
 }
 
 /** The scoped report behind a link, or null once its owner turns it off. */
-export async function fetchSharedReport(code: string): Promise<SharedReport | null> {
+export async function fetchSharedReport(code: string): Promise<StoredReport | null> {
   if (!REPORT_CODE.test(code)) return null;
   // Vite's standalone development server has no Vercel functions; it can still show the saved snapshot.
   const data: unknown = await (async () => {
@@ -65,7 +77,7 @@ export async function fetchSharedReport(code: string): Promise<SharedReport | nu
     if (!response.ok) throw new Error("Couldn’t load this report.");
     return await response.json() as unknown;
   })();
-  const report = SharedReport.safeParse(data);
+  const report = StoredReport.safeParse(data);
   return report.success ? report.data : null;
 }
 
