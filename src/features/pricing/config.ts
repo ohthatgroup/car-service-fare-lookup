@@ -28,6 +28,12 @@ export const PricingConfig = z.object({
   tollPass: z.enum(["ezpass", "none"]).catch("ezpass"),
   /** The drive out to the pickup and back from the drop-off, when either is away from your base: dollars a mile. */
   drivePerMile: z.number().nonnegative().nullable().catch(null),
+  /** A shared fare offers its rider Get your own quote. */
+  quoteButton: z.boolean().catch(true),
+  /** Where About's Message row goes: a WhatsApp, text or web link; the built-in one when unset. */
+  contactLink: z.string().url().max(200).nullable().catch(null),
+  /** The line under a shared fare's title in a link preview. */
+  previewText: z.string().min(1).max(120).catch("Car service fare — tap to open the live quote."),
 });
 export type PricingConfig = z.infer<typeof PricingConfig>;
 

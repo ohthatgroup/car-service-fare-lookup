@@ -21,6 +21,7 @@ import { VehicleSheet } from "./VehicleSheet";
 import { MinivanLabelSheet } from "./MinivanLabelSheet";
 import { PricingSheet } from "./PricingSheet";
 import { RidesSheet } from "./RidesSheet";
+import { SharingSheet } from "./SharingSheet";
 
 /** The groups Settings opens into, one row each. */
 type Group = "pricing" | "costs" | "places" | "day" | "rides" | "sharing" | "connections";
@@ -103,12 +104,8 @@ export function SettingsScreen() {
         </Section>
       ))}
       {owner ? <RidesSheet open={group === "rides"} onClose={() => setGroup(null)} settings={settings} onSave={patch => saved(patch)} onProblem={setNote} /> : null}
-      {groupSheet("sharing", "Sharing", (
-        <Section>
-          <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />
-          {linkCount ? <Row label="Report links" detail={linkCount} onClick={() => show("reportLinks")} /> : null}
-        </Section>
-      ))}
+      <SharingSheet open={group === "sharing"} onClose={() => setGroup(null)} owner={owner} settings={settings} links={linkCount}
+        onVehicle={() => show("vehicle")} onLinks={() => show("reportLinks")} onSave={patch => saved(patch)} />
       {groupSheet("connections", "Connections", (
         <Section>
           <Row label="Google key" detail={googleKey.checked ? (googleKey.saved ? "Connected" : "Add") : undefined} onClick={() => show("google")} />

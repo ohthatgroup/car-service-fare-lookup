@@ -125,7 +125,8 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
   const match = zoneBase ? null : catalog.findFare(from, to);
   const priced = zoneBase ? catalog.resolvePlace(zoneOther ?? "") === zoneBase : !!match;
   // The driver's own price, waiting and extras stay with this route until the stops change.
-  const [adjust, setAdjust] = useState<Adjustments>(NO_ADJUSTMENTS);
+  const breakdownOnLinks = useLedger().data?.settings.breakdownOnLinks ?? false;
+  const [adjust, setAdjust] = useState<Adjustments>(() => ({ ...NO_ADJUSTMENTS, shareBreakdown: breakdownOnLinks }));
 
   useEffect(() => {
     if (priced) rememberRoute({ from, to });

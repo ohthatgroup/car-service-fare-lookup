@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pricingNow } from "../pricing";
 import { money } from "../../lib/money";
 import { Glass, Info, Row, Screen, Section, Wordmark } from "../../ui";
 import { useCatalog } from "../fares";
@@ -36,9 +37,11 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
       {fare ? (
         <>
           <FareCard fare={fare} />
-          <Section>
-            <Row label="Get your own quote" tint onClick={() => onOwnQuote(ownQuoteRoute(fare))} />
-          </Section>
+          {pricingNow().quoteButton ? (
+            <Section>
+              <Row label="Get your own quote" tint onClick={() => onOwnQuote(ownQuoteRoute(fare))} />
+            </Section>
+          ) : null}
         </>
       ) : lookup.isError || (!code && !inline) ? (
         <Section footer={lookup.error?.message ?? "This fare link isn’t complete."}>

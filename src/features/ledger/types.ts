@@ -43,6 +43,13 @@ export const CalcSettings = z
     failureReasons: z.array(z.string().min(1).max(60)).max(10).optional().catch(undefined),
     /** Whether Not delivered starts with Try again at the end on; on when unset. */
     retryAtEnd: z.boolean().optional().catch(undefined),
+    /** New quotes start with Breakdown on link on; off when unset. */
+    breakdownOnLinks: z.boolean().optional().catch(undefined),
+    /** The name at the top of report and run PDFs; FareLookup when unset or blank. */
+    businessName: z.string().max(60).optional().catch(undefined),
+    /** Whether a run link shows each stop's photo and note; both shown when unset. */
+    runLinkPhotos: z.boolean().optional().catch(undefined),
+    runLinkNotes: z.boolean().optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();

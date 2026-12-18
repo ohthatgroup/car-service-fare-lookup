@@ -48,7 +48,7 @@ export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => vo
       <Section header="About this app">
         <Row label="Made by" detail="Shimmy Landau" />
         <Row label="View on GitHub" onClick={() => go(SOURCE_URL)} />
-        <Row label="Message Shimmy" onClick={() => go(CONTACT_WHATSAPP)} />
+        <Row label="Message Shimmy" onClick={() => go(pricing.contactLink ?? CONTACT_WHATSAPP)} />
       </Section>
     </Sheet>
   );

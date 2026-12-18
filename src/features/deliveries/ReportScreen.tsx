@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Glass, ChevronLeft, MoreMenu, Row, Section, Sheet } from "../../ui";
+import { useLedger } from "../ledger";
 import { tally, type Marks, type Run } from "./plan";
 import { reportCsv } from "./report";
 import { ReportBody } from "./ReportBody";
@@ -30,6 +31,7 @@ async function deliver(file: File) {
 export function ReportScreen({ run, marks, onBack, onFinish, onRestart, ready = true }: {
   run: Run; marks: Marks; onBack: () => void; onFinish?: () => void; onRestart?: () => void; ready?: boolean;
 }) {
+  const businessName = useLedger().data?.settings.businessName?.trim() || undefined;
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -45,7 +47,7 @@ export function ReportScreen({ run, marks, onBack, onFinish, onRestart, ready = 
   const shareCsv = () => void deliver(new File([reportCsv(run.plan, marks)], fileName + ".csv", { type: "text/csv" }));
   const sharePdf = () => {
     setProblem(null);
-    import("./reportPdf").then(({ reportPdf }) => reportPdf(title, run.plan, marks, photos))
+    import("./reportPdf").then(({ reportPdf }) => reportPdf(title, run.plan, marks, photos, businessName))
       .then(bytes => deliver(new File([bytes as BlobPart], fileName + ".pdf", { type: "application/pdf" })))
       .catch((error: unknown) => setProblem(error instanceof Error ? error.message : "The PDF didn't make."));
   };
