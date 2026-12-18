@@ -117,7 +117,12 @@ export function PickerRow<T extends string>({ label, value, options, onChange }:
   const place = (event: MouseEvent<HTMLButtonElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (!menu.current) return;
-    menu.current.style.top = box.bottom + 4 + "px";
+    // Under the row, or over it when the row sits too low for the choices to fit below.
+    const height = options.length * 45 + 2;
+    const below = box.bottom + 4 + height <= window.innerHeight - 8;
+    menu.current.style.top = below ? box.bottom + 4 + "px" : "auto";
+    menu.current.style.bottom = below ? "auto" : window.innerHeight - box.top + 4 + "px";
+    menu.current.style.transformOrigin = below ? "top right" : "bottom right";
     menu.current.style.right = Math.max(8, window.innerWidth - box.right + 8) + "px";
   };
   return (
