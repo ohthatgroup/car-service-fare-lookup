@@ -90,15 +90,15 @@ export function lineLabel(label: string): string {
 /**
  * The text a share carries alongside the link, so the rider sees the price and the car in the
  * message itself, not just a link. First line: the amount. Second line: the car — the owner's
- * vehicle name, and Minivan / SUV when the fare is a minivan fare. Nothing else: the route and
+ * vehicle name, and the mini van line's name (the driver's own, if set) when the fare is a minivan fare. Nothing else: the route and
  * the rest of the fare ride on the link itself.
  */
-export function shareTextFor(fare: PublicFare): string {
+export function shareTextFor(fare: PublicFare, minivanLabel?: string | null): string {
   const car: string[] = [];
   if (fare.vehicle?.name) car.push(fare.vehicle.name);
-  if ((fare.lines ?? []).some(line => lineLabel(line.label) === "Minivan / SUV (8 passenger)")) {
-    car.push("Minivan / SUV (8 passenger)");
-  }
+  const own = minivanLabel?.trim();
+  const van = (fare.lines ?? []).find(line => lineLabel(line.label) === "Minivan / SUV (8 passenger)" || (!!own && line.label === own));
+  if (van) car.push(lineLabel(van.label));
   return car.length > 0 ? `${fare.amount}\n${car.join(" · ")}` : fare.amount;
 }
 

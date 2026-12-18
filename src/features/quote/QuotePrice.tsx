@@ -2,9 +2,10 @@ import { useState, type ReactNode } from "react";
 import { money, plainPrice } from "../../lib/money";
 import { PullDown, Section, SwitchRow, type MenuItem } from "../../ui";
 import { useAccount } from "../account";
+import { useLedger } from "../ledger";
 import { useSaveRoutePrice, type PriceKind } from "../prices";
 import type { Catalog, FareMatch } from "../fares";
-import { extrasLines, MINIVAN, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
+import { extrasLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
 import { formulaRows, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AddOns } from "./AddOns";
@@ -63,7 +64,8 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
   // A route from a base takes that base's rules; any other takes the first base's, so the minivan addition is there on every trip.
   const rule = catalog.rulesByBase.get(match.fare.from_place) ?? catalog.rulesByBase.values().next().value;
   const options = sheetOptions(match, rule, trip);
-  const quote = sheetQuote({ match, trip, minivan, airport: false, customPrice: adjust.customPrice, extras: adjust.extras }, rule);
+  const minivanLabel = useLedger().data?.settings.minivanLabel;
+  const quote = sheetQuote({ match, trip, minivan, minivanLabel, airport: false, customPrice: adjust.customPrice, extras: adjust.extras }, rule);
   const listPrice = plainPrice(round ? match.fare.round_trip : match.fare.price);
 
   // The owner's own rate, one tap away in More. Stays with this route until the stops change.
@@ -90,7 +92,7 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
   const caption = [label, round ? "Return" : "One way", perHour != null ? money(perHour) + "/hr" : null].filter(Boolean).join(" · ");
   // Back to the price this one replaced, or the route's other price: what the quote comes to with it, add-ons and all.
   const totalWith = (with_: FareMatch) => {
-    const other = sheetQuote({ match: with_, trip, minivan, airport: false, customPrice: null, extras: adjust.extras }, rule);
+    const other = sheetQuote({ match: with_, trip, minivan, minivanLabel, airport: false, customPrice: null, extras: adjust.extras }, rule);
     return other.complex ? "" : money(other.total);
   };
   // Gray rows under the price, one for each other price this quote can use: the one a typed price or your rate
@@ -136,20 +138,20 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
   // The calculated price's formula, part by part, to show on the link with the rest of the breakdown.
   const formula = formulaRows(basis, round);
   const canShowBreakdown = lines.length > 1 || formula != null;
-  // The larger vehicle's switch, with what it adds to this quote's price as quoted.
-  const withVan = options.minivan && !rating ? sheetQuote({ match, trip, minivan: true, airport: false, customPrice: adjust.customPrice, extras: adjust.extras }, rule) : null;
-  const vanAmount = withVan?.lines.find(line => line.label === MINIVAN)?.amount ?? null;
-
-  // The More menu, in groups: your rate's miles and time, then removing a saved price.
+  // The More menu, in groups: your rate's miles and time, then this quote's options, then removing a saved price.
+  const minivanAdd = options.minivan ? miniVanAddition(plainPrice(match.fare.price), rule, trip) : null;
   // Your rate itself is a row under the price; changing its miles and time stays a tap away here.
   const rateItems: MenuItem[] = [
     ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: () => { setRateEdits(count => count + 1); setEditingRate(true); } }] : []),
+  ];
+  const quoteItems: MenuItem[] = [
+    ...(minivanAdd != null ? [{ label: "Mini van", detail: "+" + money(minivanAdd), checked: minivan, onSelect: () => onMinivan(!minivan) }] : []),
   ];
   const removeItems: MenuItem[] = [
     ...(signedIn && source === "mine" ? [{ label: "Remove my price", danger: true, onSelect: () => remove("mine") }] : []),
     ...(owner && source === "base" ? [{ label: "Remove base price", danger: true, onSelect: () => remove("base") }] : []),
   ];
-  const more = [rateItems, removeItems].flatMap(group => group.map((item, index) => ({ ...item, group: index === 0 })));
+  const more = [rateItems, quoteItems, removeItems].flatMap(group => group.map((item, index) => ({ ...item, group: index === 0 })));
 
   return (
     <>
@@ -186,8 +188,7 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
         {match.fare.note ? <p className="mt-3 text-footnote text-label-2">{match.fare.note}</p> : null}
       </section>
       {removeFailed ? <p role="alert" className="px-4 pb-3 text-footnote text-red">Your price wasn’t removed. Try again.</p> : null}
-      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }}
-        minivan={vanAmount != null ? { amount: vanAmount, checked: minivan, onChange: onMinivan } : undefined} />
+      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }} />
       {canShowBreakdown ? (
         <Section>
           <SwitchRow label="Breakdown on link" checked={adjust.shareBreakdown} onChange={shareBreakdown => onAdjust({ ...adjust, shareBreakdown })} />

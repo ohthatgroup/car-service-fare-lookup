@@ -5,7 +5,7 @@ import { AccountSection, useAccount } from "../account";
 import { CommunityChanges } from "../community";
 import { useCatalog, useGoogleKey } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
-import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
+import { calcRates, MINIVAN, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
 import { useAximote, useReportLinks } from "../today";
 import { useRunLinks } from "../deliveries";
@@ -19,8 +19,9 @@ import { RentalSheet } from "./RentalSheet";
 import { DashboardSheet, PERIOD_LABELS } from "./DashboardSheet";
 import { ReportLinksSheet } from "./ReportLinksSheet";
 import { VehicleSheet } from "./VehicleSheet";
+import { MinivanLabelSheet } from "./MinivanLabelSheet";
 
-type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote" | "google" | "reportLinks" | "dashboard"; rental?: RentalRow | null; key: number } | null;
+type Open = { sheet: "rates" | "zones" | "aliases" | "vehicle" | "rental" | "aximote" | "google" | "reportLinks" | "dashboard" | "minivanLabel"; rental?: RentalRow | null; key: number } | null;
 
 /** A driver's own settings: costs and plan, where they work, rental periods, drives, the vehicle and the names that find each place. */
 export function SettingsScreen() {
@@ -62,6 +63,7 @@ export function SettingsScreen() {
       </Section>
       <Section header="Quote">
         <SwitchRow label="Mini van" checked={settings.minivanDefault ?? true} onChange={minivanDefault => void saved({ minivanDefault })} />
+        <Row label="Mini van line" subtitle={settings.minivanLabel?.trim() || MINIVAN} onClick={() => show("minivanLabel")} />
         <Row label="Google key" detail={googleKey.checked ? (googleKey.saved ? "Connected" : "Add") : undefined} onClick={() => show("google")} />
       </Section>
       <Section header="Dashboard">
@@ -97,6 +99,7 @@ export function SettingsScreen() {
       {open?.sheet === "vehicle" ? <VehicleSheet key={open.key} open onClose={close} settings={settings} onSave={vehicle => saved({ vehicle })} /> : null}
       {open?.sheet === "reportLinks" ? <ReportLinksSheet key={open.key} open onClose={close} /> : null}
       {open?.sheet === "dashboard" ? <DashboardSheet key={open.key} open onClose={close} value={settings.dashboardPeriod ?? "day"} onSave={dashboardPeriod => saved({ dashboardPeriod })} /> : null}
+      {open?.sheet === "minivanLabel" ? <MinivanLabelSheet key={open.key} open onClose={close} value={settings.minivanLabel} onSave={minivanLabel => saved({ minivanLabel })} /> : null}
       {open?.sheet === "google" ? <GoogleKeySheet key={open.key} open onClose={close} /> : null}
       {open?.sheet === "aximote" ? <AximoteSheet key={open.key} open onClose={close} saved={aximote.saved} /> : null}
       {open?.sheet === "rental" ? <RentalSheet key={open.key} open onClose={close} rental={open.rental ?? null} ledger={data} userId={ledger.userId} today={today} /> : null}

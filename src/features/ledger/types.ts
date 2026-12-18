@@ -26,6 +26,8 @@ export const CalcSettings = z
     dashboardPeriod: z.enum(["day", "week", "rental", "all"]).optional().catch(undefined),
     /** Quotes include the mini van addition unless switched off for one quote; on when unset. */
     minivanDefault: z.boolean().optional().catch(undefined),
+    /** The mini van line's name on quotes and shared fares; the built-in name when unset or blank. */
+    minivanLabel: z.string().max(60).optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();

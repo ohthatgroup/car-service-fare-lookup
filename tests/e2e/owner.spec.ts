@@ -84,7 +84,7 @@ test("the owner saves a typed price as the base price everyone sees", async ({ p
   await expect(price).toContainText("$140");
 });
 
-test("Mini van is on for every quote unless Settings turns it off, and its switch on the quote turns it off for one quote", async ({ page }) => {
+test("Mini van is on for every quote unless Settings turns it off, and More turns it off for one quote", async ({ page }) => {
   const ledger = ownerLedger();
   (ledger.tables.calc_configs?.[0] as { config: Record<string, unknown> }).config.minivanDefault = undefined;
   await mockDatabase(page, new Map(), ledger);
@@ -93,8 +93,7 @@ test("Mini van is on for every quote unless Settings turns it off, and its switc
   const price = page.getByRole("region", { name: "Price" });
   // $85 and the sheet's $10 for a mini van.
   await expect(price).toContainText("$95");
-  await expect(page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ })).toBeChecked();
-  await page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ }).uncheck();
+  await more(page, /Mini van/);
   await expect(price).toContainText("$85");
   await expect(page).toHaveURL(/mv=0/);
 
@@ -472,6 +471,35 @@ test("an alias added in Place aliases finds the place, and a removed one stops",
   await expect(dropoff.getByRole("button", { name: /JFK/ })).toHaveCount(0);
 });
 
+
+test("the mini van line takes the name set in Settings, on the quote and the shared fare", async ({ page }) => {
+  const ledger = ownerLedger();
+  (ledger.tables.calc_configs?.[0] as { config: Record<string, unknown> }).config.minivanDefault = true;
+  const saved = await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  const shared = await captureShareSheet(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: /^Mini van line\s*Minivan \/ SUV \(8 passenger\)/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Mini van line/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Mini van line" });
+  await sheet.getByLabel("Mini van line").fill("Suburban (7 passenger)");
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ minivanLabel: "Suburban (7 passenger)" }) });
+  await expect(page.getByRole("button", { name: /^Mini van line\s*Suburban \(7 passenger\)/ })).toBeVisible();
+  await page.screenshot(shot("31-minivan-line-setting"));
+
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("Suburban (7 passenger)$10");
+  await expect(price).not.toContainText("Minivan / SUV");
+  await page.screenshot(shot("31b-minivan-line-on-quote"));
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.poll(shared).toHaveLength(1);
+  const [share] = await shared();
+  expect(share?.text).toBe("$95\nSuburban (7 passenger)");
+  const code = /\/s\/v([a-f0-9]{32})$/.exec(share?.url ?? "")?.[1] ?? "";
+  await expect.poll(() => (saved.get(code) as { lines?: unknown } | undefined)?.lines).toEqual([{ label: "Base fare", amount: 85 }, { label: "Suburban (7 passenger)", amount: 10 }]);
+});
 
 test("a shared fare opens on its own, with no tab bar, for the signed-in driver too", async ({ page }) => {
   const saved = await mockDatabase(page, new Map(), ownerLedger());
