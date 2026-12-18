@@ -51,7 +51,7 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   const dates = rangeDates(shown, ledger, today);
   const [start, setStart] = useState(dates.start);
   const [end, setEnd] = useState(dates.end);
-  const [format, setFormat] = useState<Format>("pdf");
+  const [format, setFormat] = useState<Format>(ledger.settings.reportFormat ?? "pdf");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // All customers, or the ones picked.

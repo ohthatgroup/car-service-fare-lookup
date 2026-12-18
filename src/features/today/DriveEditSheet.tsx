@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { cleanNumber, DurationField, MoreMenu, NumberField, Row, Section, Sheet, WrapInput, WrapSelect } from "../../ui";
-import { DAY_STARTS_AT, edits, todayNY, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
+import { dayStartsAt, edits, todayNY, useLedgerEdit, type DriveChange, type DriveRow, type Ledger } from "../ledger";
 import { DRIVE_KINDS, newYorkInstant, type DriveKind } from "./drives";
 import { driveFacts, driveTitle } from "./format";
 import { JobPickerSheet } from "./JobPicker";
@@ -15,7 +15,7 @@ const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", h
 /** A time typed on a work day: before 4 AM it's the small hours after that day, on the next calendar date. */
 function nyInstant(day: string, hhmm: string): string {
   const hour = Number(hhmm.split(":")[0] ?? 0);
-  return newYorkInstant(hour < DAY_STARTS_AT ? dateOffset(day, 1) : day, hhmm);
+  return newYorkInstant(hour < dayStartsAt() ? dateOffset(day, 1) : day, hhmm);
 }
 
 

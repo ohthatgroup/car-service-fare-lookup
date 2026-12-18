@@ -1,5 +1,5 @@
 import { round2 } from "../pricing";
-import { DAY_STARTS_AT, type DriveRow, type JobRow } from "../ledger";
+import { dayStartsAt, type DriveRow, type JobRow } from "../ledger";
 
 /** A drive as Aximote reports it, through /api/aximote. */
 export type AximoteTrip = {
@@ -95,7 +95,7 @@ export const newYorkMidnight = (date: string): string => newYorkInstant(date);
 export function workDayRange(date: string): { since: string; until: string } {
   const next = new Date(date + "T12:00:00Z");
   next.setUTCDate(next.getUTCDate() + 1);
-  const at = String(DAY_STARTS_AT).padStart(2, "0") + ":00";
+  const at = String(dayStartsAt()).padStart(2, "0") + ":00";
   return { since: newYorkInstant(date, at), until: newYorkInstant(next.toISOString().slice(0, 10), at) };
 }
 

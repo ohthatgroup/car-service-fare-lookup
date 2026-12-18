@@ -51,13 +51,9 @@ export function RatesSheet({ open, onClose, settings, rental = null, onSave }: {
         <NumberField label="Miles a gallon" unit="mpg" placeholder={String(CALC_DEFAULTS.mpg)} {...field("mpg")} />
         <Row label="Gas per mile" detail={perMile(rates.fuelPerMile)} />
       </Section>
-      <Section header="Hourly jobs">
+      <Section header="Hourly jobs" footer={problem ?? undefined}>
         <NumberField label="Miles an hour" unit="mi" placeholder="" {...field("hourlyMiles")} />
         {rates.hourlyFee != null ? <Row label="Hourly rate" detail={money(rates.hourlyFee)} /> : null}
-      </Section>
-      <Section header="Plan" footer={problem ?? undefined}>
-        <NumberField label="Hours a day" unit="hr" placeholder="" {...field("dailyHours")} />
-        <NumberField label="Hours a week" unit="hr" placeholder="" {...field("weeklyHours")} />
       </Section>
     </Sheet>
   );

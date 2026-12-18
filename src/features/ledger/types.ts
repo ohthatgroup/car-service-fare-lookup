@@ -50,6 +50,16 @@ export const CalcSettings = z
     /** Whether a run link shows each stop's photo and note; both shown when unset. */
     runLinkPhotos: z.boolean().optional().catch(undefined),
     runLinkNotes: z.boolean().optional().catch(undefined),
+    /** The hour the work day starts (0 to 8), New York time; 4 AM when unset. */
+    dayStartsAt: z.number().int().min(0).max(8).optional().catch(undefined),
+    /** The hour night work starts (16 to 23); 8 PM when unset. */
+    nightStartsAt: z.number().int().min(16).max(23).optional().catch(undefined),
+    /** Zip code for the work week's Shabbos times; Crown Heights (11233) when unset. */
+    shabbosZip: z.string().regex(/^\d{5}$/).optional().catch(undefined),
+    /** The format Report opens on; PDF when unset. */
+    reportFormat: z.enum(["pdf", "csv", "link"]).optional().catch(undefined),
+    /** Whether a job made while matching drives starts as paid; on when unset. */
+    paidAtRide: z.boolean().optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();

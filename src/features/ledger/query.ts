@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { useAccount } from "../account";
 import type { Json } from "../../lib/database.types";
 import { claimDeviceTrips, syncDeviceSettings, type SettingsApi, type TripsApi } from "./deviceSettings";
+import { setWorkHours } from "./dates";
 import { Ledger } from "./types";
 
 export function settingsApi(userId: string): SettingsApi {
@@ -87,6 +88,8 @@ export function useLedger() {
   const query = useQuery({
     queryKey: ["ledger", userId],
     queryFn: () => fetchLedger(userId as string),
+    // The driver's day hours count for every date the app works out from here on.
+    select: (data: Ledger) => { setWorkHours(data.settings); return data; },
     enabled: userId != null,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 24 * 60 * 60 * 1000,

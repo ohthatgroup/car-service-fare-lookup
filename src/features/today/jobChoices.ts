@@ -1,4 +1,4 @@
-import { DAY_STARTS_AT, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { dayStartsAt, nightStartsAt, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import { dateOffset, jobDrives } from "./totals";
 
 /** When a ride started: its own start time, else its first drive's; null when neither is known. */
@@ -14,19 +14,14 @@ export function jobEnd(job: JobRow, drives: readonly DriveRow[]): string | null 
   return ends.at(-1) ?? null;
 }
 
-/** From this hour, New York time, to the start of the next work day, a drive or a ride is overnight work. */
-export const NIGHT_STARTS_AT = 20;
-/** The night ends where the work day starts. */
-const NIGHT_ENDS_AT = DAY_STARTS_AT;
-
 const nyHour = (at: string) =>
   Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(at)));
 
-/** Whether a drive is overnight (8 PM to 4 AM), when a ride logged on the day before or the day after is as likely as the drive's own day's. */
+/** Whether a drive is overnight (8 PM to 4 AM unless the driver set other hours), when a ride logged on the day before or the day after is as likely as the drive's own day's. */
 export function overnight(at: string | null): boolean {
   if (!at) return false;
   const hour = nyHour(at);
-  return hour >= NIGHT_STARTS_AT || hour < NIGHT_ENDS_AT;
+  return hour >= nightStartsAt() || hour < dayStartsAt();
 }
 
 /** The days whose rides an overnight drive may belong to: its own, the day before and the day after. */

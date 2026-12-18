@@ -15,7 +15,8 @@ import { GoogleKeySheet } from "./GoogleKeySheet";
 import { PlacesSheet } from "./PlacesSheets";
 import { RatesSheet } from "./RatesSheet";
 import { RentalSheet } from "./RentalSheet";
-import { DashboardSheet, PERIOD_LABELS } from "./DashboardSheet";
+import { DashboardSheet } from "./DashboardSheet";
+import { DaySheet } from "./DaySheet";
 import { ReportLinksSheet } from "./ReportLinksSheet";
 import { VehicleSheet } from "./VehicleSheet";
 import { MinivanLabelSheet } from "./MinivanLabelSheet";
@@ -98,11 +99,7 @@ export function SettingsScreen() {
         </>
       ))}
       <PlacesSheet open={group === "places"} onClose={() => setGroup(null)} settings={settings} catalog={catalog.data} onSave={patch => saved(patch)} />
-      {groupSheet("day", "Day", (
-        <Section>
-          <Row label="Default period" detail={PERIOD_LABELS[settings.dashboardPeriod ?? "day"]} onClick={() => show("dashboard")} />
-        </Section>
-      ))}
+      <DaySheet open={group === "day"} onClose={() => setGroup(null)} settings={settings} onPeriod={() => show("dashboard")} onSave={patch => saved(patch)} />
       {owner ? <RidesSheet open={group === "rides"} onClose={() => setGroup(null)} settings={settings} onSave={patch => saved(patch)} onProblem={setNote} /> : null}
       <SharingSheet open={group === "sharing"} onClose={() => setGroup(null)} owner={owner} settings={settings} links={linkCount}
         onVehicle={() => show("vehicle")} onLinks={() => show("reportLinks")} onSave={patch => saved(patch)} />

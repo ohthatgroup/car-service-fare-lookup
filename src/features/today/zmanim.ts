@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLedger } from "../ledger";
 import type { Period } from "./totals";
 import { workWeekDates } from "./totals";
 
 /**
- * The work week opens at Saturday nightfall and closes at Friday candle lighting, for Crown Heights
- * (zip 11233), from Hebcal, as the old app did. Without signal the week falls back to Saturday-Friday dates.
+ * The work week opens at Saturday nightfall and closes at Friday candle lighting, for the zip set in
+ * Settings > Day (Crown Heights, 11233, unless set), from Hebcal, as the old app did. Without signal the week
+ * falls back to Saturday-Friday dates.
  */
-export async function fetchWorkWeek(start: string, end: string): Promise<{ opens: number; closes: number }> {
+export async function fetchWorkWeek(start: string, end: string, zip = "11233"): Promise<{ opens: number; closes: number }> {
   const base = new URL("https://www.hebcal.com/hebcal");
-  base.search = new URLSearchParams({ v: "1", cfg: "json", c: "on", geo: "zip", zip: "11233", b: "18", start, end }).toString();
+  base.search = new URLSearchParams({ v: "1", cfg: "json", c: "on", geo: "zip", zip, b: "18", start, end }).toString();
   const nightfall = new URL(base);
   nightfall.searchParams.set("M", "on");
   base.searchParams.set("m", "42");
@@ -28,9 +30,10 @@ export async function fetchWorkWeek(start: string, end: string): Promise<{ opens
 
 export function useWorkWeek(date: string): { period: Period; byDates: boolean } {
   const { start, end } = workWeekDates(date);
+  const zip = useLedger().data?.settings.shabbosZip ?? "11233";
   const zmanim = useQuery({
-    queryKey: ["zmanim", start],
-    queryFn: () => fetchWorkWeek(start, end),
+    queryKey: ["zmanim", start, zip],
+    queryFn: () => fetchWorkWeek(start, end, zip),
     staleTime: Infinity,
     gcTime: 30 * 24 * 60 * 60 * 1000,
     retry: 1,
