@@ -446,7 +446,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(sheet.getByRole("button", { name: "Format, On screen" })).toBeVisible();
       await snap(page, "36-report");
       // On screen: the report in the app, everything for all customers.
-      await sheet.getByRole("button", { name: "Show" }).click();
+      await sheet.getByRole("button", { name: "Show", exact: true }).click();
       const shown = page.getByRole("dialog", { name: "Nov 21 – 27, 2026" });
       await expect(shown.getByRole("region", { name: "Totals" })).toContainText("Take-home");
       await snap(page, "36e-report-on-screen");
@@ -560,7 +560,7 @@ for (const theme of ["light", "dark"] as const) {
       await costs.getByRole("button", { name: "Back" }).click();
       await shows.getByRole("button", { name: "Back" }).click();
       await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("3 of 5");
-      await sheet.getByRole("button", { name: "Show" }).click();
+      await sheet.getByRole("button", { name: "Show", exact: true }).click();
       const shown = page.getByRole("dialog", { name: /Blink Express$/ });
       await expect(shown.getByRole("region", { name: "Totals" })).toContainText("Fares");
       await expect(shown.getByRole("region", { name: "Totals" })).not.toContainText("Take-home");
