@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { money, perMile } from "../../lib/money";
-import { Row, Screen, Section, Sheet, SwitchRow } from "../../ui";
+import { Row, Screen, Section, Sheet } from "../../ui";
 import { AccountSection, useAccount } from "../account";
 import { CommunityChanges } from "../community";
 import { useCatalog, useGoogleKey } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
-import { calcRates, MINIVAN, rentalDailyRate, rentalRecoveryRate } from "../pricing";
+import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel } from "../today/format";
 import { useAximote, useReportLinks } from "../today";
 import { useRunLinks } from "../deliveries";
@@ -20,6 +20,7 @@ import { DashboardSheet, PERIOD_LABELS } from "./DashboardSheet";
 import { ReportLinksSheet } from "./ReportLinksSheet";
 import { VehicleSheet } from "./VehicleSheet";
 import { MinivanLabelSheet } from "./MinivanLabelSheet";
+import { PricingSheet } from "./PricingSheet";
 
 /** The groups Settings opens into, one row each. */
 type Group = "pricing" | "costs" | "places" | "day" | "rides" | "sharing" | "connections";
@@ -74,15 +75,11 @@ export function SettingsScreen() {
       </Section>
       <AccountSection />
 
-      {groupSheet("pricing", "Pricing", (
-        <>
-          <Section header="Mini van">
-            <SwitchRow label="On new quotes" checked={settings.minivanDefault ?? true} onChange={minivanDefault => void saved({ minivanDefault })} />
-            <Row label="Mini van line" subtitle={settings.minivanLabel?.trim() || MINIVAN} onClick={() => show("minivanLabel")} />
-          </Section>
-          {owner ? <CommunityChanges /> : null}
-        </>
-      ))}
+      <PricingSheet open={group === "pricing"} onClose={() => setGroup(null)} owner={owner} minivanDefault={settings.minivanDefault ?? true}
+        minivanLabel={settings.minivanLabel} onMinivanDefault={minivanDefault => void saved({ minivanDefault })} onMinivanLabel={() => show("minivanLabel")}>
+        {status}
+        {owner ? <CommunityChanges /> : null}
+      </PricingSheet>
       {groupSheet("costs", "My costs", (
         <>
           <Section>

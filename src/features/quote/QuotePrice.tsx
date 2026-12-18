@@ -188,7 +188,7 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
         {match.fare.note ? <p className="mt-3 text-footnote text-label-2">{match.fare.note}</p> : null}
       </section>
       {removeFailed ? <p role="alert" className="px-4 pb-3 text-footnote text-red">Your price wasn’t removed. Try again.</p> : null}
-      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }} />
+      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }} route={{ from, to }} />
       {canShowBreakdown ? (
         <Section>
           <SwitchRow label="Breakdown on link" checked={adjust.shareBreakdown} onChange={shareBreakdown => onAdjust({ ...adjust, shareBreakdown })} />

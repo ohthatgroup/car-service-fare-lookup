@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
 import { money, plainPrice } from "../../lib/money";
 import { useAccount } from "../account";
-import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, useGetPrice, type Catalog, type FareMatch } from "../fares";
+import { calculatedFare, formulaOneWay, formulaRoundTrip, useCatalog, useDrive, useGetPrice, type Catalog, type FareMatch } from "../fares";
 import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
 import { useLedger } from "../ledger";
 import { RouteMapButton } from "./RouteMapButton";
@@ -228,7 +228,7 @@ function knownFare(base: FareMatch | null, from: string, to: string, known: Know
   const fare = base?.fare ?? { id: 0, from_place: from, to_place: to, category: "", note: null, origin: "", price: "", round_trip: null, miles: null, minutes: null, tolls: null };
   const oneWay = known.oneWay ?? (known.round != null ? null : plainPrice(fare.price));
   const round = known.round ?? (oneWay != null ? formulaRoundTrip(oneWay) : plainPrice(fare.round_trip));
-  const one = oneWay ?? (round != null ? Math.round(round / 1.5 / 5) * 5 : null);
+  const one = oneWay ?? (round != null ? formulaOneWay(round) : null);
   return {
     reversed: base?.reversed ?? false,
     fare: { ...fare, origin: known.kind, price: one != null ? money(one) : fare.price, round_trip: round != null ? money(round) : null, note: null },

@@ -1,5 +1,6 @@
 import { FARE_ALIAS_GROUPS, placeKey } from "./aliases";
 import type { BaseRule, CatalogData, FareRow, GridCell } from "./types";
+import { setPricing } from "../pricing";
 
 export type ZoneGrid = {
   base: string;
@@ -33,6 +34,8 @@ export type FareMatch = { fare: FareRow; reversed: boolean };
 
 export function buildCatalog(data: CatalogData): Catalog {
   const { fares, grid, rules } = data;
+  // The price list carries the owner's pricing; every price worked out from here on uses it.
+  setPricing(data.pricing ?? {});
   const rulesByBase = new Map(rules.map(rule => [rule.base, rule]));
   const sheetCounts = new Map<string, number>();
   // Formula prices extend a base's sheet, so they count toward it; community routes don't.

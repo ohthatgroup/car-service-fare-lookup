@@ -1,20 +1,25 @@
-/**
- * The formula the price sheets follow, fitted to the Borough Park sheet prices against Google Maps miles and
- * 11 AM driving minutes (Nov 30, 2026). It prices routes the sheets don't list, tolls on top, rounded to $5.
- */
-export const FORMULA = {
-  /** Trips up to this many miles are priced by the mile and the minute; longer ones by a base and the mile. */
-  cityMiles: 15,
-  city: { perMile: 4.63, perMinute: 0.42 },
-  outOfTown: { base: 59.14, perMile: 2.35 },
-} as const;
+import { pricingNow, roundPrice, type PricingConfig } from "../pricing";
 
-/** One way: the formula for the trip's miles and minutes, plus its tolls, to the nearest $5. */
-export function formulaPrice(miles: number, minutes: number, tolls = 0): number {
+/**
+ * The formula the price sheets follow, first fitted to the Borough Park sheet prices against Google Maps miles and
+ * 11 AM driving minutes (Nov 30, 2026); its rates are set in Settings > Pricing. It prices routes the sheets don't
+ * list, tolls on top, rounded to the nearest $5 (or what Pricing says).
+ */
+export function formulaOf(pricing: PricingConfig = pricingNow()) {
+  return {
+    cityMiles: pricing.cityMiles,
+    city: { perMile: pricing.cityPerMile, perMinute: pricing.cityPerMinute },
+    outOfTown: { base: pricing.outBase, perMile: pricing.outPerMile },
+  };
+}
+
+/** One way: the formula for the trip's miles and minutes, plus its tolls, rounded. */
+export function formulaPrice(miles: number, minutes: number, tolls = 0, pricing: PricingConfig = pricingNow()): number {
+  const FORMULA = formulaOf(pricing);
   const fare = miles <= FORMULA.cityMiles
     ? FORMULA.city.perMile * miles + FORMULA.city.perMinute * minutes
     : FORMULA.outOfTown.base + FORMULA.outOfTown.perMile * miles;
-  return Math.round((fare + tolls) / 5) * 5;
+  return roundPrice(fare + tolls, pricing);
 }
 
 export type FormulaPart = { label: string; amount: number };
@@ -28,6 +33,7 @@ const figure = (value: number) => String(Math.round(value * 10) / 10);
  * as after a community vote changed it, so a breakdown never shows sums that don't add up.
  */
 export function formulaParts(miles: number, minutes: number, tolls: number, oneWay: number): { parts: FormulaPart[]; price: number } | null {
+  const FORMULA = formulaOf();
   const price = formulaPrice(miles, minutes, tolls);
   if (price !== oneWay) return null;
   const parts: FormulaPart[] = miles <= FORMULA.cityMiles
@@ -45,7 +51,12 @@ export function formulaParts(miles: number, minutes: number, tolls: number, oneW
   return { parts, price };
 }
 
-/** A round trip on the formula: the one way times 1.5, to the nearest $5. */
-export function formulaRoundTrip(oneWay: number): number {
-  return Math.round((oneWay * 1.5) / 5) * 5;
+/** A round trip on the formula: the one way times 1.5 (or what Pricing says), rounded. */
+export function formulaRoundTrip(oneWay: number, pricing: PricingConfig = pricingNow()): number {
+  return roundPrice(oneWay * pricing.roundTrip, pricing);
+}
+
+/** The one way a round trip came from, for a saved round-trip price with no one way of its own. */
+export function formulaOneWay(roundTrip: number, pricing: PricingConfig = pricingNow()): number {
+  return roundPrice(roundTrip / pricing.roundTrip, pricing);
 }

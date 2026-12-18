@@ -46,13 +46,19 @@ async function keyFor(request: Request): Promise<string> {
   return data?.api_key ?? (driver === OWNER_ID ? OWNER_KEY : "");
 }
 
+/** The toll passes Google prices tolls for, from Settings > Pricing: E-ZPass unless the owner set none. */
+async function tollPasses(): Promise<string[]> {
+  const { data } = await db.from("fl2_pricing").select("config").eq("id", 1).maybeSingle();
+  return (data?.config as { tollPass?: string } | null)?.tollPass === "none" ? [] : ["US_NY_EZPASSNY", "US_NJ_EZPASSNJ"];
+}
+
 async function google(key: string, from: string, to: string): Promise<Drive | null> {
   // There and back in one call: the first leg is the trip; the tolls cover both ways, as the price list's do.
   const body = {
     origin: { placeId: from }, destination: { placeId: from }, intermediates: [{ placeId: to }],
     travelMode: "DRIVE", routingPreference: "TRAFFIC_AWARE", units: "IMPERIAL", regionCode: "us",
     departureTime: nextWeekdayLateMorning().toISOString(),
-    extraComputations: ["TOLLS"], routeModifiers: { tollPasses: ["US_NY_EZPASSNY", "US_NJ_EZPASSNJ"] },
+    extraComputations: ["TOLLS"], routeModifiers: { tollPasses: await tollPasses() },
   };
   const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
     method: "POST",

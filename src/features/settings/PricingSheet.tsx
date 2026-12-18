@@ -1,0 +1,203 @@
+import { useState, type ReactNode } from "react";
+import { money } from "../../lib/money";
+import { cleanMoney, cleanNumber, Close, MoneyField, NumberField, Row, Section, Segmented, Sheet, SwitchRow, WrapInput } from "../../ui";
+import { useCatalog, useSavePricing } from "../fares";
+import { lateNightHours, MINIVAN, pricingNow, type PricingConfig } from "../pricing";
+
+type Open = "formula" | "late" | "minivan" | "quote" | "presets" | null;
+
+const text = (value: number | null | undefined) => (value == null ? "" : String(value));
+const read = (value: string) => (value.trim() === "" ? null : parseFloat(value));
+
+function Done({ onClick }: { onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="min-h-tap px-2 font-semibold text-tint">Done</button>;
+}
+
+/**
+ * Pricing: the mini van switch and line for every driver; for the owner, the formula, late night, mini van amounts,
+ * quote defaults and preset charges every quote prices with.
+ */
+export function PricingSheet({ open, onClose, owner, minivanDefault, minivanLabel, onMinivanDefault, onMinivanLabel, children }: {
+  open: boolean; onClose: () => void; owner: boolean; minivanDefault: boolean; minivanLabel: string | undefined;
+  onMinivanDefault: (value: boolean) => void; onMinivanLabel: () => void; children?: ReactNode;
+}) {
+  const catalog = useCatalog();
+  const savePricing = useSavePricing();
+  const [sheet, setSheet] = useState<Open>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Read again whenever the price list reloads, so a save shows at once.
+  void catalog.data;
+  const pricing = pricingNow();
+  const night = lateNightHours(pricing).map(entry => entry.percent).filter(percent => percent > 0);
+  const save = (patch: Partial<PricingConfig>) => {
+    setProblem(null);
+    return savePricing({ ...pricingNow(), ...patch }).then(() => setSheet(null), (error: unknown) => {
+      setProblem(error instanceof Error ? error.message : "Couldn’t save.");
+    });
+  };
+  return (
+    <>
+      <Sheet open={open} onClose={onClose} title="Pricing" closeLabel="Back">
+        {owner ? (
+          <Section header="Formula" footer={problem ?? undefined}>
+            <Row label="Rates" subtitle={"Up to " + pricing.cityMiles + " mi " + money(pricing.cityPerMile) + "/mi + " + money(pricing.cityPerMinute) + "/min · then " + money(pricing.outBase) + " + " + money(pricing.outPerMile) + "/mi"} onClick={() => setSheet("formula")} />
+            <Row label="Late night" detail={night.length ? "+" + Math.min(...night) + "–" + Math.max(...night) + "%" : "Off"} onClick={() => setSheet("late")} />
+          </Section>
+        ) : null}
+        <Section header="Mini van">
+          <SwitchRow label="On new quotes" checked={minivanDefault} onChange={onMinivanDefault} />
+          <Row label="Mini van line" subtitle={minivanLabel?.trim() || MINIVAN} onClick={onMinivanLabel} />
+          {owner ? <Row label="Amounts" detail={pricing.minivan ? pricing.minivan.length + " bands" : "Price sheet"} onClick={() => setSheet("minivan")} /> : null}
+        </Section>
+        {owner ? (
+          <Section header="Quotes">
+            <Row label="Defaults" subtitle={[
+              pricing.waitPerHour ? "Waiting " + money(pricing.waitPerHour) + "/hr" : null,
+              pricing.stopPrice ? "Stop " + money(pricing.stopPrice) : null,
+              pricing.drivePerMile ? "Drive out and back " + money(pricing.drivePerMile) + "/mi" : null,
+              pricing.tollPass === "ezpass" ? "E-ZPass" : "No toll pass",
+            ].filter(Boolean).join(" · ")} onClick={() => setSheet("quote")} />
+            <Row label="Preset charges" detail={pricing.presets.length || "None"} onClick={() => setSheet("presets")} />
+          </Section>
+        ) : null}
+        {children}
+      </Sheet>
+      {sheet === "formula" ? <FormulaSheet pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null}
+      {sheet === "late" ? <LateNightSheet pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null}
+      {sheet === "minivan" ? <MinivanSheet bands={pricing.minivan ?? [...(catalog.data?.rulesByBase.values() ?? [])][0]?.minivan_brackets ?? []} onClose={() => setSheet(null)} onSave={save} /> : null}
+      {sheet === "quote" ? <QuoteDefaultsSheet pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null}
+      {sheet === "presets" ? <PresetsSheet presets={pricing.presets} onClose={() => setSheet(null)} onSave={save} /> : null}
+    </>
+  );
+}
+
+type EditProps = { pricing: PricingConfig; onClose: () => void; onSave: (patch: Partial<PricingConfig>) => Promise<void> };
+
+function FormulaSheet({ pricing, onClose, onSave }: EditProps) {
+  const [values, setValues] = useState({
+    cityMiles: text(pricing.cityMiles), cityPerMile: text(pricing.cityPerMile), cityPerMinute: text(pricing.cityPerMinute),
+    outBase: text(pricing.outBase), outPerMile: text(pricing.outPerMile), roundTo: text(pricing.roundTo), roundTrip: text(pricing.roundTrip),
+  });
+  const field = (key: keyof typeof values, clean = cleanNumber) => ({ value: values[key], onChange: (value: string) => setValues(current => ({ ...current, [key]: clean(value) })) });
+  const done = () => {
+    const number = (key: keyof typeof values, fallback: number) => {
+      const value = read(values[key]);
+      return value != null && value > 0 ? value : fallback;
+    };
+    void onSave({
+      cityMiles: number("cityMiles", pricing.cityMiles), cityPerMile: read(values.cityPerMile) ?? pricing.cityPerMile,
+      cityPerMinute: read(values.cityPerMinute) ?? pricing.cityPerMinute, outBase: read(values.outBase) ?? pricing.outBase,
+      outPerMile: read(values.outPerMile) ?? pricing.outPerMile, roundTo: number("roundTo", pricing.roundTo), roundTrip: number("roundTrip", pricing.roundTrip),
+    });
+  };
+  return (
+    <Sheet open onClose={onClose} title="Rates" trailing={<Done onClick={done} />}>
+      <Section header="City">
+        <NumberField label="Up to" unit="mi" {...field("cityMiles")} />
+        <MoneyField label="Per mile" {...field("cityPerMile", cleanMoney)} />
+        <MoneyField label="Per minute" {...field("cityPerMinute", cleanMoney)} />
+      </Section>
+      <Section header="Out of town">
+        <MoneyField label="Base" {...field("outBase", cleanMoney)} />
+        <MoneyField label="Per mile" {...field("outPerMile", cleanMoney)} />
+      </Section>
+      <Section>
+        <MoneyField label="Round to" {...field("roundTo", cleanMoney)} />
+        <NumberField label="Round trip" unit="×" {...field("roundTrip")} />
+      </Section>
+    </Sheet>
+  );
+}
+
+function LateNightSheet({ pricing, onClose, onSave }: EditProps) {
+  const hours = lateNightHours(pricing);
+  const [values, setValues] = useState(hours.map(entry => String(entry.percent)));
+  const done = () => void onSave({ lateNight: values.map(value => Math.min(200, read(value) ?? 0)) });
+  return (
+    <Sheet open onClose={onClose} title="Late night" trailing={<Done onClick={done} />}>
+      <Section header="Pickup">
+        {hours.map((entry, index) => (
+          <NumberField key={entry.hour} label={entry.label} unit="%" value={values[index] ?? ""}
+            onChange={value => setValues(current => current.map((old, i) => (i === index ? cleanNumber(value) : old)))} />
+        ))}
+      </Section>
+    </Sheet>
+  );
+}
+
+type Band = [number, number, number];
+
+function MinivanSheet({ bands, onClose, onSave }: { bands: readonly (readonly number[])[]; onClose: () => void; onSave: (patch: Partial<PricingConfig>) => Promise<void> }) {
+  const [rows, setRows] = useState(() => bands.map(band => ({ upTo: text(band[0]), oneWay: text(band[1]), round: text(band[2] ?? band[1]) })));
+  const edit = (index: number, key: "upTo" | "oneWay" | "round", value: string) =>
+    setRows(current => current.map((row, i) => (i === index ? { ...row, [key]: cleanMoney(value) } : row)));
+  const done = () => {
+    const kept: Band[] = rows
+      .map(row => [read(row.upTo), read(row.oneWay), read(row.round) ?? read(row.oneWay)] as const)
+      .filter((band): band is readonly [number, number, number] => band.every(value => value != null && value >= 0) && (band[0] ?? 0) > 0)
+      .map(band => [band[0], band[1], band[2]] as Band)
+      .sort((a, b) => a[0] - b[0]);
+    void onSave({ minivan: kept.length ? kept : null });
+  };
+  return (
+    <Sheet open onClose={onClose} title="Mini van amounts" trailing={<Done onClick={done} />}>
+      {rows.map((row, index) => (
+        <Section key={index} header={"Band " + (index + 1)}>
+          <MoneyField label="Price up to" value={row.upTo} onChange={value => edit(index, "upTo", value)} />
+          <MoneyField label="One way" value={row.oneWay} onChange={value => edit(index, "oneWay", value)} />
+          <MoneyField label="Round trip" value={row.round} onChange={value => edit(index, "round", value)} />
+          <Row label="Remove band" danger onClick={() => setRows(current => current.filter((_, i) => i !== index))} />
+        </Section>
+      ))}
+      <Section><Row label="Add band" tint onClick={() => setRows(current => [...current, { upTo: "", oneWay: "", round: "" }])} /></Section>
+    </Sheet>
+  );
+}
+
+function QuoteDefaultsSheet({ pricing, onClose, onSave }: EditProps) {
+  const [wait, setWait] = useState(text(pricing.waitPerHour));
+  const [stop, setStop] = useState(text(pricing.stopPrice));
+  const [drive, setDrive] = useState(text(pricing.drivePerMile));
+  const [toll, setToll] = useState(pricing.tollPass);
+  const done = () => void onSave({ waitPerHour: read(wait), stopPrice: read(stop), drivePerMile: read(drive), tollPass: toll });
+  return (
+    <Sheet open onClose={onClose} title="Defaults" trailing={<Done onClick={done} />}>
+      <Section>
+        <MoneyField label="Waiting per hour" placeholder="None" value={wait} onChange={value => setWait(cleanMoney(value))} />
+        <MoneyField label="Extra stop" placeholder="None" value={stop} onChange={value => setStop(cleanMoney(value))} />
+        <MoneyField label="Drive out and back per mile" placeholder="None" value={drive} onChange={value => setDrive(cleanMoney(value))} />
+      </Section>
+      <Section header="Toll pass">
+        <Segmented label="Toll pass" value={toll} options={[{ value: "ezpass", label: "E-ZPass" }, { value: "none", label: "None" }]} onChange={setToll} />
+      </Section>
+    </Sheet>
+  );
+}
+
+function PresetsSheet({ presets, onClose, onSave }: { presets: PricingConfig["presets"]; onClose: () => void; onSave: (patch: Partial<PricingConfig>) => Promise<void> }) {
+  const [rows, setRows] = useState(() => (presets.length ? presets : [{ name: "", amount: 0 }]).map(preset => ({ name: preset.name, amount: preset.amount ? String(preset.amount) : "" })));
+  const edit = (index: number, next: Partial<{ name: string; amount: string }>) => setRows(current => current.map((row, i) => (i === index ? { ...row, ...next } : row)));
+  const done = () => void onSave({
+    presets: rows.map(row => ({ name: row.name.trim().slice(0, 40), amount: read(row.amount) ?? 0 })).filter(row => row.name && row.amount > 0).slice(0, 12),
+  });
+  return (
+    <Sheet open onClose={onClose} title="Preset charges" trailing={<Done onClick={done} />}>
+      <Section>
+        {rows.map((row, index) => (
+          <div key={index} className="flex min-h-tap items-center gap-2 py-2 pl-4 pr-1">
+            <WrapInput aria-label={"Preset " + (index + 1) + " name"} placeholder="Name" value={row.name} maxLength={40} onChange={name => edit(index, { name })} className="min-w-0 flex-1" />
+            <span className="text-label-2" aria-hidden="true">$</span>
+            <input aria-label={"Preset " + (index + 1) + " amount"} inputMode="decimal" placeholder="0" value={row.amount}
+              onChange={event => edit(index, { amount: cleanMoney(event.target.value) })}
+              className="w-20 bg-transparent text-right tabular-nums outline-none placeholder:text-label-3" />
+            <button type="button" aria-label={"Remove preset " + (index + 1)} onClick={() => setRows(current => current.filter((_, i) => i !== index))}
+              className="grid size-tap place-items-center text-label-3">
+              <Close className="size-4" />
+            </button>
+          </div>
+        ))}
+        {rows.length < 12 ? <Row label="Add preset" tint onClick={() => setRows(current => [...current, { name: "", amount: "" }])} /> : null}
+      </Section>
+    </Sheet>
+  );
+}

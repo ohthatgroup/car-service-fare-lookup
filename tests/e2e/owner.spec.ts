@@ -520,3 +520,21 @@ test("a shared fare opens on its own, with no tab bar, for the signed-in driver 
   await page.getByRole("button", { name: "Get your own quote" }).click();
   await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
 });
+
+test("the owner sets the formula's rates in Settings > Pricing, and they're kept for every quote", async ({ page }) => {
+  const ledger = ownerLedger();
+  ledger.tables.fl2_pricing = [];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Pricing" }).click();
+  const pricing = page.getByRole("dialog", { name: "Pricing" });
+  await expect(pricing.getByRole("button", { name: /^Rates/ })).toContainText("$4.63/mi");
+  await page.screenshot(shot("33-pricing"));
+  await pricing.getByRole("button", { name: /^Rates/ }).click();
+  const rates = page.getByRole("dialog", { name: "Rates" });
+  await rates.getByRole("textbox", { name: "Per mile" }).first().fill("5");
+  await rates.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => ledger.writes.find(write => write.table === "fl2_pricing")?.row).toMatchObject({ id: 1, config: expect.objectContaining({ cityPerMile: 5, cityPerMinute: 0.42 }) });
+  await expect(pricing.getByRole("button", { name: /^Rates/ })).toContainText("$5/mi");
+});

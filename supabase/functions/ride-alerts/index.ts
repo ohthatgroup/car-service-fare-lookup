@@ -38,6 +38,12 @@ async function waypoint(text: string): Promise<Record<string, string>> {
   return data?.place_id ? { placeId: data.place_id } : { address: text };
 }
 
+/** The toll passes Google prices tolls for, from Settings > Pricing: E-ZPass unless the owner set none. */
+async function tollPasses(): Promise<string[]> {
+  const { data } = await db.from("fl2_pricing").select("config").eq("id", 1).maybeSingle();
+  return (data?.config as { tollPass?: string } | null)?.tollPass === "none" ? [] : ["US_NY_EZPASSNY", "US_NJ_EZPASSNJ"];
+}
+
 async function google(key: string, places: string[], departure: Date | null, tolls: boolean): Promise<{ legs: Leg[]; tolls: number | null }> {
   const points = await Promise.all(places.map(waypoint));
   const body: Record<string, unknown> = {
@@ -46,7 +52,7 @@ async function google(key: string, places: string[], departure: Date | null, tol
   };
   // Google only takes a time from now on; a past one means now.
   if (departure && departure.getTime() > Date.now() + 60_000) body.departureTime = departure.toISOString();
-  if (tolls) { body.extraComputations = ["TOLLS"]; body.routeModifiers = { tollPasses: ["US_NY_EZPASSNY", "US_NJ_EZPASSNJ"] }; }
+  if (tolls) { body.extraComputations = ["TOLLS"]; body.routeModifiers = { tollPasses: await tollPasses() }; }
   const mask = "routes.legs.duration,routes.legs.distanceMeters" + (tolls ? ",routes.travelAdvisory.tollInfo" : "");
   const data = await getJson("https://routes.googleapis.com/directions/v2:computeRoutes", {
     method: "POST", headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": mask }, body: JSON.stringify(body),

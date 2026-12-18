@@ -1,5 +1,6 @@
 import { money, plainPrice, printedMoney } from "../../lib/money";
 import type { BaseRule, FareMatch } from "../fares";
+import { lateNightHours, pricingNow } from "./config";
 
 export type TripType = "oneway" | "round";
 export type Wait = { amount: string; unit: "hour" | "once"; hours: number };
@@ -15,23 +16,11 @@ export type Extras = { wait: Wait; addons: Addon[]; stops: Stops; tolls: string;
 export const NO_EXTRAS: Extras = { wait: { amount: "", unit: "hour", hours: 1 }, addons: [], stops: { amount: "", count: 1 }, tolls: "", lateNight: null };
 
 /**
- * The price sheet's night rule: prices are for 7 AM to 11 PM; from 11 PM add 10% for every hour, up to 40%
- * from 2 AM to 4 AM, then 10% less for every hour back to 7 AM. Keyed by the pickup hour.
+ * The night rule: prices are for 7 AM to 11 PM; from 11 PM a percent is added by the pickup hour, set in
+ * Settings > Pricing (the price sheet's: 10% for every hour up to 40% from 2 AM to 4 AM, then 10% less back to 7 AM).
  */
-export const LATE_NIGHT_HOURS = [
-  { hour: 23, label: "11 PM", percent: 10 },
-  { hour: 0, label: "12 AM", percent: 20 },
-  { hour: 1, label: "1 AM", percent: 30 },
-  { hour: 2, label: "2 AM", percent: 40 },
-  { hour: 3, label: "3 AM", percent: 40 },
-  { hour: 4, label: "4 AM", percent: 30 },
-  { hour: 5, label: "5 AM", percent: 20 },
-  { hour: 6, label: "6 AM", percent: 10 },
-] as const;
-
-/** What the night rule adds for a pickup at this hour, in percent; 0 for a daytime hour or none. */
 export function lateNightPercent(hour: number | null | undefined): number {
-  return LATE_NIGHT_HOURS.find(entry => entry.hour === hour)?.percent ?? 0;
+  return lateNightHours().find(entry => entry.hour === hour)?.percent ?? 0;
 }
 
 export type SheetSelection = {
@@ -56,8 +45,10 @@ export type SheetQuote =
 export type SheetOptions = { hasRT: boolean; minivan: boolean; airport: boolean; any: boolean };
 
 export function miniVanAddition(oneWay: number | null, rule: BaseRule | undefined, trip: TripType): number | null {
-  if (oneWay == null || !rule?.minivan_brackets) return null;
-  for (const bracket of rule.minivan_brackets) {
+  // The owner's bands from Settings > Pricing, else the price sheet's.
+  const brackets = pricingNow().minivan ?? rule?.minivan_brackets;
+  if (oneWay == null || !brackets) return null;
+  for (const bracket of brackets) {
     if (oneWay <= bracket[0]) return trip === "round" && bracket.length > 2 ? (bracket[2] ?? null) : bracket[1];
   }
   return null;

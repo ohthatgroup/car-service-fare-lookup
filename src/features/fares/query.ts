@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { setPricing, type PricingConfig } from "../pricing";
 import { supabase } from "../../lib/supabase";
 import { buildCatalog } from "./catalog";
 import { BaseRule, FareRow, GridCell, type CatalogData } from "./types";
@@ -12,17 +13,19 @@ function validRows<T>(schema: { safeParse: (row: unknown) => { success: true; da
 }
 
 export async function fetchCatalog(): Promise<CatalogData> {
-  const [fares, grid, rules] = await Promise.all([
+  const [fares, grid, rules, pricing] = await Promise.all([
     // Every column, so the formula's miles, minutes and tolls come along where a fare has them.
     supabase.from("fares").select("*")
       .order("from_place").order("to_place"),
     supabase.from("grid_cells").select("base,row_index,row_label,col_index,col_label,price")
       .order("base").order("row_index").order("col_index"),
     supabase.from("base_rules").select("base,airport_pickup_fee,minivan_brackets,grid_label"),
+    supabase.from("fl2_pricing" as never).select("config").maybeSingle(),
   ]);
   const error = fares.error ?? grid.error ?? rules.error;
   if (error) throw new Error("Couldn’t load prices: " + error.message);
-  return { fares: validRows(FareRow, fares.data), grid: validRows(GridCell, grid.data), rules: validRows(BaseRule, rules.data) };
+  // Pricing that can't be read prices with the built-in values; the price list still loads.
+  return { fares: validRows(FareRow, fares.data), grid: validRows(GridCell, grid.data), rules: validRows(BaseRule, rules.data), pricing: (pricing.data as { config?: unknown } | null)?.config ?? {} };
 }
 
 /**
@@ -39,4 +42,15 @@ export function useCatalog({ enabled = true }: { enabled?: boolean } = {}) {
     gcTime: 30 * 24 * 60 * 60 * 1000,
     networkMode: "offlineFirst",
   });
+}
+
+/** For the owner: keeps new pricing for every quote, then reloads the price list that carries it. */
+export function useSavePricing() {
+  const queryClient = useQueryClient();
+  return async (config: PricingConfig) => {
+    const { error } = await supabase.from("fl2_pricing" as never).upsert({ id: 1, config, updated_at: new Date().toISOString() } as never);
+    if (error) throw new Error("Couldn’t save pricing. Try again.");
+    setPricing(config);
+    await queryClient.invalidateQueries({ queryKey: ["catalog"] });
+  };
 }
