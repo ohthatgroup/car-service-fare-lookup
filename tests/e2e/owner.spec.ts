@@ -93,8 +93,16 @@ test("Mini van is on for every quote unless Settings turns it off, and More turn
   const price = page.getByRole("region", { name: "Price" });
   // $85 and the sheet's $10 for a mini van.
   await expect(price).toContainText("$95");
+  // Your rate takes the mini van too: $90 and $10.
+  await expect(price.getByRole("button", { name: /^Your rate\s*\$100/ })).toBeVisible();
+  await price.getByRole("button", { name: /^Your rate/ }).click();
+  await expect(price).toContainText("$100");
+  await expect(price).toContainText("Minivan / SUV (8 passenger)");
+  await page.screenshot(shot("10b-owner-rate-minivan"));
+  await price.getByRole("button", { name: /^Fare sheet/ }).click();
   await more(page, /Mini van/);
   await expect(price).toContainText("$85");
+  await expect(price.getByRole("button", { name: /^Your rate\s*\$90/ })).toBeVisible();
   await expect(page).toHaveURL(/mv=0/);
 
   await page.goto("/settings");

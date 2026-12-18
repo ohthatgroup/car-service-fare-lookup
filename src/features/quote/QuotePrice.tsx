@@ -5,7 +5,7 @@ import { useAccount } from "../account";
 import { useLedger } from "../ledger";
 import { useSaveRoutePrice, type PriceKind } from "../prices";
 import type { Catalog, FareMatch } from "../fares";
-import { extrasLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
+import { extrasLines, MINIVAN, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
 import { formulaRows, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AddOns } from "./AddOns";
@@ -75,7 +75,9 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
   const [rateEdits, setRateEdits] = useState(0);
   const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras), listed: match.fare });
   const rateKey: PriceKey = round ? "rate-round" : "rate-oneway";
-  const rate = own.status === "ready" ? rateQuote(own.result.fare, adjust.customPrice, rateKey, adjust.extras) : null;
+  // Your rate takes the mini van addition as the sheet and calculated prices do, and the same More switch turns it off.
+  const rateMinivan = minivan && options.minivan ? { rule, oneWay: plainPrice(match.fare.price), label: minivanLabel } : null;
+  const rate = own.status === "ready" ? rateQuote(own.result.fare, adjust.customPrice, rateKey, adjust.extras, rateMinivan) : null;
   const rating = useRate && rate != null && own.status === "ready";
 
   const key: PriceKey = rating ? rateKey : trip;
@@ -139,7 +141,10 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
   const formula = formulaRows(basis, round);
   const canShowBreakdown = lines.length > 1 || formula != null;
   // The More menu, in groups: your rate's miles and time, then this quote's options, then removing a saved price.
-  const minivanAdd = options.minivan ? miniVanAddition(plainPrice(match.fare.price), rule, trip) : null;
+  const rateVanLine = rating ? rate.lines.find(line => line.label === (minivanLabel?.trim() || MINIVAN)) : undefined;
+  const minivanAdd = !options.minivan ? null
+    : rating ? (rateVanLine?.amount ?? miniVanAddition(round ? plainPrice(match.fare.price) : (custom ?? own.result.fare), rule, trip))
+    : miniVanAddition(plainPrice(match.fare.price), rule, trip);
   // Your rate itself is a row under the price; changing its miles and time stays a tap away here.
   const rateItems: MenuItem[] = [
     ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: () => { setRateEdits(count => count + 1); setEditingRate(true); } }] : []),
