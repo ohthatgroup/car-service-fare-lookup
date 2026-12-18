@@ -27,7 +27,7 @@ export function GasReceiptsSheet({ start, end, ledger, onClose, onOpen }: {
         <>
           <Section>
             <Row label="Total" detail={money(totals.receipts)} />
-            <Row label="Aximote" detail={money(round2(totals.aximoteFuel))} />
+            {totals.aximoteFuel > 0 ? <Row label="Aximote" detail={money(round2(totals.aximoteFuel))} /> : null}
             {gallons > 0 ? <Row label="Gallons" detail={round2(gallons).toLocaleString("en-US")} /> : null}
             {gallons > 0 ? <Row label="Per gallon" detail={perGallon(paidForMeasured, gallons)} /> : null}
           </Section>
