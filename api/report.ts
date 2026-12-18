@@ -1,5 +1,5 @@
 import { liveReportFrom } from "../server/liveRentalReport";
-import { REPORT_CODE, SharedReport } from "../src/features/today/sharedReportModel";
+import { REPORT_CODE, StoredReport } from "../src/features/today/sharedReportModel";
 /* Shared report previews and the read-only report data, scoped by the existing share code. */
 const SB = "https://axmamofelrnewhbtkwlu.supabase.co";
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF4bWFtb2ZlbHJuZXdoYnRrd2x1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNjY3MzIsImV4cCI6MjEwOTk0MjczMn0.k7eq_pGtEsC9I7nv5AWQ9lk1AhsfmbxH4jrAMXXdsH4";
@@ -29,12 +29,12 @@ async function rpc(name: string, code: string, readKey?: string): Promise<unknow
   return await r.json();
 }
 
-async function frozenReport(code: string): Promise<SharedReport | null> {
-  const report = SharedReport.safeParse(await rpc("fl_get_report_share", code));
+async function frozenReport(code: string): Promise<StoredReport | null> {
+  const report = StoredReport.safeParse(await rpc("fl_get_report_share", code));
   return report.success ? { ...report.data, live: false } : null;
 }
 
-async function currentReport(code: string): Promise<SharedReport | null> {
+async function currentReport(code: string): Promise<StoredReport | null> {
   // Never put this key in a VITE_* variable or bundle it in the browser. Missing rollout config leaves old links working.
   const key = process.env.FARELOOKUP_REPORT_READ_KEY;
   if (key) {
@@ -61,7 +61,7 @@ export default async function handler(req: Request, res: Response) {
     }
   }
   // Messaging apps can cache an old preview indefinitely. New previews link to the report instead of showing a stale total.
-  let report: SharedReport | null = null;
+  let report: StoredReport | null = null;
   if (REPORT_CODE.test(code)) {
     try { report = await frozenReport(code); } catch { /* The report page shows an error if its read fails. */ }
   }

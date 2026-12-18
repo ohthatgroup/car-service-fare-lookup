@@ -37,8 +37,8 @@ export function DaySheet({ open, onClose, settings, onPeriod, onSave }: {
           <Row label="Hours plan" detail={plan || "Not set"} onClick={() => setEditing("plan")} />
         </Section>
         <Section header="Reports">
-          <Segmented label="Report opens as" value={settings.reportFormat ?? "pdf"}
-            options={[{ value: "pdf", label: "PDF" }, { value: "csv", label: "CSV" }, { value: "link", label: "Link" }]} onChange={reportFormat => void onSave({ reportFormat })} />
+          <Segmented label="Report opens as" value={settings.reportFormat ?? "screen"}
+            options={[{ value: "screen", label: "On screen" }, { value: "pdf", label: "PDF" }, { value: "csv", label: "CSV" }, { value: "link", label: "Link" }]} onChange={reportFormat => void onSave({ reportFormat })} />
         </Section>
         <Section header="New jobs">
           <SwitchRow label="Paid at the ride" checked={settings.paidAtRide ?? true} onChange={paidAtRide => void onSave({ paidAtRide })} />

@@ -7,6 +7,8 @@ import { dayLabel, hoursLabel } from "./format";
 import { useSharedReport, type SharedReport, type SharedRow } from "./reportShare";
 import { rideFacts, rideTimes } from "./reportRide";
 import { EVERYTHING, type Shows } from "./reportShows";
+import type { ReportView } from "./reportView";
+import { ReportViewBody } from "./ReportViewBody";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 /** "-$12.50" as Today writes a cost: with a true minus. */
@@ -18,12 +20,25 @@ export function SharedReportScreen({ code }: { code: string }) {
   const lookup = useSharedReport(code);
   return (
     <Screen title={<Wordmark />}>
-      {lookup.data ? <Body report={lookup.data} /> : (
+      {lookup.data ? (lookup.data.v === 2 ? <ViewBody view={lookup.data} /> : <Body report={lookup.data} />) : (
         <p className="px-4 py-8 text-center text-label-2">
           {lookup.data === null ? "This report link was turned off." : lookup.isError ? lookup.error.message : "Loading…"}
         </p>
       )}
     </Screen>
+  );
+}
+
+/** A report as picked under Shows: only what was picked. */
+function ViewBody({ view }: { view: ReportView }) {
+  return (
+    <>
+      <header className="mb-3 flex min-h-tap flex-col items-center justify-center text-center">
+        <h2 className="text-headline font-semibold">{view.title}</h2>
+        <p className="text-footnote text-label-2">{view.live ? "Updated " : "Made "}{made.format(new Date(view.made))}</p>
+      </header>
+      <ReportViewBody view={view} />
+    </>
   );
 }
 

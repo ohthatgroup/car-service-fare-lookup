@@ -94,7 +94,7 @@ describe("a live link", () => {
     if (!shows) delete frozen.shows;
     // The live read leaves notes out.
     const ledger = { ...data, jobs: data.jobs.map(job => ({ ...job, notes: null })) };
-    return liveReportFrom({ snapshot: frozen, ledger }, new Date("2026-11-28T12:00:00Z"));
+    return liveReportFrom({ snapshot: frozen, ledger }, new Date("2026-11-28T12:00:00Z")) as SharedReport | null;
   };
 
   it("keeps what was switched off out of every fresh copy", () => {

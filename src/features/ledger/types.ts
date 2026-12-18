@@ -49,6 +49,8 @@ export const CalcSettings = z
     businessName: z.string().max(60).optional().catch(undefined),
     /** What a report leaves out, by customer (customerKey): the groups switched off under Shows. */
     reportHidden: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
+    /** What a report shows, by customer (customerKey) or "*" for all customers: the groups and items switched on under Shows. */
+    reportPicks: z.record(z.string(), z.unknown()).optional().catch(undefined),
     /** Whether a run link shows each stop's photo and note; both shown when unset. */
     runLinkPhotos: z.boolean().optional().catch(undefined),
     runLinkNotes: z.boolean().optional().catch(undefined),
@@ -58,8 +60,8 @@ export const CalcSettings = z
     nightStartsAt: z.number().int().min(16).max(23).optional().catch(undefined),
     /** Zip code for the work week's Shabbos times; Crown Heights (11233) when unset. */
     shabbosZip: z.string().regex(/^\d{5}$/).optional().catch(undefined),
-    /** The format Report opens on; PDF when unset. */
-    reportFormat: z.enum(["pdf", "csv", "link"]).optional().catch(undefined),
+    /** The format Report opens on; On screen when unset. */
+    reportFormat: z.enum(["screen", "pdf", "csv", "link"]).optional().catch(undefined),
     /** Whether a job made while matching drives starts as paid; on when unset. */
     paidAtRide: z.boolean().optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),

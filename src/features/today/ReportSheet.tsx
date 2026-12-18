@@ -3,15 +3,17 @@ import { useId, useState, type ReactNode } from "react";
 import { Row, Section, Segmented, Sheet, SwitchRow } from "../../ui";
 import { useSaveSettings, type Ledger } from "../ledger";
 import { CustomersSheet, customerOptions, customersLabel } from "./CustomersSheet";
-import { buildReport, customersLedger, customersRange, limitReport, pickedRange, rangeDates, viewRange } from "./report";
-import { reportCsv, reportName } from "./reportCsv";
-import { shareReport } from "./reportShare";
-import { DEFAULT_SHOWS, SHOW_LABELS, SHOWS, showsFor, showsLabel, withShows, type Shows } from "./reportShows";
+import { pickedRange, rangeDates, viewRange } from "./report";
+import { reportName } from "./reportCsv";
+import { shareView } from "./reportShare";
+import { CUSTOMER_PICKS, GROUP_LABELS, GROUPS, groupOn, ITEM_LABELS, ITEMS, itemsLabel, picksFor, picksKey, picksLabel, toggleGroup, toggleItem, type Group, type Picks } from "./reportPicks";
+import { buildView, viewCsv } from "./reportView";
+import { ReportViewBody } from "./ReportViewBody";
 import type { TodayView } from "./TodayScreen";
 import { useWorkWeek } from "./zmanim";
 
-type Format = "pdf" | "csv" | "link";
-const FORMATS: { value: Format; label: string }[] = [{ value: "pdf", label: "PDF" }, { value: "csv", label: "CSV" }, { value: "link", label: "Link" }];
+type Format = "screen" | "pdf" | "csv" | "link";
+const FORMATS: { value: Format; label: string }[] = [{ value: "screen", label: "On screen" }, { value: "pdf", label: "PDF" }, { value: "csv", label: "CSV" }, { value: "link", label: "Link" }];
 
 /** Hands the file to the phone's share sheet (Save to Files, Mail, Print), or downloads it where there's none. */
 async function deliver(file: File): Promise<boolean> {
@@ -52,7 +54,7 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   const dates = rangeDates(shown, ledger, today);
   const [start, setStart] = useState(dates.start);
   const [end, setEnd] = useState(dates.end);
-  const [format, setFormat] = useState<Format>(ledger.settings.reportFormat ?? "pdf");
+  const [format, setFormat] = useState<Format>(ledger.settings.reportFormat ?? "screen");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // All customers, or the ones picked.
@@ -63,8 +65,8 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   const pdf = useQuery({
     queryKey: ["report-pdf"],
     queryFn: async () => {
-      const module = await import("./reportPdf");
-      return { draw: module.drawReport, fonts: await module.loadFonts() };
+      const [fonts, draw] = await Promise.all([import("./reportPdf").then(module => module.loadFonts()), import("./reportViewPdf").then(module => module.drawView)]);
+      return { draw, fonts };
     },
     staleTime: Infinity,
     gcTime: Infinity,
@@ -77,27 +79,28 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   // A customer picked who has no rides in the days now chosen isn't part of the report.
   const chosen = picked ? new Set([...picked].filter(key => options.some(option => option.key === key))) : null;
   const ready = valid && (!chosen || chosen.size > 0);
-  // One customer's report opens on what it showed last time; any other starts from the default and isn't kept.
-  const only = chosen?.size === 1 ? ([...chosen][0] ?? null) : null;
-  const [loose, setLoose] = useState<Shows>(DEFAULT_SHOWS);
+  // One customer's report, or all customers', opens on what it showed last time; several customers start from a customer's and aren't kept.
+  const key = picksKey(chosen);
+  const [loose, setLoose] = useState<Picks>(CUSTOMER_PICKS);
   const [showing, setShowing] = useState(false);
+  const [onScreen, setOnScreen] = useState<ReturnType<typeof buildView> | null>(null);
   const save = useSaveSettings();
-  const hidden = ledger.settings.reportHidden;
-  const shows = only != null ? showsFor(hidden, only) : loose;
-  const setShows = (next: Shows) => {
-    if (only == null) return setLoose(next);
-    save({ reportHidden: withShows(hidden, only, next) }).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
+  const kept = ledger.settings.reportPicks;
+  const picks = key != null ? picksFor(kept, key) : loose;
+  const setPicks = (next: Picks) => {
+    if (key == null) return setLoose(next);
+    save({ reportPicks: { ...(kept ?? {}), [key]: next } }).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
   };
 
   const run = async () => {
     setProblem(null);
     const range = start === dates.start && end === dates.end ? shown : pickedRange(start, end, ledger);
-    const report = limitReport(chosen ? buildReport(customersRange(range), customersLedger(ledger, chosen), today) : buildReport(range, ledger, today), shows);
-    if (chosen) report.title = (report.title + " · " + customersLabel(options, chosen)).slice(0, 120);
+    const report = buildView(range, ledger, today, picks, chosen, chosen ? customersLabel(options, chosen) : null);
+    if (format === "screen") return setOnScreen(report);
     if (format === "link") {
       // The share sheet opens straight from the tap, so nothing waits before it.
       try {
-        const result = await shareReport(report, window.location.origin, range.kind === "rental" && chosen ? [...chosen] : null);
+        const result = await shareView(report, window.location.origin, range.kind === "rental" && chosen ? [...chosen] : null);
         void client.invalidateQueries({ queryKey: ["report-links"] });
         if (result === "shared") onClose();
         else if (result === "copied") setProblem("Link copied");
@@ -109,7 +112,7 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
     const name = reportName(start, end);
     let file: File;
     if (format === "csv") {
-      file = new File([reportCsv(report)], name + ".csv", { type: "text/csv" });
+      file = new File([viewCsv(report)], name + ".csv", { type: "text/csv" });
     } else {
       setBusy(true);
       const loaded = pdf.data ?? (await pdf.refetch()).data;
@@ -121,7 +124,7 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   };
 
   const trailing: ReactNode = (
-    <button type="button" disabled={!ready || busy} onClick={() => void run()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">{format === "link" ? "Share" : "Export"}</button>
+    <button type="button" disabled={!ready || busy} onClick={() => void run()} className="min-h-tap px-2 font-semibold text-tint disabled:text-label-3">{format === "link" ? "Share" : format === "screen" ? "Show" : "Export"}</button>
   );
   return (
     <Sheet open onClose={onClose} title="Report" trailing={trailing}>
@@ -129,24 +132,42 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
         <DateRow label="From" value={start} max={end || latest} onChange={setStart} />
         <DateRow label="To" value={end} min={start} max={latest} onChange={setEnd} />
         <Row label="Customers" detail={customersLabel(options, chosen)} onClick={() => setChoosing(true)} />
-        <Row label="Shows" detail={showsLabel(shows)} onClick={() => setShowing(true)} />
+        <Row label="Shows" detail={picksLabel(picks)} onClick={() => setShowing(true)} />
       </Section>
       <Section footer={problem ?? undefined}>
         <Segmented label="Format" value={format} options={FORMATS} onChange={setFormat} />
       </Section>
       {choosing ? <CustomersSheet options={options} picked={chosen} onChange={setPicked} onClose={() => setChoosing(false)} /> : null}
-      {showing ? <ShowsSheet shows={shows} onChange={setShows} onClose={() => setShowing(false)} /> : null}
+      {showing ? <ShowsSheet picks={picks} onChange={setPicks} onClose={() => setShowing(false)} /> : null}
+      {onScreen ? (
+        <Sheet open onClose={() => setOnScreen(null)} title={onScreen.title} closeLabel="Done">
+          <ReportViewBody view={onScreen} />
+        </Sheet>
+      ) : null}
     </Sheet>
   );
 }
 
-/** What the report shows, a switch for each part. */
-function ShowsSheet({ shows, onChange, onClose }: { shows: Shows; onChange: (next: Shows) => void; onClose: () => void }) {
+/** What the report shows: a switch for each group, and once it's on, a row to its own items. */
+function ShowsSheet({ picks, onChange, onClose }: { picks: Picks; onChange: (next: Picks) => void; onClose: () => void }) {
+  const [open, setOpen] = useState<Group | null>(null);
   return (
-    <Sheet open onClose={onClose} title="Shows" closeLabel="Back">
-      <Section>
-        {SHOWS.map(show => <SwitchRow key={show} label={SHOW_LABELS[show]} checked={shows[show]} onChange={on => onChange({ ...shows, [show]: on })} />)}
-      </Section>
-    </Sheet>
+    <>
+      <Sheet open onClose={onClose} title="Shows" closeLabel="Back">
+        <Section>
+          {GROUPS.flatMap(group => [
+            <SwitchRow key={group} label={GROUP_LABELS[group]} checked={groupOn(picks, group)} onChange={on => onChange(toggleGroup(picks, group, on))} />,
+            ...(groupOn(picks, group) ? [<Row key={group + "-items"} label={<span className="pl-4 text-label-2">{GROUP_LABELS[group]}</span>} detail={itemsLabel(picks, group)} onClick={() => setOpen(group)} />] : []),
+          ])}
+        </Section>
+      </Sheet>
+      {open ? (
+        <Sheet open onClose={() => setOpen(null)} title={GROUP_LABELS[open]} closeLabel="Back">
+          <Section>
+            {ITEMS[open].map(item => <SwitchRow key={item} label={ITEM_LABELS[item]} checked={picks.items.includes(item)} onChange={on => onChange(toggleItem(picks, item, on))} />)}
+          </Section>
+        </Sheet>
+      ) : null}
+    </>
   );
 }

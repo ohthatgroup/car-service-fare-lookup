@@ -3,7 +3,7 @@ import handler from "../../api/report";
 import { liveReportFrom } from "../../server/liveRentalReport";
 import { Ledger } from "../../src/features/ledger/reportModel";
 import { buildReport, pickedRange, type ReportRange } from "../../src/features/today/report";
-import { snapshotOf } from "../../src/features/today/sharedReportModel";
+import { snapshotOf, type SharedReport } from "../../src/features/today/sharedReportModel";
 
 const rental = {
   id: "rental-1", starts_on: "2026-11-23", ends_before: "2026-12-21", fixed_cost: 2100,
@@ -41,7 +41,7 @@ describe("existing rental report links", () => {
       live: true, made: now.toISOString(), start: range.start, end: range.end, gross: 265,
       money: { paid: 90, cash: 90 }, rental: { paid: 150 },
     });
-    expect(result?.collect.map(row => row.due)).toEqual([50, 125]);
+    expect((result as SharedReport | null)?.collect.map(row => row.due)).toEqual([50, 125]);
     expect(JSON.stringify(result)).not.toMatch(/outside|Not shared|other-rental/);
   });
 
@@ -49,7 +49,7 @@ describe("existing rental report links", () => {
     const customerCopy = { ...snapshot, title: snapshot.title + " · Alice", rental: null };
     const result = liveReportFrom({ snapshot: customerCopy, ledger: changed }, now);
     expect(result).toMatchObject({ live: true, title: customerCopy.title, gross: 215, rental: null, money: { paid: 90, cash: 90 } });
-    expect(result?.collect.map(row => row.due)).toEqual([125]);
+    expect((result as SharedReport | null)?.collect.map(row => row.due)).toEqual([125]);
     expect(JSON.stringify(result)).not.toContain("Other customer");
   });
 
