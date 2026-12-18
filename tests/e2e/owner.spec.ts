@@ -543,6 +543,23 @@ test("the owner sets the formula's rates in Settings > Pricing, and they're kept
   await expect(pricing.getByRole("button", { name: /^Rates/ })).toContainText("$5/mi");
 });
 
+test("a Pricing save the database refuses says so in the sheet being saved, and the sheet stays open", async ({ page }) => {
+  const ledger = ownerLedger();
+  ledger.tables.fl2_pricing = [];
+  await mockDatabase(page, new Map(), ledger);
+  await page.route("**/rest/v1/fl2_pricing*", route => route.request().method() === "POST"
+    ? route.fulfill({ status: 403, json: { code: "42501", message: "permission denied for table fl2_pricing" } })
+    : route.fallback());
+  await signInAsOwner(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Pricing" }).click();
+  await page.getByRole("dialog", { name: "Pricing" }).getByRole("button", { name: /^Rates/ }).click();
+  const rates = page.getByRole("dialog", { name: "Rates" });
+  await rates.getByRole("textbox", { name: "Per mile" }).first().fill("5");
+  await rates.getByRole("button", { name: "Done" }).click();
+  await expect(rates.getByRole("alert")).toContainText("Couldn’t save pricing");
+});
+
 test("the rental period's gas receipts and tolls each open item by item, tolls by day or by toll", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-28T18:00:00Z"));
   const ledger = ownerLedger();
