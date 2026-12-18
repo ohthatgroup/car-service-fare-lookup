@@ -113,7 +113,7 @@ export function TakeHome({ takeHome, flags, onFix, estimated = flags.length > 0,
           </div>
         </dl>
       </section>
-      {extra ? <section className="mb-7 overflow-hidden rounded-card bg-surface">{extra}</section> : null}
+      {extra ? <section className="mb-7 overflow-hidden rounded-card bg-surface [&>*+*]:border-t [&>*+*]:border-separator/60">{extra}</section> : null}
     </>
   );
 }
