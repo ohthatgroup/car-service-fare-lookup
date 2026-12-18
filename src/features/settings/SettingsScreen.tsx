@@ -10,7 +10,6 @@ import { dayLabel } from "../today/format";
 import { useAximote, useReportLinks } from "../today";
 import { useRunLinks } from "../deliveries";
 import { dateOffset } from "../today/totals";
-import { AlertsRow } from "./AlertsRow";
 import { AximoteSheet } from "./AximoteSheet";
 import { GoogleKeySheet } from "./GoogleKeySheet";
 import { PlacesSheet } from "./PlacesSheets";
@@ -21,6 +20,7 @@ import { ReportLinksSheet } from "./ReportLinksSheet";
 import { VehicleSheet } from "./VehicleSheet";
 import { MinivanLabelSheet } from "./MinivanLabelSheet";
 import { PricingSheet } from "./PricingSheet";
+import { RidesSheet } from "./RidesSheet";
 
 /** The groups Settings opens into, one row each. */
 type Group = "pricing" | "costs" | "places" | "day" | "rides" | "sharing" | "connections";
@@ -69,7 +69,7 @@ export function SettingsScreen() {
         <Row label="My costs" onClick={() => setGroup("costs")} />
         <Row label="Places" onClick={() => setGroup("places")} />
         <Row label="Day" onClick={() => setGroup("day")} />
-        {owner ? <Row label="Rides" onClick={() => setGroup("rides")} /> : null}
+        {owner ? <Row label="Rides and runs" onClick={() => setGroup("rides")} /> : null}
         <Row label="Sharing" onClick={() => setGroup("sharing")} />
         <Row label="Connections" onClick={() => setGroup("connections")} />
       </Section>
@@ -102,11 +102,7 @@ export function SettingsScreen() {
           <Row label="Default period" detail={PERIOD_LABELS[settings.dashboardPeriod ?? "day"]} onClick={() => show("dashboard")} />
         </Section>
       ))}
-      {owner ? groupSheet("rides", "Rides", (
-        <Section>
-          <AlertsRow onProblem={setNote} />
-        </Section>
-      )) : null}
+      {owner ? <RidesSheet open={group === "rides"} onClose={() => setGroup(null)} settings={settings} onSave={patch => saved(patch)} onProblem={setNote} /> : null}
       {groupSheet("sharing", "Sharing", (
         <Section>
           <Row label="Vehicle" subtitle={settings.vehicle?.name || undefined} onClick={() => show("vehicle")} />

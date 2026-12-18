@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Checkmark, PullDown, Row, SearchField, Section, Sheet, SwitchRow, WrapInput } from "../../ui";
+import { useLedger } from "../ledger";
 import { inRetryRound, openAt, REASONS, type Mark, type Marks, type Package, type Plan } from "./plan";
 
 type Show = "all" | "left" | "done";
@@ -81,9 +82,13 @@ export function MissedSheet({ item, mark, onSave, onClear, onClose }: {
   item: Package; mark: Mark | null; onSave: (mark: Mark, photo?: string | null) => void; onClear: () => void; onClose: () => void;
 }) {
   const was = mark?.status === "missed" ? mark : null;
-  const [reason, setReason] = useState<string>(was?.reason ?? "No answer");
+  const settings = useLedger().data?.settings;
+  // The driver's own reasons from Settings, with the one already picked kept in the list.
+  const reasons: string[] = settings?.failureReasons?.length ? settings.failureReasons : [...REASONS];
+  const shown = was?.reason && !reasons.includes(was.reason) ? [...reasons, was.reason] : reasons;
+  const [reason, setReason] = useState<string>(was?.reason ?? reasons[0] ?? "No answer");
   const [note, setNote] = useState(was?.note ?? "");
-  const [retry, setRetry] = useState(was ? !!was.retry : true);
+  const [retry, setRetry] = useState(was ? !!was.retry : settings?.retryAtEnd ?? true);
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [photoState, setPhotoState] = useState<"idle" | "working" | "failed">("idle");
   const hasPhoto = photo !== undefined ? !!photo : !!was?.hasPhoto;
@@ -92,7 +97,7 @@ export function MissedSheet({ item, mark, onSave, onClear, onClose }: {
     <Sheet open onClose={onClose} title="Not delivered" trailing={<button type="button" onClick={save} disabled={photoState === "working"} className="min-h-tap px-1 font-semibold text-tint disabled:text-label-3">Save</button>}>
       <p className="mb-3 px-4 text-center text-subhead text-label-2 wrap-anywhere">{item.name}</p>
       <Section>
-        {REASONS.map(option => (
+        {shown.map(option => (
           <button key={option} type="button" onClick={() => setReason(option)} aria-pressed={option === reason} className="flex min-h-tap w-full items-center px-4 py-2.5 text-left active:bg-fill">
             <span className="flex-1">{option}</span>
             {option === reason ? <Checkmark className="w-4 text-tint" /> : null}

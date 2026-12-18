@@ -109,6 +109,14 @@ async function freeTiming(places: string[], arrive: Date | null): Promise<Timing
   return { legs, tolls: null, leave: arrive ? new Date(arrive.getTime() - legs[0].minutes * 60_000) : null, traffic: false };
 }
 
+/** A driver's ride settings: minutes added before the leave time, and how early the alert comes. */
+async function rideSettings(user: string): Promise<{ buffer: number; lead: number }> {
+  const { data } = await db.from("calc_configs").select("config").eq("user_id", user).maybeSingle();
+  const config = (data?.config ?? {}) as { leaveBufferMinutes?: unknown; alertLeadMinutes?: unknown };
+  const minutes = (value: unknown, max: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : 0);
+  return { buffer: minutes(config.leaveBufferMinutes, 120), lead: minutes(config.alertLeadMinutes, 60) };
+}
+
 /** Works out a ride's drive and saves it: on Google with a key (a press of Check traffic), else on free maps. */
 async function timeRide(ride: RideRow, key = ""): Promise<Record<string, unknown>> {
   const stops = Array.isArray(ride.stops) ? (ride.stops as unknown[]).map(String) : [];
@@ -120,9 +128,12 @@ async function timeRide(ride: RideRow, key = ""): Promise<Record<string, unknown
     try { timing = await googleTiming(key, places, arrive); } catch { return { error: "not found" }; }
   }
   timing ??= await freeTiming(places, arrive);
+  // The leave time comes earlier by the driver's buffer, to park and be there early.
+  const { buffer } = await rideSettings(ride.user_id);
+  const leave = "notFound" in timing || !timing.leave ? null : new Date(timing.leave.getTime() - buffer * 60_000);
   const saved = "notFound" in timing
     ? { timed_at: new Date().toISOString() }
-    : { leave_at: timing.leave?.toISOString() ?? null, legs: timing.legs, tolls: timing.tolls, traffic: timing.traffic, timed_at: new Date().toISOString(), alerted_at: null };
+    : { leave_at: leave?.toISOString() ?? null, legs: timing.legs, tolls: timing.tolls, traffic: timing.traffic, timed_at: new Date().toISOString(), alerted_at: null };
   await db.from("fl2_rides").update(saved).eq("id", ride.id);
   return "notFound" in timing ? { notFound: timing.notFound } : saved;
 }
@@ -146,15 +157,24 @@ async function sendAlerts() {
   const vapid = await keys();
   webpush.setVapidDetails("https://farelookup.vercel.app", vapid.public_key, vapid.private_key);
   const now = Date.now();
-  // Due now, or come due in the last ten minutes (a late minute still gets its alert), and not yet sent.
-  const { data: rides } = await db.from("fl2_rides").select("id, user_id, leave_at, first_stop_at, stops, end_place")
+  // Due now (the driver's lead minutes before the leave time), or come due in the last ten minutes (a late minute
+  // still gets its alert), and not yet sent. Rides up to an hour off are read, since a lead can be up to an hour.
+  const { data: upcoming } = await db.from("fl2_rides").select("id, user_id, leave_at, first_stop_at, stops, end_place")
     .eq("status", "upcoming").is("alerted_at", null)
-    .lte("leave_at", new Date(now + 30_000).toISOString()).gte("leave_at", new Date(now - 10 * 60_000).toISOString());
+    .lte("leave_at", new Date(now + 60 * 60_000 + 30_000).toISOString()).gte("leave_at", new Date(now - 10 * 60_000).toISOString());
+  const leads = new Map<string, number>();
+  const rides = [];
+  for (const ride of upcoming ?? []) {
+    if (!leads.has(ride.user_id)) leads.set(ride.user_id, (await rideSettings(ride.user_id)).lead);
+    const due = Date.parse(ride.leave_at) - (leads.get(ride.user_id) ?? 0) * 60_000;
+    if (due <= now + 30_000 && due >= now - 10 * 60_000) rides.push(ride);
+  }
   let sent = 0;
-  for (const ride of rides ?? []) {
+  for (const ride of rides) {
     const stops = Array.isArray(ride.stops) ? ride.stops as string[] : [];
+    const lead = leads.get(ride.user_id) ?? 0;
     const payload = JSON.stringify({
-      title: "Head out now",
+      title: lead ? "Head out in " + lead + " min" : "Head out now",
       body: (stops[0] ?? ride.end_place) + (ride.first_stop_at ? " by " + clock(ride.first_stop_at) : ""),
       url: "/routes", tag: "ride-" + ride.id,
     });
@@ -171,7 +191,7 @@ async function sendAlerts() {
     }
     await db.from("fl2_rides").update({ alerted_at: new Date().toISOString() }).eq("id", ride.id);
   }
-  return { due: rides?.length ?? 0, sent };
+  return { due: rides.length, sent };
 }
 
 Deno.serve(async req => {
