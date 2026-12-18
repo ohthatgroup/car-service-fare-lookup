@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { GlassSelection } from "./Glass";
+import { PickerRow } from "./MoreMenu";
 
 /** A labelled money input in a list row: the label on the left, $ and the amount on the right. */
 export function MoneyField({ label, value, onChange, placeholder = "0" }: {
@@ -32,29 +32,14 @@ export function cleanMoney(text: string): string {
   return rest.length ? whole + "." + rest.join("").slice(0, 2) : whole;
 }
 
-/** iOS segmented control, as a radio group. */
+/**
+ * A choice between a few options, as a row that shows the one in use and drops down the rest: no segmented
+ * (tab-style) controls anywhere in the app.
+ */
 export function Segmented<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
 }) {
-  return (
-    <div role="radiogroup" aria-label={label} data-glass-host="" className="m-2 grid auto-cols-fr grid-flow-col rounded-[9px] bg-fill p-0.5">
-      {/* A lens of Liquid Glass travels to the chosen option, and follows a finger dragged across. */}
-      <GlassSelection value={value} />
-      {options.map(option => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          onClick={() => onChange(option.value)}
-          className="relative min-h-8 rounded-[7px] text-footnote font-medium"
-        >
-          {value === option.value ? <span aria-hidden="true" data-glass-highlight="" className="absolute inset-0 rounded-[7px] bg-segment shadow-sm [[data-glass-moving]_&]:opacity-0" /> : null}
-          <span className="relative z-20">{option.label}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return <PickerRow label={label} value={value} options={options} onChange={onChange} />;
 }
 
 /** A − value + stepper in a list row. */

@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, more, period, ownerAximote, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
+import { captureShareSheet, choose, expect, mockDatabase, more, period, ownerAximote, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 /** A small JPEG that CI prints for review, like the screen walk's. */
@@ -383,9 +383,9 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
 
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
-  await expect(rates.getByRole("radio", { name: "By working hour" })).toHaveAttribute("aria-checked", "true");
+  await expect(rates.getByRole("button", { name: "Car recovery, By working hour" })).toBeVisible();
   await expect(rates).toContainText("$15.63 an hour");
-  await rates.getByRole("radio", { name: "By the day" }).click();
+  await choose(rates, "Car recovery", "By the day");
   await expect(rates).toContainText("$89.29 a day");
   await rates.getByRole("button", { name: "Done" }).click();
   await expect(rates).toBeHidden();
@@ -417,7 +417,7 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
-  await sheet.getByRole("radio", { name: "By the hour" }).click();
+  await choose(sheet, "Pricing", "By the hour");
   // $55.50 an hour plus 20 miles of gas at $0.278: $61.06 an hour.
   await sheet.getByLabel("Miles an hour").fill("20");
   await expect(sheet).toContainText("$61.06");
@@ -507,10 +507,15 @@ test("the rental period's gas receipts and tolls each open item by item, tolls b
   await expect(row).toContainText("$29.71");
   await row.click();
   const tolls = page.getByRole("dialog", { name: "Tolls" });
+  await expect(tolls).toBeVisible();
   await expect(tolls).toContainText("Thu, Nov 26 · $22.25");
   await expect(tolls).toContainText("George Washington");
   await page.screenshot(review("26b-tolls-by-day"));
-  await tolls.getByRole("radio", { name: "Toll" }).click();
+  await tolls.getByRole("button", { name: "Group by, Day" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Toll" })).toBeVisible();
+  await page.screenshot(review("26d-tolls-group-by-menu"));
+  await page.getByRole("menuitemradio", { name: "Toll" }).click();
+  await expect(tolls.getByRole("button", { name: "Group by, Toll" })).toBeVisible();
   await expect(tolls).toContainText("Bronx-Whitestone · $14.92");
   await expect(tolls).toContainText("George Washington · $14.79");
   await page.screenshot(review("26c-tolls-by-toll"));

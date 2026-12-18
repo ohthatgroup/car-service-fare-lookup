@@ -71,7 +71,9 @@ export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onCh
       title="Your rate"
       trailing={<button type="button" onClick={done} className="min-h-tap px-2 font-semibold text-tint">Done</button>}
     >
-      <Segmented label="Pricing" value={pricing} options={[{ value: "trip", label: "By trip" }, { value: "hourly", label: "By the hour" }]} onChange={setPricing} />
+      <Section>
+        <Segmented label="Pricing" value={pricing} options={[{ value: "trip", label: "By trip" }, { value: "hourly", label: "By the hour" }]} onChange={setPricing} />
+      </Section>
       {hourly ? (
         <Section>
           <NumberField label="Miles an hour" unit="mi" {...field("milesAnHour")} />
