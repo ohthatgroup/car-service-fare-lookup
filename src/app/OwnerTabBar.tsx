@@ -12,14 +12,17 @@ const ROUTES_TAB = { to: "/routes", label: "Routes", Icon: RouteIcon } as const;
 
 /**
  * A signed-in driver's tab bar: a floating glass capsule at the bottom, as in iOS 26. Someone signed out
- * has one screen and no tab bar. Its height is published as --tab-bar so bottom bars sit above it.
+ * has one screen and no tab bar, and so does a shared fare. Its height is published as --tab-bar so bottom bars sit above it.
  */
 export function OwnerTabBar() {
   const account = useAccount();
   const path = useLocation({ select: location => location.pathname });
+  // A fare someone was sent opens on its own, with no tab bar, even for a signed-in driver.
+  const sharedFare = useLocation({ select: location => location.pathname === "/"
+    && ((location.search as { view?: unknown }).view === "shared" || /(^|[#&])fare=/.test(location.hash)) });
   const isOwner = account.status === "signedIn" && account.owner;
   const tabs = isOwner ? [TABS[0], TABS[1], ROUTES_TAB, TABS[2]] : TABS;
-  const shown = account.status === "signedIn" && tabs.some(tab => tab.to === path);
+  const shown = account.status === "signedIn" && !sharedFare && tabs.some(tab => tab.to === path);
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);

@@ -115,10 +115,8 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await page.getByRole("switch", { name: "Return" }).check();
       await snap(page, "05-price-options");
-      await page.getByRole("button", { name: "More" }).click();
-      await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
-      await snap(page, "05b-more-menu");
-      await page.getByRole("menuitemcheckbox", { name: /^Mini van/ }).click();
+      await page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ }).check();
+      await snap(page, "05b-minivan-switch");
       await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /change it$/ }).click();
       await page.getByRole("textbox", { name: "Price" }).fill("140");
       await snap(page, "06-typing-price");

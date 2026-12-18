@@ -84,7 +84,7 @@ test("the owner saves a typed price as the base price everyone sees", async ({ p
   await expect(price).toContainText("$140");
 });
 
-test("Mini van is on for every quote unless Settings turns it off, and More turns it off for one quote", async ({ page }) => {
+test("Mini van is on for every quote unless Settings turns it off, and its switch on the quote turns it off for one quote", async ({ page }) => {
   const ledger = ownerLedger();
   (ledger.tables.calc_configs?.[0] as { config: Record<string, unknown> }).config.minivanDefault = undefined;
   await mockDatabase(page, new Map(), ledger);
@@ -93,7 +93,8 @@ test("Mini van is on for every quote unless Settings turns it off, and More turn
   const price = page.getByRole("region", { name: "Price" });
   // $85 and the sheet's $10 for a mini van.
   await expect(price).toContainText("$95");
-  await more(page, /Mini van/);
+  await expect(page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ })).toBeChecked();
+  await page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ }).uncheck();
   await expect(price).toContainText("$85");
   await expect(page).toHaveURL(/mv=0/);
 
@@ -471,3 +472,17 @@ test("an alias added in Place aliases finds the place, and a removed one stops",
   await expect(dropoff.getByRole("button", { name: /JFK/ })).toHaveCount(0);
 });
 
+
+test("a shared fare opens on its own, with no tab bar, for the signed-in driver too", async ({ page }) => {
+  const saved = await mockDatabase(page, new Map(), ownerLedger());
+  await signInAsOwner(page);
+  await page.goto("/?f=Borough%20Park&t=JFK");
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+  const code = "0123456789abcdef0123456789abcdef";
+  saved.set(code, { from: "Borough Park", to: "JFK", round: false, amount: "$85" });
+  await page.goto("/?view=shared&code=" + code);
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
+  await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Get your own quote" }).click();
+  await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
+});

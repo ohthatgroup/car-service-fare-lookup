@@ -3,6 +3,7 @@ import { money } from "../../lib/money";
 import { Glass, Info, Row, Screen, Section, Wordmark } from "../../ui";
 import { useCatalog } from "../fares";
 import { BreakdownSheet } from "./BreakdownSheet";
+import { formulaRows } from "./formulaRows";
 import { inferAddOns, inferBasis } from "./inferBasis";
 import { lineLabel, type PublicFare } from "./publicFare";
 import { useSharedFare } from "./query";
@@ -52,8 +53,13 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
   );
 }
 
+const BASE_LABELS = new Set(["Base fare", "Zone fare", "List price"]);
+
 function FareCard({ fare }: { fare: PublicFare }) {
-  const lines = fare.showLines === false ? [] : (fare.lines ?? []).filter(line => line.label !== "List price");
+  const listed = fare.showLines === false ? [] : (fare.lines ?? []).filter(line => line.label !== "List price");
+  // A calculated price the driver shares with its formula: the formula's parts stand in for the base fare.
+  const formula = fare.showFormula && fare.showLines !== false ? formulaRows(fare.basis, !!fare.round) : null;
+  const lines = formula ? [...formula, ...listed.filter(line => !BASE_LABELS.has(line.label))] : listed;
   return (
     <section className="mb-6 rounded-card bg-surface px-5 pt-5 pb-4" aria-label="Price">
       {fare.from || fare.to ? (
@@ -69,7 +75,7 @@ function FareCard({ fare }: { fare: PublicFare }) {
           {lines.map((line, index) => (
             <div key={index} className="flex justify-between gap-3 py-0.5">
               <dt className="text-label-2">{lineLabel(line.label)}</dt>
-              <dd className="tabular-nums">{money(line.amount)}</dd>
+              <dd className="tabular-nums">{(line.amount < 0 ? "−" : "") + money(Math.abs(line.amount))}</dd>
             </div>
           ))}
         </dl>

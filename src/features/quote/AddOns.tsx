@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { Checkmark, Close, MoneyField, Row, Section, Segmented, Sheet, Stepper, SwitchRow, WrapInput } from "../../ui";
-import { LATE_NIGHT_HOURS, lateNightPercent, type Addon, type Extras, type Stops, type Wait } from "../pricing";
+import { LATE_NIGHT_HOURS, lateNightPercent, MINIVAN, type Addon, type Extras, type Stops, type Wait } from "../pricing";
 import type { Adjustments } from "./adjust";
 
 type Open = "late" | "wait" | "stops" | "other" | null;
@@ -12,10 +12,12 @@ const set = <span className="text-tint">Set</span>;
  * The quote's add-ons, all on the screen: a switch for one that's on or off (Return), and a row for one that
  * needs a value, which reads Set until it has one. The whole row opens it.
  */
-export function AddOns({ adjust, onAdjust, round }: {
+export function AddOns({ adjust, onAdjust, round, minivan }: {
   adjust: Adjustments; onAdjust: (value: Adjustments) => void;
   /** The Return switch, where the trip can be a round trip. */
   round?: { checked: boolean; onChange: (checked: boolean) => void };
+  /** The larger vehicle's switch, with what it adds to this quote, where the route's base prices one. */
+  minivan?: { amount: number; checked: boolean; onChange: (checked: boolean) => void };
 }) {
   const [open, setOpen] = useState<Open>(null);
   const extras = adjust.extras;
@@ -32,6 +34,7 @@ export function AddOns({ adjust, onAdjust, round }: {
     <>
       <Section header="Add-ons">
         {round ? <SwitchRow label="Return" checked={round.checked} onChange={round.onChange} /> : null}
+        {minivan ? <SwitchRow label={MINIVAN} detail={"+" + money(minivan.amount)} checked={minivan.checked} onChange={minivan.onChange} /> : null}
         <Row label="Late night" detail={late ? late.label + " · +" + late.percent + "%" : set} onClick={() => setOpen("late")} />
         <Row label="Waiting" detail={wait ?? set} onClick={() => setOpen("wait")} />
         <Row label="Extra stops" detail={stops ?? set} onClick={() => setOpen("stops")} />

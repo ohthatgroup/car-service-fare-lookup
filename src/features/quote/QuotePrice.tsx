@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { money, plainPrice } from "../../lib/money";
-import { PullDown, type MenuItem } from "../../ui";
+import { PullDown, Section, SwitchRow, type MenuItem } from "../../ui";
 import { useAccount } from "../account";
 import { useSaveRoutePrice, type PriceKind } from "../prices";
 import type { Catalog, FareMatch } from "../fares";
-import { extrasLines, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
-import type { PublicFare } from "../share";
+import { extrasLines, MINIVAN, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
+import { formulaRows, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AddOns } from "./AddOns";
 import { useOwnRate, type RateDraft } from "./ownRate";
@@ -133,21 +133,23 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
       ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
       : { source: "sheet", price: listPrice };
 
-  // The More menu, in groups: your rate's miles and time, then this quote's options, then removing a saved price.
-  const minivanAdd = options.minivan ? miniVanAddition(plainPrice(match.fare.price), rule, trip) : null;
+  // The calculated price's formula, part by part, to show on the link with the rest of the breakdown.
+  const formula = formulaRows(basis, round);
+  const canShowBreakdown = lines.length > 1 || formula != null;
+  // The larger vehicle's switch, with what it adds to this quote's price as quoted.
+  const withVan = options.minivan && !rating ? sheetQuote({ match, trip, minivan: true, airport: false, customPrice: adjust.customPrice, extras: adjust.extras }, rule) : null;
+  const vanAmount = withVan?.lines.find(line => line.label === MINIVAN)?.amount ?? null;
+
+  // The More menu, in groups: your rate's miles and time, then removing a saved price.
   // Your rate itself is a row under the price; changing its miles and time stays a tap away here.
   const rateItems: MenuItem[] = [
     ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: () => { setRateEdits(count => count + 1); setEditingRate(true); } }] : []),
-  ];
-  const quoteItems: MenuItem[] = [
-    ...(minivanAdd != null ? [{ label: "Mini van", detail: "+" + money(minivanAdd), checked: minivan, onSelect: () => onMinivan(!minivan) }] : []),
-    ...(lines.length > 1 ? [{ label: "Breakdown on link", checked: adjust.shareBreakdown, onSelect: () => onAdjust({ ...adjust, shareBreakdown: !adjust.shareBreakdown }) }] : []),
   ];
   const removeItems: MenuItem[] = [
     ...(signedIn && source === "mine" ? [{ label: "Remove my price", danger: true, onSelect: () => remove("mine") }] : []),
     ...(owner && source === "base" ? [{ label: "Remove base price", danger: true, onSelect: () => remove("base") }] : []),
   ];
-  const more = [rateItems, quoteItems, removeItems].flatMap(group => group.map((item, index) => ({ ...item, group: index === 0 })));
+  const more = [rateItems, removeItems].flatMap(group => group.map((item, index) => ({ ...item, group: index === 0 })));
 
   return (
     <>
@@ -184,19 +186,25 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
         {match.fare.note ? <p className="mt-3 text-footnote text-label-2">{match.fare.note}</p> : null}
       </section>
       {removeFailed ? <p role="alert" className="px-4 pb-3 text-footnote text-red">Your price wasn’t removed. Try again.</p> : null}
-      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }} />
+      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }}
+        minivan={vanAmount != null ? { amount: vanAmount, checked: minivan, onChange: onMinivan } : undefined} />
+      {canShowBreakdown ? (
+        <Section>
+          <SwitchRow label="Breakdown on link" checked={adjust.shareBreakdown} onChange={shareBreakdown => onAdjust({ ...adjust, shareBreakdown })} />
+        </Section>
+      ) : null}
       {own.status === "ready" || own.status === "needsInputs" ? (
         <RateSheet key={rateEdits} open={editingRate} onClose={() => setEditingRate(false)}
           inputs={own.status === "ready" ? own.inputs : (draft ?? {})} rates={own.status === "ready" ? own.result.rates : own.rates}
           endsAtHub={own.endsAtHub} round={round} onChange={next => { setDraft(next); setUseRate(true); }} />
       ) : null}
       <QuoteActions
-        fare={{ from, to, round, amount, lines: shareLines, showLines: adjust.shareBreakdown, basis }}
+        fare={{ from, to, round, amount, lines: shareLines, showLines: adjust.shareBreakdown, ...(adjust.shareBreakdown && formula ? { showFormula: true } : {}), basis }}
         trip={key}
         listPrice={listed}
         listLabel={label}
         perHour={perHour}
-        hasBreakdown={shareLines.length > 1}
+        hasBreakdown={canShowBreakdown}
         adjust={adjust}
         onAdjust={onAdjust}
         logFare={own.status === "hidden" ? undefined : total}

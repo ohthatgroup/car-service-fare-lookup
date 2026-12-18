@@ -32,6 +32,8 @@ export const PublicFare = z.object({
     .nullish(),
   /** Whether the driver lists the lines on the fare itself; the breakdown behind (i) always names them. Older links that carry lines list them. */
   showLines: z.boolean().nullish(),
+  /** Whether the lines start with the formula itself (miles, minutes, tolls, rounding), for a calculated price. */
+  showFormula: z.boolean().nullish(),
   /** Where the base price came from, so the rider's breakdown can show how it was made. */
   basis: z
     .object({

@@ -1,4 +1,4 @@
-import { expect, mockDatabase, more, test, typePrice } from "./fixtures";
+import { expect, mockDatabase, test, typePrice } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -27,7 +27,8 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
 
   await page.getByRole("switch", { name: "Return" }).check();
   await expect(price).toContainText("$130");
-  await more(page, "Mini van");
+  await expect(page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)\s*\+\$15/ })).not.toBeChecked();
+  await page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ }).check();
   await expect(price).toContainText("$145");
   await expect(page).toHaveURL(/trip=round/);
   await expect(page).toHaveURL(/mv=1/);
@@ -59,8 +60,7 @@ test("a price worked out by the formula says so", async ({ mocked: page }) => {
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
   await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round&mv=1");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
-  await page.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: /^Mini van/ })).toBeChecked();
+  await expect(page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ })).toBeChecked();
 });
 
 test("swapping the stops keeps the round trip", async ({ mocked: page }) => {
@@ -103,7 +103,7 @@ test("any two addresses get a calculated price from Google's miles, minutes and 
   await expect(price).toContainText("$280");
   await expect(page).toHaveURL(/trip=round/);
   // The minivan addition is there on an address-to-address trip too.
-  await more(page, "Mini van");
+  await page.getByRole("switch", { name: /^Minivan \/ SUV \(8 passenger\)/ }).check();
   await expect(price).toContainText("$303");
 });
 
