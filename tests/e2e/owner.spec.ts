@@ -526,6 +526,8 @@ test("a shared fare opens on its own, with no tab bar, for the signed-in driver 
 test("the owner sets the formula's rates in Settings > Pricing, and they're kept for every quote", async ({ page }) => {
   const ledger = ownerLedger();
   ledger.tables.fl2_pricing = [];
+  page.on("console", message => { if (message.type() === "error") console.log("page error:", message.text()); });
+  page.on("pageerror", error => console.log("page exception:", error.message));
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.goto("/settings");
@@ -538,5 +540,7 @@ test("the owner sets the formula's rates in Settings > Pricing, and they're kept
   await rates.getByRole("textbox", { name: "Per mile" }).first().fill("5");
   await rates.getByRole("button", { name: "Done" }).click();
   await expect.poll(() => ledger.writes.find(write => write.table === "fl2_pricing")?.row).toMatchObject({ id: 1, config: expect.objectContaining({ cityPerMile: 5, cityPerMinute: 0.42 }) });
+  await expect(rates).toBeHidden();
+  await expect(pricing).not.toContainText("Couldn’t save");
   await expect(pricing.getByRole("button", { name: /^Rates/ })).toContainText("$5/mi");
 });
