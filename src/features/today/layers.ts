@@ -16,6 +16,9 @@ export type Layer =
   | { kind: "closeout"; date: string }
   | { kind: "transactions"; title: string; start: string | null; end: string | null }
   | { kind: "rentalPayments"; rentalId: string }
+  /** A period's gas receipts, or its tolls, item by item. */
+  | { kind: "gasReceipts"; start: string | null; end: string | null }
+  | { kind: "tolls"; start: string | null; end: string | null }
   /** The jobs behind one flag, such as every job missing its fare. */
   | { kind: "jobs"; title: string; ids: string[] }
   /** The days behind one flag: drives to match, or gas to enter. */
