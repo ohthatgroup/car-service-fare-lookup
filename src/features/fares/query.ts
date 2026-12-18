@@ -20,12 +20,13 @@ export async function fetchCatalog(): Promise<CatalogData> {
     supabase.from("grid_cells").select("base,row_index,row_label,col_index,col_label,price")
       .order("base").order("row_index").order("col_index"),
     supabase.from("base_rules").select("base,airport_pickup_fee,minivan_brackets,grid_label"),
-    supabase.from("fl2_pricing" as never).select("config").maybeSingle(),
+    supabase.from("fl2_pricing" as never).select("config, updated_at").maybeSingle(),
   ]);
   const error = fares.error ?? grid.error ?? rules.error;
   if (error) throw new Error("Couldn’t load prices: " + error.message);
   // Pricing that can't be read prices with the built-in values; the price list still loads.
-  return { fares: validRows(FareRow, fares.data), grid: validRows(GridCell, grid.data), rules: validRows(BaseRule, rules.data), pricing: (pricing.data as { config?: unknown } | null)?.config ?? {} };
+  return { fares: validRows(FareRow, fares.data), grid: validRows(GridCell, grid.data), rules: validRows(BaseRule, rules.data), pricing: (pricing.data as { config?: unknown } | null)?.config ?? {},
+    pricingAt: (pricing.data as { updated_at?: string } | null)?.updated_at ?? "" };
 }
 
 /**
@@ -48,9 +49,10 @@ export function useCatalog({ enabled = true }: { enabled?: boolean } = {}) {
 export function useSavePricing() {
   const queryClient = useQueryClient();
   return async (config: PricingConfig) => {
-    const { error } = await supabase.from("fl2_pricing" as never).upsert({ id: 1, config, updated_at: new Date().toISOString() } as never);
+    const savedAt = new Date().toISOString();
+    const { error } = await supabase.from("fl2_pricing" as never).upsert({ id: 1, config, updated_at: savedAt } as never);
     if (error) throw new Error("Couldn’t save pricing. Try again.");
-    setPricing(config);
+    setPricing(config, savedAt);
     await queryClient.invalidateQueries({ queryKey: ["catalog"] });
   };
 }

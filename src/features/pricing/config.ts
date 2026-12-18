@@ -40,14 +40,26 @@ export type PricingConfig = z.infer<typeof PricingConfig>;
 export const DEFAULT_PRICING: PricingConfig = PricingConfig.parse({});
 
 let current: PricingConfig = DEFAULT_PRICING;
+let currentAt = "";
 
 /** The pricing the app prices with now: the owner's, once the price list has loaded, else the built-in one. */
 export const pricingNow = (): PricingConfig => current;
 
-/** Reads the stored row (unknown keys dropped, bad values back to the built-in ones) and prices with it from now on. */
-export function setPricing(stored: unknown): PricingConfig {
+/**
+ * Reads the stored row (unknown keys dropped, bad values back to the built-in ones) and prices with it from now on.
+ * `savedAt` is when that pricing was saved: an older copy (a price list cached before a save) never replaces a newer one.
+ */
+export function setPricing(stored: unknown, savedAt = ""): PricingConfig {
+  if (currentAt && savedAt < currentAt) return current;
   current = PricingConfig.parse(stored && typeof stored === "object" ? stored : {});
+  currentAt = savedAt;
   return current;
+}
+
+/** Back to the built-in pricing, for tests. */
+export function resetPricing(): void {
+  current = DEFAULT_PRICING;
+  currentAt = "";
 }
 
 /** Rounds a price the way formula prices round. */

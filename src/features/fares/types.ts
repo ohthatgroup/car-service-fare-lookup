@@ -43,5 +43,7 @@ export const CatalogData = z.object({
   rules: z.array(BaseRule),
   /** The owner's pricing (Settings > Pricing); missing in a price list cached before it was kept. */
   pricing: z.unknown().optional(),
+  /** When that pricing was saved, so an older cached copy never replaces it. */
+  pricingAt: z.string().optional(),
 });
 export type CatalogData = z.infer<typeof CatalogData>;

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { formulaOneWay, formulaPrice, formulaRoundTrip } from "../../src/features/fares/formula";
-import { DEFAULT_PRICING, lateNightPercent, miniVanAddition, setPricing } from "../../src/features/pricing";
+import { DEFAULT_PRICING, lateNightPercent, miniVanAddition, pricingNow, resetPricing, setPricing } from "../../src/features/pricing";
 
-afterEach(() => { setPricing({}); });
+afterEach(() => { resetPricing(); });
 
 describe("pricing from Settings > Pricing", () => {
   it("is the built-in pricing when nothing is kept, and a bad value falls back to it", () => {
@@ -17,6 +17,14 @@ describe("pricing from Settings > Pricing", () => {
     expect(formulaPrice(9, 50)).toBe(70);
     expect(formulaRoundTrip(70)).toBe(140);
     expect(formulaOneWay(140)).toBe(70);
+  });
+
+  it("keeps a newer save over an older cached copy", () => {
+    setPricing({ cityPerMile: 5 }, "2026-12-18T08:00:00Z");
+    setPricing({ cityPerMile: 4 }, "2026-12-17T08:00:00Z");
+    expect(pricingNow().cityPerMile).toBe(5);
+    setPricing({ cityPerMile: 6 }, "2026-12-18T09:00:00Z");
+    expect(pricingNow().cityPerMile).toBe(6);
   });
 
   it("adds the owner's late night percent and mini van bands", () => {

@@ -35,7 +35,7 @@ export type FareMatch = { fare: FareRow; reversed: boolean };
 export function buildCatalog(data: CatalogData): Catalog {
   const { fares, grid, rules } = data;
   // The price list carries the owner's pricing; every price worked out from here on uses it.
-  setPricing(data.pricing ?? {});
+  setPricing(data.pricing ?? {}, data.pricingAt ?? "");
   const rulesByBase = new Map(rules.map(rule => [rule.base, rule]));
   const sheetCounts = new Map<string, number>();
   // Formula prices extend a base's sheet, so they count toward it; community routes don't.
