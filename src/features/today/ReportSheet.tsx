@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
-import { Row, Section, Segmented, Sheet } from "../../ui";
-import type { Ledger } from "../ledger";
+import { Row, Section, Segmented, Sheet, SwitchRow } from "../../ui";
+import { useSaveSettings, type Ledger } from "../ledger";
 import { CustomersSheet, customerOptions, customersLabel } from "./CustomersSheet";
-import { buildReport, customersLedger, customersRange, pickedRange, rangeDates, viewRange } from "./report";
+import { buildReport, customersLedger, customersRange, limitReport, pickedRange, rangeDates, viewRange } from "./report";
 import { reportCsv, reportName } from "./reportCsv";
 import { shareReport } from "./reportShare";
+import { DEFAULT_SHOWS, SHOW_LABELS, SHOWS, showsFor, showsLabel, withShows, type Shows } from "./reportShows";
 import type { TodayView } from "./TodayScreen";
 import { useWorkWeek } from "./zmanim";
 
@@ -76,11 +77,22 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
   // A customer picked who has no rides in the days now chosen isn't part of the report.
   const chosen = picked ? new Set([...picked].filter(key => options.some(option => option.key === key))) : null;
   const ready = valid && (!chosen || chosen.size > 0);
+  // One customer's report opens on what it showed last time; any other starts from the default and isn't kept.
+  const only = chosen?.size === 1 ? ([...chosen][0] ?? null) : null;
+  const [loose, setLoose] = useState<Shows>(DEFAULT_SHOWS);
+  const [showing, setShowing] = useState(false);
+  const save = useSaveSettings();
+  const hidden = ledger.settings.reportHidden;
+  const shows = only != null ? showsFor(hidden, only) : loose;
+  const setShows = (next: Shows) => {
+    if (only == null) return setLoose(next);
+    save({ reportHidden: withShows(hidden, only, next) }).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
+  };
 
   const run = async () => {
     setProblem(null);
     const range = start === dates.start && end === dates.end ? shown : pickedRange(start, end, ledger);
-    const report = chosen ? buildReport(customersRange(range), customersLedger(ledger, chosen), today) : buildReport(range, ledger, today);
+    const report = limitReport(chosen ? buildReport(customersRange(range), customersLedger(ledger, chosen), today) : buildReport(range, ledger, today), shows);
     if (chosen) report.title = (report.title + " · " + customersLabel(options, chosen)).slice(0, 120);
     if (format === "link") {
       // The share sheet opens straight from the tap, so nothing waits before it.
@@ -117,11 +129,24 @@ export function ReportSheet({ view, date, ledger, today, onClose }: { view: Toda
         <DateRow label="From" value={start} max={end || latest} onChange={setStart} />
         <DateRow label="To" value={end} min={start} max={latest} onChange={setEnd} />
         <Row label="Customers" detail={customersLabel(options, chosen)} onClick={() => setChoosing(true)} />
+        <Row label="Shows" detail={showsLabel(shows)} onClick={() => setShowing(true)} />
       </Section>
       <Section footer={problem ?? undefined}>
         <Segmented label="Format" value={format} options={FORMATS} onChange={setFormat} />
       </Section>
       {choosing ? <CustomersSheet options={options} picked={chosen} onChange={setPicked} onClose={() => setChoosing(false)} /> : null}
+      {showing ? <ShowsSheet shows={shows} onChange={setShows} onClose={() => setShowing(false)} /> : null}
+    </Sheet>
+  );
+}
+
+/** What the report shows, a switch for each part. */
+function ShowsSheet({ shows, onChange, onClose }: { shows: Shows; onChange: (next: Shows) => void; onClose: () => void }) {
+  return (
+    <Sheet open onClose={onClose} title="Shows" closeLabel="Back">
+      <Section>
+        {SHOWS.map(show => <SwitchRow key={show} label={SHOW_LABELS[show]} checked={shows[show]} onChange={on => onChange({ ...shows, [show]: on })} />)}
+      </Section>
     </Sheet>
   );
 }

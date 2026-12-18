@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Ledger } from "../../src/features/ledger";
-import { buildReport, customersLedger, customersRange, pickedRange, rangeDates, viewRange } from "../../src/features/today/report";
+import { buildReport, customersLedger, customersRange, limitReport, pickedRange, rangeDates, viewRange } from "../../src/features/today/report";
+import { EVERYTHING } from "../../src/features/today/reportShows";
 import { customerOptions, customersLabel } from "../../src/features/today/CustomersSheet";
 import { customerKey, customerNames, matchingCustomers, savedCustomer } from "../../src/features/ledger";
 import { reportCsv, reportName } from "../../src/features/today/reportCsv";
@@ -135,13 +136,15 @@ describe("a report", () => {
     const report = buildReport(pickedRange("2026-11-26", "2026-11-27", data), data, "2026-12-06");
     const first = report.rows[0];
     if (first) report.rows[0] = { ...first, ride: '=HYPERLINK("x")' };
-    const csv = reportCsv(report);
+    // The columns a report had before Shows, with times, notes, payments and how they were paid left out.
+    const old = { ...EVERYTHING, paid: false, times: false, notes: false, method: false };
+    const csv = reportCsv(limitReport(report, old));
     expect(csv.startsWith("\uFEFFDate,Ride,Customer,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance\r\n")).toBe(true);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain("2026-11-27,\"Williamsburg → Monsey, the long way, with a stop\",,150.00,,,,,24.74,24.74,125.26,230.02");
     expect(csv).toContain("2026-11-27,Monsey → Lakewood,,,,,,,,0.00,0.00,230.02");
     data.jobs[0] = { ...data.jobs[0], customer: "David Cohen" } as never;
-    expect(reportCsv(buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06"))).toContain("\r\n2026-11-26,Borough Park → JFK,David Cohen,85.00,");
+    expect(reportCsv(limitReport(buildReport(pickedRange("2026-11-26", "2026-11-26", data), data, "2026-12-06"), old))).toContain("\r\n2026-11-26,Borough Park → JFK,David Cohen,85.00,");
     expect(reportName("2026-11-26", "2026-11-26")).toBe("farelookup-2026-11-26");
     expect(reportName("2026-11-20", "2026-11-28")).toBe("farelookup-2026-11-20-to-2026-11-28");
   });

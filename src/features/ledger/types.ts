@@ -47,6 +47,8 @@ export const CalcSettings = z
     breakdownOnLinks: z.boolean().optional().catch(undefined),
     /** The name at the top of report and run PDFs; FareLookup when unset or blank. */
     businessName: z.string().max(60).optional().catch(undefined),
+    /** What a report leaves out, by customer (customerKey): the groups switched off under Shows. */
+    reportHidden: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
     /** Whether a run link shows each stop's photo and note; both shown when unset. */
     runLinkPhotos: z.boolean().optional().catch(undefined),
     runLinkNotes: z.boolean().optional().catch(undefined),
@@ -94,6 +96,10 @@ export const JobRow = z.object({
   started_at: z.string().nullable().optional().transform(v => v ?? null),
   /** When it was logged. Jobs are logged when done, so drives that ended before this belong to it. */
   created_at: z.string().nullable().optional().transform(v => v ?? null),
+  ended_at: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  /** Where the job was logged from: manual, whatsapp, user_reconciliation, legacy_calculator. */
+  source: z.string().nullable().optional(),
   /** Null on older jobs, which link their drives through segments.job_id instead. */
   drive_ids: z.array(z.string()).nullable().optional().transform(v => v ?? null),
 });
@@ -148,6 +154,8 @@ export type AllocationRow = z.infer<typeof AllocationRow>;
 
 export const PaymentRow = z.object({
   id: z.string(), job_id: z.string(), received_on: z.string().nullable(), amount: num,
+  received_at: z.string().nullable().optional(),
+  method: z.string().nullable().optional(),
   /** The phone-made key a row logged through the outbox was sent with, so a queued copy isn't counted beside it. */
   source_key: z.string().nullable().optional().transform(v => v ?? null),
 });

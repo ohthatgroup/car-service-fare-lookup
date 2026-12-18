@@ -7,6 +7,7 @@ import { hoursLabel } from "../../lib/time";
 import { parseTtf } from "../../lib/ttf";
 import { dayLabel } from "./format";
 import type { Report } from "./report";
+import { rideFacts, shortNote } from "./reportRide";
 
 export type ReportFonts = { regular: EmbeddedFont; bold: EmbeddedFont };
 
@@ -83,69 +84,86 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
     else pillRows.push([pill]);
   }
   const flagsHeight = pillRows.length ? pillRows.length * 24 + 4 : 0;
+  const { shows } = report;
+  // Without costs the card is the fares alone, with no take-home and nothing on where they went.
+  if (!shows.costs && shows.fares) {
+    ensure(94);
+    page.rect(M, y, W, 94, SURFACE, RADIUS);
+    text("Fares", M + 20, y + 30, 11, { color: LABEL_2 });
+    text(money(round(report.gross)), M + 20, y + 72, 40, { bold: true });
+    y += 94 + GAP;
+  }
   const cardHeight = 20 + 16 + 42 + flagsHeight + 18 + 8 + 16 + 30 + 14;
-  ensure(cardHeight);
-  page.rect(M, y, W, cardHeight, SURFACE, RADIUS);
-  let at = y + 20;
-  text(report.estimated ? "Estimated take-home" : "Take-home", M + 20, at + 10, 11, { color: LABEL_2 });
-  at += 16;
-  const amount = money(round(report.takeHome));
-  text(amount, M + 20, at + 36, 40, { bold: true });
-  text("of " + money(round(report.gross)), M + 20 + doc.width(amount, "bold", 40) + 10, at + 36, 12, { color: LABEL_2 });
-  at += 42;
-  for (const row of pillRows) {
-    let x = M + 20;
-    for (const pill of row) {
-      page.rect(x, at + 6, pill.width, 18, FILL, 9);
-      text(pill.flag, x + 9, at + 18.5, 9, { color: LABEL_2 });
-      x += pill.width + 6;
+  if (shows.costs) {
+    ensure(cardHeight);
+    page.rect(M, y, W, cardHeight, SURFACE, RADIUS);
+    let at = y + 20;
+    text(report.estimated ? "Estimated take-home" : "Take-home", M + 20, at + 10, 11, { color: LABEL_2 });
+    at += 16;
+    const amount = money(round(report.takeHome));
+    text(amount, M + 20, at + 36, 40, { bold: true });
+    if (shows.fares) text("of " + money(round(report.gross)), M + 20 + doc.width(amount, "bold", 40) + 10, at + 36, 12, { color: LABEL_2 });
+    at += 42;
+    for (const row of pillRows) {
+      let x = M + 20;
+      for (const pill of row) {
+        page.rect(x, at + 6, pill.width, 18, FILL, 9);
+        text(pill.flag, x + 9, at + 18.5, 9, { color: LABEL_2 });
+        x += pill.width + 6;
+      }
+      at += 24;
     }
-    at += 24;
-  }
-  if (pillRows.length) at += 4;
-  at += 18;
-  const parts = [
-    { label: "Kept", value: money(round(report.takeHome)), share: Math.max(0, report.takeHome), color: GREEN },
-    { label: "Car", value: minus(report.car), share: Math.max(0, report.car), color: INDIGO },
-    { label: "Gas, tolls", value: minus(report.costs), share: Math.max(0, report.costs), color: ORANGE },
-  ];
-  const total = parts.reduce((sum, part) => sum + part.share, 0);
-  const barW = W - 40;
-  page.rect(M + 20, at, barW, 8, FILL, 4);
-  if (total > 0) {
-    const shown = parts.filter(part => part.share > 0);
-    const space = barW - (shown.length - 1) * 2;
-    let x = M + 20;
-    shown.forEach(part => {
-      const width = (part.share / total) * space;
-      page.rect(x, at, width, 8, part.color, Math.min(4, width / 2));
-      x += width + 2;
+    if (pillRows.length) at += 4;
+    at += 18;
+    const parts = [
+      { label: "Kept", value: money(round(report.takeHome)), share: Math.max(0, report.takeHome), color: GREEN },
+      { label: "Car", value: minus(report.car), share: Math.max(0, report.car), color: INDIGO },
+      { label: "Gas, tolls", value: minus(report.costs), share: Math.max(0, report.costs), color: ORANGE },
+    ];
+    const total = parts.reduce((sum, part) => sum + part.share, 0);
+    const barW = W - 40;
+    page.rect(M + 20, at, barW, 8, FILL, 4);
+    if (total > 0) {
+      const shown = parts.filter(part => part.share > 0);
+      const space = barW - (shown.length - 1) * 2;
+      let x = M + 20;
+      shown.forEach(part => {
+        const width = (part.share / total) * space;
+        page.rect(x, at, width, 8, part.color, Math.min(4, width / 2));
+        x += width + 2;
+      });
+    }
+    at += 8 + 16;
+    const column = barW / 3;
+    parts.forEach((part, index) => {
+      const x = M + 20 + index * column;
+      page.circle(x + 3.5, at - 3.5, 3.5, part.color);
+      text(part.label, x + 11, at, 9.5, { color: LABEL_2 });
+      text(part.value, x, at + 18, 13, { bold: true });
     });
+    y += cardHeight + GAP;
   }
-  at += 8 + 16;
-  const column = barW / 3;
-  parts.forEach((part, index) => {
-    const x = M + 20 + index * column;
-    page.circle(x + 3.5, at - 3.5, 3.5, part.color);
-    text(part.label, x + 11, at, 9.5, { color: LABEL_2 });
-    text(part.value, x, at + 18, 13, { bold: true });
-  });
-  y += cardHeight + GAP;
 
-  // Time against the plan, as the ring on Today.
-  ensure(78);
-  page.rect(M, y, W, 78, SURFACE, RADIUS);
-  const ring = { x: M + 20 + 25, y: y + 39, r: 22 };
-  page.arc(ring.x, ring.y, ring.r, 1, FILL, 6);
-  if (report.planned) page.arc(ring.x, ring.y, ring.r, report.hours / report.planned, TINT, 6);
-  const half = (W - 90) / 2;
-  const worked = M + 90;
-  text("Worked", worked, y + 26, 9.5, { color: LABEL_2 });
-  text(hoursLabel(report.hours), worked, y + 46, 16, { bold: true });
-  if (report.planned) text("of " + hoursLabel(report.planned), worked, y + 62, 9.5, { color: LABEL_2 });
-  text("Per hour", worked + half, y + 26, 9.5, { color: LABEL_2 });
-  text(report.hours > 0 ? money(round(report.takeHome / report.hours)) : "—", worked + half, y + 46, 16, { bold: true });
-  y += 78 + (report.receipts || report.rental ? GAP : SECTION_GAP);
+  // Time against the plan, as the ring on Today; per hour only with take-home.
+  if (shows.times) {
+    ensure(78);
+    page.rect(M, y, W, 78, SURFACE, RADIUS);
+    const ring = { x: M + 20 + 25, y: y + 39, r: 22 };
+    page.arc(ring.x, ring.y, ring.r, 1, FILL, 6);
+    if (report.planned) page.arc(ring.x, ring.y, ring.r, report.hours / report.planned, TINT, 6);
+    const half = (W - 90) / 2;
+    const worked = M + 90;
+    text("Worked", worked, y + 26, 9.5, { color: LABEL_2 });
+    text(hoursLabel(report.hours), worked, y + 46, 16, { bold: true });
+    if (report.planned) text("of " + hoursLabel(report.planned), worked, y + 62, 9.5, { color: LABEL_2 });
+    if (shows.costs) {
+      text("Per hour", worked + half, y + 26, 9.5, { color: LABEL_2 });
+      text(report.hours > 0 ? money(round(report.takeHome / report.hours)) : "—", worked + half, y + 46, 16, { bold: true });
+    }
+    y += 78 + (report.receipts || report.rental ? GAP : SECTION_GAP);
+  } else if (shows.costs || shows.fares) {
+    y += SECTION_GAP - GAP;
+  }
 
   if (report.receipts) {
     ensure(52);
@@ -296,12 +314,17 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
   }
 
   if (report.jobs.length) {
-    list(report.jobs.length === 1 ? "1 job" : report.jobs.length + " jobs", report.jobs.map(job => ({
-      label: job.route,
-      subtitle: [report.single ? null : dayLabel(job.date), job.minutes != null ? hoursLabel(job.minutes / 60) : "No working time"].filter(Boolean).join(" · "),
-      due: job.due > 0 ? "Due " + money(job.due) : undefined,
-      detail: job.fare != null ? money(job.fare) : "No fare",
-    })));
+    list(report.jobs.length === 1 ? "1 job" : report.jobs.length + " jobs", report.jobs.map(job => {
+      const due = job.due > 0 ? "Due " + money(job.due) : undefined;
+      const under = [report.single ? null : dayLabel(job.date), ...rideFacts(job, shows), job.notes ? shortNote(job.notes) : null].filter(Boolean).join(" · ");
+      return {
+        label: job.route,
+        // A due amount follows the line under the name, or is that line when there's nothing else to say.
+        subtitle: under || due,
+        due: under ? due : undefined,
+        detail: shows.fares ? (job.fare != null ? money(job.fare) : "No fare") : undefined,
+      };
+    }));
   } else {
     list("Jobs", [{ label: "No jobs" }]);
   }
