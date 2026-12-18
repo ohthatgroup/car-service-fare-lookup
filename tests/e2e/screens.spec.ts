@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { captureShareSheet, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, OWNER_ID, signInAs, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
+import { captureShareSheet, choose, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, OWNER_ID, signInAs, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -368,7 +368,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
       await expect(page.getByRole("dialog", { name: "Your rate" })).toBeVisible();
       await snap(page, "21-rate-sheet");
-      await page.getByRole("dialog", { name: "Your rate" }).getByRole("combobox", { name: "Pricing" }).selectOption("hourly");
+      await choose(page.getByRole("dialog", { name: "Your rate" }), "Pricing", "By the hour");
       await snap(page, "21b-rate-hourly");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
@@ -443,7 +443,7 @@ for (const theme of ["light", "dark"] as const) {
       const sheet = page.getByRole("dialog", { name: "Report" });
       await expect(sheet.getByLabel("From")).toHaveValue("2026-11-21");
       await expect(sheet.getByLabel("To")).toHaveValue("2026-11-27");
-      await expect(sheet.getByRole("combobox", { name: "Format" })).toHaveValue("pdf");
+      await expect(sheet.getByRole("button", { name: "Format, PDF" })).toBeVisible();
       await snap(page, "36-report");
       const save = async (name: string) => {
         const download = page.waitForEvent("download");
@@ -462,7 +462,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Report" }).click();
       await sheet.getByLabel("From").fill("2026-11-24");
       await sheet.getByLabel("To").fill("2026-11-24");
-      await sheet.getByRole("combobox", { name: "Format" }).selectOption("csv");
+      await choose(sheet, "Format", "CSV");
       await snap(page, "36b-report-csv");
       const csv = readFileSync(await save("farelookup-2026-11-24.csv"), "utf8");
       expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Customer,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
@@ -508,7 +508,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "42b-report-customers");
       await customers.getByRole("button", { name: "Done" }).click();
       await expect(sheet.getByRole("button", { name: /^Customers/ })).toContainText("David Cohen");
-      await sheet.getByRole("combobox", { name: "Format" }).selectOption("csv");
+      await choose(sheet, "Format", "CSV");
       const download = page.waitForEvent("download");
       await sheet.getByRole("button", { name: "Export" }).click();
       const { readFileSync } = await import("node:fs");
@@ -608,7 +608,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/dashboard?v=week");
       await page.getByRole("button", { name: "Report" }).click();
       const sheet = page.getByRole("dialog", { name: "Report" });
-      await sheet.getByRole("combobox", { name: "Format" }).selectOption("link");
+      await choose(sheet, "Format", "Link");
       await expect(sheet.getByRole("button", { name: "Share" })).toBeVisible();
       await snap(page, "37-report-link");
       await sheet.getByRole("button", { name: "Share" }).click();

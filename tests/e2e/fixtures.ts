@@ -1,4 +1,4 @@
-import { test as base, type Page, type Route } from "@playwright/test";
+import { test as base, type Locator, type Page, type Route } from "@playwright/test";
 import catalog from "../fixtures/catalog.json";
 
 /** One price worked out by the formula, beside the sheet's (kept out of catalog.json, which the parity tests share). */
@@ -218,4 +218,11 @@ export async function more(page: Page, item: string | RegExp) {
   await page.getByRole("button", { name: "More" }).click();
   const menu = page.getByRole("menu", { name: "More" });
   await menu.getByRole("menuitem", { name: item }).or(menu.getByRole("menuitemcheckbox", { name: item })).click();
+}
+
+/** Picks an option from a row's drop-down choices, such as Group by → Toll. */
+export async function choose(scope: Page | Locator, label: string, option: string) {
+  await scope.getByRole("button", { name: new RegExp("^" + label + ", ") }).click();
+  const page = "goto" in scope ? scope : scope.page();
+  await page.getByRole("menuitemradio", { name: option }).click();
 }

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { WrapSelect } from "./WrapSelect";
+import { PickerRow } from "./MoreMenu";
 
 /** A labelled money input in a list row: the label on the left, $ and the amount on the right. */
 export function MoneyField({ label, value, onChange, placeholder = "0" }: {
@@ -32,16 +32,14 @@ export function cleanMoney(text: string): string {
   return rest.length ? whole + "." + rest.join("").slice(0, 2) : whole;
 }
 
-/** A choice of a few options in a list row: the label on the left, the chosen option on the right, opening a dropdown. */
+/**
+ * A choice between a few options, as a row that shows the one in use and drops down the rest: no segmented
+ * (tab-style) controls anywhere in the app.
+ */
 export function Segmented<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void;
 }) {
-  return (
-    <div className="flex min-h-tap items-center gap-3 px-4">
-      <span className="flex-1">{label}</span>
-      <WrapSelect label={label} value={value} options={options} onChange={next => onChange(next as T)} className="max-w-[55%] text-right text-label-2" />
-    </div>
-  );
+  return <PickerRow label={label} value={value} options={options} onChange={onChange} />;
 }
 
 /** A − value + stepper in a list row. */

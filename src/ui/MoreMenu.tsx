@@ -103,3 +103,54 @@ export function PullDown<T extends string>({ label, title, value, options, onCha
     </>
   );
 }
+
+/**
+ * A list row that names a setting and shows its value; a tap drops down the choices with a check on the one in
+ * use. Stands in for a segmented control, so the choices stay out of sight until they're wanted.
+ */
+export function PickerRow<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void;
+}) {
+  const id = useId();
+  const menu = useRef<HTMLDivElement>(null);
+  const current = options.find(option => option.value === value)?.label ?? "";
+  const place = (event: MouseEvent<HTMLButtonElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!menu.current) return;
+    // Under the row, or over it when the row sits too low for the choices to fit below.
+    const height = options.length * 45 + 2;
+    const below = box.bottom + 4 + height <= window.innerHeight - 8;
+    menu.current.style.top = below ? box.bottom + 4 + "px" : "auto";
+    menu.current.style.bottom = below ? "auto" : window.innerHeight - box.top + 4 + "px";
+    menu.current.style.transformOrigin = below ? "top right" : "bottom right";
+    menu.current.style.right = Math.max(8, window.innerWidth - box.right + 8) + "px";
+  };
+  return (
+    <>
+      <button type="button" popoverTarget={id} onClick={place} aria-label={label + ", " + current} aria-haspopup="menu"
+        className="flex min-h-tap w-full items-center gap-3 px-4 text-left active:bg-fill">
+        <span className="min-w-0 flex-1">{label}</span>
+        <span aria-live="polite" className="text-label-2">{current}</span>
+        <ChevronDown className="w-3 shrink-0 text-label-3" />
+      </button>
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-below menu-material w-56">
+        {options.map((option, index) => (
+          <button
+            key={option.value}
+            type="button"
+            role="menuitemradio"
+            aria-checked={option.value === value}
+            onClick={() => {
+              menu.current?.hidePopover();
+              if (option.value !== value) onChange(option.value);
+            }}
+            className={"menu-row" + (index > 0 ? " menu-row-line" : "")}
+          >
+            <span className="grid w-4 shrink-0 place-items-center" aria-hidden="true">{option.value === value ? <Checkmark className="w-3.5" /> : null}</span>
+            <span className="flex-1">{option.label}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

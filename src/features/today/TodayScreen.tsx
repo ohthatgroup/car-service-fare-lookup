@@ -12,6 +12,7 @@ import { FixDaysSheet, FixJobsSheet } from "./FixSheets";
 import { flagsFor, matchFix } from "./fixes";
 import { RentalSheet } from "../settings/RentalSheet";
 import { dayIsOver } from "./match";
+import { GasReceiptsSheet, TollsSheet } from "./CostBreakdownSheets";
 import { CostEditSheet, DayCostSheet, PaymentEditSheet, PurchaseEditSheet } from "./EditSheets";
 import { JobSheet, route as jobRoute } from "./JobSheet";
 import { normalize, waitingToSend, type Layer, type Open } from "./layers";
@@ -20,6 +21,7 @@ import { RentalPaymentsSheet, transactions, TransactionsSheet } from "./Transact
 import { rentalDailyRate, rentalRecoveryRate } from "../pricing";
 import { dayLabel, hoursLabel, rangeLabel } from "./format";
 import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals } from "./totals";
+import { paidTolls } from "./tolls";
 import { useWorkWeek } from "./zmanim";
 import { CollectCard, MoneyPair, RentalCard, TakeHome } from "./cards";
 
@@ -145,6 +147,10 @@ function LayerSheet({ layer, ledger, userId, today, pendingIds, onClose, onOpen,
       const rental = ledger.rentals.find(row => row.id === layer.rentalId);
       return rental ? <RentalPaymentsSheet rental={rental} ledger={ledger} today={today} onClose={onClose} onOpen={onOpen} /> : null;
     }
+    case "gasReceipts":
+      return <GasReceiptsSheet start={layer.start} end={layer.end} ledger={ledger} onClose={onClose} onOpen={onOpen} />;
+    case "tolls":
+      return <TollsSheet start={layer.start} end={layer.end} ledger={ledger} onClose={onClose} onOpen={onOpen} />;
     case "jobs":
       return <FixJobsSheet title={layer.title} ids={layer.ids} ledger={ledger} onClose={onClose} onOpen={onOpen} />;
     case "days":
@@ -330,6 +336,7 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
   const totals = rentalTotals(rental, ledger, today);
   const { last, costs, takeHome, missing } = totals;
   const due = unpaidJobs(totals.jobs, ledger);
+  const tolls = paidTolls(periodLedger({ start: rental.starts_on, end: last }, ledger).ledger.expenses);
   return (
     <>
       <Stepper period={period} title={rangeLabel(rental.starts_on, last)}
@@ -347,8 +354,14 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
         planned={rental.planned_hours}
         row={<PeriodMatchRow days={totals.days} onOpen={onOpen} />}
         extra={
-          <Row label="Gas receipts" detail={money(totals.receipts)}
-            subtitle={"Aximote " + money(Math.round(totals.aximoteFuel * 100) / 100)} />
+          <>
+            <Row label="Gas receipts" detail={money(totals.receipts)}
+              subtitle={"Aximote " + money(Math.round(totals.aximoteFuel * 100) / 100)}
+              onClick={onOpen ? () => onOpen({ kind: "gasReceipts", start: rental.starts_on, end: last }) : undefined} />
+            <Row label="Tolls" detail={money(Math.round(tolls.reduce((sum, row) => sum + row.amount, 0) * 100) / 100)}
+              subtitle={tolls.length === 1 ? "1 crossing" : tolls.length + " crossings"}
+              onClick={onOpen ? () => onOpen({ kind: "tolls", start: rental.starts_on, end: last }) : undefined} />
+          </>
         }
       />
       <RentalMoney rental={rental} ledger={ledger} recovered={totals.carCost} onOpen={onOpen} />
