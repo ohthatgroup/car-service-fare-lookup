@@ -41,6 +41,8 @@ export type SheetSelection = {
   airport: boolean;
   customPrice: CustomPrice | null;
   extras: Extras;
+  /** The mini van line's name, where the driver set their own. */
+  minivanLabel?: string | null;
 };
 
 export type QuoteLine = { label: string; amount: number };
@@ -148,7 +150,7 @@ export function sheetQuote(selection: SheetSelection, rule: BaseRule | undefined
     // Round trips size the mini van addition from the printed one-way price; one way from the price quoted.
     const add = miniVanAddition(round ? oneWay : base, rule, trip);
     if (add != null) {
-      lines.push({ label: MINIVAN, amount: add });
+      lines.push({ label: selection.minivanLabel?.trim() || MINIVAN, amount: add });
       total += add;
     }
   }

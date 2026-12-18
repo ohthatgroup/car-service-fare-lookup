@@ -10,12 +10,12 @@ export type ShareResult = "shared" | "copied" | "cancelled";
  * is awaited before navigator.share, and the text is built up front for the same reason.
  * With no signal, the link carries the route and price itself instead of a saved code.
  */
-export async function shareFare(shared: PublicFare, origin = window.location.origin): Promise<ShareResult> {
+export async function shareFare(shared: PublicFare, origin = window.location.origin, minivanLabel?: string | null): Promise<ShareResult> {
   const fare = fitForSharing(shared);
   const online = navigator.onLine;
   const code = newFareCode();
   const url = online ? fareLinkFor(origin, code) : offlineFareLink(origin, fare);
-  const text = shareTextFor(fare);
+  const text = shareTextFor(fare, minivanLabel);
   const saved = online ? saveFare(code, fare) : Promise.resolve();
 
   if (navigator.share) {
