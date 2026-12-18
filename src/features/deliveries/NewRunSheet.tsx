@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Row, Section, Sheet, WrapInput } from "../../ui";
 import { lookUpAddresses, reorder, stopsFromRows, type CsvRow, type Found } from "./newRun";
+import { startPlace, useLedger } from "../ledger";
 import { useHere } from "./RunMap";
 import { saveRun } from "./store";
 
@@ -13,8 +14,10 @@ export function NewRunSheet({ rows: initial, fileName, onClose, onMade }: { rows
   const [progress, setProgress] = useState(0);
   const [name, setName] = useState(fileName.replace(/\.[^.]+$/, "").trim() || "Run");
   const [state, setState] = useState<"finding" | "ready" | "making" | "failed">("finding");
-  const [startText, setStartText] = useState("");
-  const [endText, setEndText] = useState("");
+  // A run starts and ends at the driver's own base until they change it.
+  const base = startPlace(useLedger().data?.settings.ownPlaces)?.address ?? "";
+  const [startText, setStartText] = useState(base);
+  const [endText, setEndText] = useState(base);
   const [ends, setEnds] = useState<string | null>(null);
   const here = useHere();
 

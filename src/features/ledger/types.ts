@@ -26,6 +26,40 @@ export const CalcSettings = z
     dashboardPeriod: z.enum(["day", "week", "rental", "all"]).optional().catch(undefined),
     /** Quotes include the mini van addition unless switched off for one quote; on when unset. */
     minivanDefault: z.boolean().optional().catch(undefined),
+    /** The mini van line's name on quotes and shared fares; the built-in name when unset or blank. */
+    minivanLabel: z.string().max(60).optional().catch(undefined),
+    /** The driver's own places (home, a base): drives to and from them are never a ride, and rides and runs start and end at the marked one. */
+    ownPlaces: z.array(z.object({
+      id: z.string(),
+      name: z.string().max(40),
+      address: z.string().max(250),
+      start: z.boolean().optional().catch(undefined),
+    })).optional().catch(undefined),
+    /** Minutes added before a ride's leave time, to park and be early; none when unset. */
+    leaveBufferMinutes: z.number().int().min(0).max(120).optional().catch(undefined),
+    /** Head-out alerts come this many minutes before the leave time; at the leave time when unset. */
+    alertLeadMinutes: z.number().int().min(0).max(60).optional().catch(undefined),
+    /** Why a delivery wasn't made, as the Not delivered sheet offers; the built-in list when unset. */
+    failureReasons: z.array(z.string().min(1).max(60)).max(10).optional().catch(undefined),
+    /** Whether Not delivered starts with Try again at the end on; on when unset. */
+    retryAtEnd: z.boolean().optional().catch(undefined),
+    /** New quotes start with Breakdown on link on; off when unset. */
+    breakdownOnLinks: z.boolean().optional().catch(undefined),
+    /** The name at the top of report and run PDFs; FareLookup when unset or blank. */
+    businessName: z.string().max(60).optional().catch(undefined),
+    /** Whether a run link shows each stop's photo and note; both shown when unset. */
+    runLinkPhotos: z.boolean().optional().catch(undefined),
+    runLinkNotes: z.boolean().optional().catch(undefined),
+    /** The hour the work day starts (0 to 8), New York time; 4 AM when unset. */
+    dayStartsAt: z.number().int().min(0).max(8).optional().catch(undefined),
+    /** The hour night work starts (16 to 23); 8 PM when unset. */
+    nightStartsAt: z.number().int().min(16).max(23).optional().catch(undefined),
+    /** Zip code for the work week's Shabbos times; Crown Heights (11233) when unset. */
+    shabbosZip: z.string().regex(/^\d{5}$/).optional().catch(undefined),
+    /** The format Report opens on; PDF when unset. */
+    reportFormat: z.enum(["pdf", "csv", "link"]).optional().catch(undefined),
+    /** Whether a job made while matching drives starts as paid; on when unset. */
+    paidAtRide: z.boolean().optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();

@@ -274,11 +274,15 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // The owner's preview line from Settings > Sharing; the built-in one when it can't be read.
+  const pricing = await db("fl2_pricing?select=config&id=eq.1").catch(() => null);
+  const preview = typeof pricing?.[0]?.config?.previewText === "string" && pricing[0].config.previewText.trim()
+    ? pricing[0].config.previewText.trim().slice(0, 120) : "Car service fare — tap to open the live quote.";
   const html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
     "<title>" + esc(title) + "</title>" +
     "<meta property=\"og:type\" content=\"website\">" +
     "<meta property=\"og:title\" content=\"" + esc(title) + "\">" +
-    "<meta property=\"og:description\" content=\"Car service fare — tap to open the live quote.\">" +
+    "<meta property=\"og:description\" content=\"" + esc(preview) + "\">" +
     "<meta property=\"og:image\" content=\"" + esc(ogImg) + "\">" +
     "<meta property=\"og:image:width\" content=\"1200\">" +
     "<meta property=\"og:image:height\" content=\"630\">" +

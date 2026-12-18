@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
 import { money, plainPrice } from "../../lib/money";
 import { useAccount } from "../account";
-import { calculatedFare, formulaRoundTrip, useCatalog, useDrive, useGetPrice, type Catalog, type FareMatch } from "../fares";
+import { calculatedFare, formulaOneWay, formulaRoundTrip, useCatalog, useDrive, useGetPrice, type Catalog, type FareMatch } from "../fares";
 import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
 import { useLedger } from "../ledger";
 import { RouteMapButton } from "./RouteMapButton";
@@ -125,7 +125,8 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
   const match = zoneBase ? null : catalog.findFare(from, to);
   const priced = zoneBase ? catalog.resolvePlace(zoneOther ?? "") === zoneBase : !!match;
   // The driver's own price, waiting and extras stay with this route until the stops change.
-  const [adjust, setAdjust] = useState<Adjustments>(NO_ADJUSTMENTS);
+  const breakdownOnLinks = useLedger().data?.settings.breakdownOnLinks ?? false;
+  const [adjust, setAdjust] = useState<Adjustments>(() => ({ ...NO_ADJUSTMENTS, shareBreakdown: breakdownOnLinks }));
 
   useEffect(() => {
     if (priced) rememberRoute({ from, to });
@@ -228,7 +229,7 @@ function knownFare(base: FareMatch | null, from: string, to: string, known: Know
   const fare = base?.fare ?? { id: 0, from_place: from, to_place: to, category: "", note: null, origin: "", price: "", round_trip: null, miles: null, minutes: null, tolls: null };
   const oneWay = known.oneWay ?? (known.round != null ? null : plainPrice(fare.price));
   const round = known.round ?? (oneWay != null ? formulaRoundTrip(oneWay) : plainPrice(fare.round_trip));
-  const one = oneWay ?? (round != null ? Math.round(round / 1.5 / 5) * 5 : null);
+  const one = oneWay ?? (round != null ? formulaOneWay(round) : null);
   return {
     reversed: base?.reversed ?? false,
     fare: { ...fare, origin: known.kind, price: one != null ? money(one) : fare.price, round_trip: round != null ? money(round) : null, note: null },

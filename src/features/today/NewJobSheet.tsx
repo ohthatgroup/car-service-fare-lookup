@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow } from "../../ui";
 import { useCatalog } from "../fares";
-import { matchingCustomers, savedCustomer, workDay, type DriveRow } from "../ledger";
+import { matchingCustomers, savedCustomer, useLedger, workDay, type DriveRow } from "../ledger";
 import { StopPicker } from "../quote";
 import { DriveRoute } from "./DriveRoute";
 import { listedFare, stopFor, type JobDraft } from "./newJob";
@@ -25,7 +25,8 @@ export function NewJobSheet({ drive, userId, customers: names, draft, onClose, o
   const [fare, setFare] = useState(() => (draft ? String(draft.fare) : listed(pickup, destination)));
   // The listed fare follows the stops until a fare is typed.
   const [typed, setTyped] = useState(draft?.typed ?? false);
-  const [paid, setPaid] = useState(draft?.paid ?? true);
+  const paidAtRide = useLedger().data?.settings.paidAtRide ?? true;
+  const [paid, setPaid] = useState(draft?.paid ?? paidAtRide);
   const [picking, setPicking] = useState<"pickup" | "dropoff" | null>(null);
   const amount = parseFloat(fare);
   const ready = !!pickup && !!destination && amount >= 0;

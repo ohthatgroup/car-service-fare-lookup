@@ -21,12 +21,6 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await signInAsOwner(page);
   const shared = await captureShareSheet(page);
   await page.route("**/www.hebcal.com/**", route => route.abort());
-  const community: { path: string; body: unknown }[] = [];
-  await page.route("**/rest/v1/proposals**", route => route.fulfill({ json: [] }));
-  await page.route("**/rest/v1/rpc/fl_undo_community", async route => {
-    community.push({ path: "fl_undo_community", body: route.request().postDataJSON() });
-    await route.fulfill({ status: 204, body: "" });
-  });
   await ownerAximote(page, route => route.fulfill({ json: { trips: [
     { source_key: "api:v1:p", started_at: "2026-11-26T15:00:00Z", ended_at: "2026-11-26T15:20:00Z", distance_mi: 4, duration_minutes: 20, fuel_gallons: 0.3, origin: "Brooklyn", destination: "Brooklyn" },
     { source_key: "api:v1:q", started_at: "2026-11-26T15:25:00Z", ended_at: "2026-11-26T16:10:00Z", distance_mi: 19, duration_minutes: 45, fuel_gallons: 1.5, origin: "Brooklyn", destination: "Jamaica" },
@@ -71,18 +65,16 @@ test("a driver's day, start to finish", async ({ page, context }) => {
 
   // 5. Change a rate in Settings; it's saved to the account.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "My costs" }).click();
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
   await rates.getByLabel("Earnings an hour").fill("45");
   await rates.getByRole("button", { name: "Done" }).click();
   await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs")).toBe(true);
 
-  // 6. Undo a community price from Settings, after the phone's confirmation.
-  page.once("dialog", dialog => void dialog.accept());
-  await page.getByRole("button", { name: /Monsey → Upstate Camp/ }).click();
-  await expect.poll(() => community.map(entry => entry.path)).toEqual(["fl_undo_community"]);
+  await page.getByRole("dialog", { name: "My costs" }).getByRole("button", { name: "Back" }).click();
 
-  // 7. Type a price and save it as the base price, the public fare for the route, as it's shared.
+  // 6. Type a price and save it as the base price, the public fare for the route, as it's shared.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Quote" }).click();
   await page.goto("/?f=Borough%20Park&t=JFK");
   await typePrice(page, "95");

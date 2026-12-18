@@ -96,3 +96,45 @@ test("the same live rental report URL shows a changed fare after reopening", asy
   await expect(page.getByRole("region", { name: "Take-home" })).toContainText("of $175");
   await expect(page).toHaveURL(url);
 });
+
+test("a calculated price can go out with its formula, and goes out without it unless the switch is on", async ({ page }) => {
+  const saved = await mockDatabase(page);
+  const sharedUrls = await captureShareSheet(page);
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 42.5, minutes: 66, tolls: 26.17 } }));
+  await page.goto("/?f=" + encodeURIComponent("1300 50th St, Brooklyn, NY") + "&t=" + encodeURIComponent("27 Main St, Monsey, NY"));
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("Calculated · One way");
+  await expect(price).toContainText("$185");
+  const breakdown = page.getByRole("switch", { name: "Breakdown on link" });
+  await expect(breakdown).not.toBeChecked();
+
+  // Off: the link carries the total alone.
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.poll(sharedUrls).toHaveLength(1);
+  const plainCode = /\/s\/v([a-f0-9]{32})$/.exec((await sharedUrls())[0]?.url ?? "")?.[1] ?? "";
+  await expect.poll(() => saved.get(plainCode)).toMatchObject({ amount: "$185", showLines: false });
+  expect(saved.get(plainCode)).not.toHaveProperty("showFormula");
+
+  // On: the formula goes with it.
+  await breakdown.check();
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect.poll(sharedUrls).toHaveLength(2);
+  const code = /\/s\/v([a-f0-9]{32})$/.exec((await sharedUrls())[1]?.url ?? "")?.[1] ?? "";
+  await expect.poll(() => saved.get(code)).toMatchObject({
+    amount: "$185", showLines: true, showFormula: true,
+    basis: { source: "formula", oneWay: 185, miles: 42.5, minutes: 66, tolls: 26.17 },
+  });
+
+  await page.goto("/?view=shared&code=" + code);
+  const shared = page.getByRole("region", { name: "Price" });
+  await expect(shared).toContainText("$185");
+  await expect(shared).toContainText("Base$59.14");
+  await expect(shared).toContainText("42.5 mi × $2.35$99.88");
+  await expect(shared).toContainText("Tolls$26.17");
+  await expect(shared).toContainText("Rounding−$0.19");
+  await expect(shared).toContainText("One way$185");
+  await page.screenshot({ path: "test-results/screens/13-shared-formula.png", fullPage: true });
+
+  await page.goto("/?view=shared&code=" + plainCode);
+  await expect(page.getByRole("region", { name: "Price" })).not.toContainText("mi ×");
+});

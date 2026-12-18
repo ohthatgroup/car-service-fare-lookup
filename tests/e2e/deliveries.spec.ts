@@ -410,6 +410,7 @@ test("a run's link shows what's coming up while it's under way, and the report o
   await expect(page.getByRole("heading", { name: "This link is off" })).toBeVisible();
   // Settings > Report links lists it beside report links, and turns it off.
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Sharing" }).click();
   await page.getByRole("button", { name: /^Report links/ }).click();
   await page.getByRole("button", { name: /Brooklyn · Dec 8/ }).click();
   await page.getByRole("button", { name: "Turn off link" }).click();

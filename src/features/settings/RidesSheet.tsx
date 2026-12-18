@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { Close, cleanNumber, NumberField, Row, Section, Sheet, SwitchRow, WrapInput } from "../../ui";
+import { REASONS } from "../deliveries";
+import type { CalcSettings } from "../ledger";
+import { AlertsRow } from "./AlertsRow";
+
+type Patch = Partial<Pick<CalcSettings, "leaveBufferMinutes" | "alertLeadMinutes" | "failureReasons" | "retryAtEnd">>;
+
+const minutes = (value: number | undefined) => (value ? value + " min" : "None");
+
+/** Rides and runs: head-out alerts and their timing, and what Not delivered offers on a run. */
+export function RidesSheet({ open, onClose, settings, onSave, onProblem }: {
+  open: boolean; onClose: () => void; settings: CalcSettings; onSave: (patch: Patch) => Promise<void>; onProblem: (problem: string | null) => void;
+}) {
+  const [sheet, setSheet] = useState<"timing" | "reasons" | null>(null);
+  const reasons = settings.failureReasons?.length ? settings.failureReasons : [...REASONS];
+  return (
+    <>
+      <Sheet open={open} onClose={onClose} title="Rides and runs" closeLabel="Back">
+        <Section header="Rides">
+          <AlertsRow onProblem={onProblem} />
+          <Row label="Alert early" detail={minutes(settings.alertLeadMinutes)} onClick={() => setSheet("timing")} />
+          <Row label="Leave early" detail={minutes(settings.leaveBufferMinutes)} onClick={() => setSheet("timing")} />
+        </Section>
+        <Section header="Not delivered">
+          <Row label="Reasons" detail={reasons.length} onClick={() => setSheet("reasons")} />
+          <SwitchRow label="Try again at the end" checked={settings.retryAtEnd ?? true} onChange={retryAtEnd => void onSave({ retryAtEnd })} />
+        </Section>
+      </Sheet>
+      {sheet === "timing" ? <TimingSheet settings={settings} onClose={() => setSheet(null)} onSave={patch => onSave(patch).then(() => setSheet(null))} /> : null}
+      {sheet === "reasons" ? <ReasonsSheet reasons={reasons} onClose={() => setSheet(null)} onSave={failureReasons => onSave({ failureReasons }).then(() => setSheet(null))} /> : null}
+    </>
+  );
+}
+
+function TimingSheet({ settings, onClose, onSave }: { settings: CalcSettings; onClose: () => void; onSave: (patch: Patch) => Promise<void> }) {
+  const [lead, setLead] = useState(settings.alertLeadMinutes ? String(settings.alertLeadMinutes) : "");
+  const [buffer, setBuffer] = useState(settings.leaveBufferMinutes ? String(settings.leaveBufferMinutes) : "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const whole = (value: string, max: number) => Math.min(max, Math.round(parseFloat(value) || 0));
+  const done = () => onSave({ alertLeadMinutes: whole(lead, 60), leaveBufferMinutes: whole(buffer, 120) })
+    .catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
+  return (
+    <Sheet open onClose={onClose} title="Ride timing" trailing={<button type="button" onClick={() => void done()} className="min-h-tap px-2 font-semibold text-tint">Done</button>}>
+      <Section footer={problem ?? undefined}>
+        <NumberField label="Alert early" unit="min" placeholder="0" value={lead} onChange={value => setLead(cleanNumber(value))} />
+        <NumberField label="Leave early" unit="min" placeholder="0" value={buffer} onChange={value => setBuffer(cleanNumber(value))} />
+      </Section>
+    </Sheet>
+  );
+}
+
+function ReasonsSheet({ reasons, onClose, onSave }: { reasons: string[]; onClose: () => void; onSave: (reasons: string[]) => Promise<void> }) {
+  const [rows, setRows] = useState(reasons);
+  const [problem, setProblem] = useState<string | null>(null);
+  const done = () => {
+    const kept = [...new Set(rows.map(row => row.trim().slice(0, 60)).filter(Boolean))].slice(0, 10);
+    if (!kept.length) return setProblem("Keep at least one reason.");
+    onSave(kept).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
+  };
+  return (
+    <Sheet open onClose={onClose} title="Reasons" trailing={<button type="button" onClick={done} className="min-h-tap px-2 font-semibold text-tint">Done</button>}>
+      <Section footer={problem ?? undefined}>
+        {rows.map((row, index) => (
+          <div key={index} className="flex min-h-tap items-center gap-2 py-2 pl-4 pr-1">
+            <WrapInput aria-label={"Reason " + (index + 1)} placeholder="Reason" value={row} maxLength={60}
+              onChange={value => setRows(current => current.map((old, i) => (i === index ? value : old)))} className="min-w-0 flex-1" />
+            <button type="button" aria-label={"Remove reason " + (index + 1)} onClick={() => setRows(current => current.filter((_, i) => i !== index))}
+              className="grid size-tap place-items-center text-label-3">
+              <Close className="size-4" />
+            </button>
+          </div>
+        ))}
+        {rows.length < 10 ? <Row label="Add reason" tint onClick={() => setRows(current => [...current, ""])} /> : null}
+      </Section>
+    </Sheet>
+  );
+}

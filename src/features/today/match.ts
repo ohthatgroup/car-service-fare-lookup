@@ -1,4 +1,4 @@
-import { DAY_STARTS_AT, edits, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { dayStartsAt, edits, nightStartsAt, workDay, type DriveRow, type JobRow, type Ledger } from "../ledger";
 import type { Choice } from "./sync";
 import { driveNeedsMatch, isCarTrip, jobDrives } from "./totals";
 
@@ -50,16 +50,15 @@ export async function saveMatches(matched: readonly { drive: DriveRow; choice: C
   }
 }
 
-/** From this hour, New York time, a day with no job still scheduled counts as over. */
-export const DAY_ENDS_AT = 20;
+/** From the driver's night hour (8 PM unless set), New York time, a day with no job still scheduled counts as over. */
 
 /**
  * Whether the day's work is done, so matching its last drive leads on to closing it: an earlier day, or
- * today from DAY_ENDS_AT with no job still scheduled.
+ * today from the night hour with no job still scheduled.
  */
 export function dayIsOver(date: string, ledger: Ledger, now = new Date()): boolean {
   const today = workDay(now);
   if (date !== today) return date < today;
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(now));
-  return (hour >= DAY_ENDS_AT || hour < DAY_STARTS_AT) && !ledger.jobs.some(job => job.business_date === date && job.status === "scheduled");
+  return (hour >= nightStartsAt() || hour < dayStartsAt()) && !ledger.jobs.some(job => job.business_date === date && job.status === "scheduled");
 }

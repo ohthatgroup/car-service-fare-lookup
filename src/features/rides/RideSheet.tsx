@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow, WrapInput } from "../../ui";
 import { useGoogleKey } from "../fares";
-import { customerNames, jobEntry, matchingCustomers, savedCustomer, useLedger, useOutbox, workDay } from "../ledger";
+import { customerNames, jobEntry, matchingCustomers, savedCustomer, startPlace, useLedger, useOutbox, workDay } from "../ledger";
 import type { Ride, RideInput } from "./store";
 import { driveLabel, nyClock, nyInstant, nyTimeLabel } from "./time";
 import type { useRides } from "./useRides";
@@ -30,9 +30,11 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
   const names = customerNames(ledger.data?.jobs ?? []);
   const [date, setDate] = useState(ride?.rideDate ?? today);
   const [time, setTime] = useState(ride?.firstStopAt ? nyClock(ride.firstStopAt) : "");
-  const [start, setStart] = useState(ride?.start ?? "");
+  // A new ride starts and ends at the driver's own base until they change it.
+  const base = ride ? null : startPlace(ledger.data?.settings.ownPlaces)?.address ?? null;
+  const [start, setStart] = useState(ride?.start ?? base ?? "");
   const [stops, setStops] = useState<string[]>(ride?.stops.length ? ride.stops : [""]);
-  const [end, setEnd] = useState(ride?.end ?? "");
+  const [end, setEnd] = useState(ride?.end ?? base ?? "");
   const [customer, setCustomer] = useState(ride?.customer ?? "");
   const [fare, setFare] = useState(ride?.fare == null ? "" : String(ride.fare));
   const [paid, setPaid] = useState(true);

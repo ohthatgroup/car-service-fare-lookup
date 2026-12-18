@@ -5,6 +5,8 @@
 //    Google for its id ends the typing session, which makes the suggestions in it free; the id-only ask is free too.
 //  - POST {"kind": "key", "key": "..."}: checks a driver's own Google key (Places and Routes both on) and keeps it.
 //  - POST {"kind": "pin", "name": "...", "query": "..."}: once per fare-sheet place, while the sheet is being pinned.
+//  - POST {"kind": "list"}: the owner only: every kept place, its label, address and kind. Asks Google nothing.
+//  - POST {"kind": "forget", "key": "..."}: the owner only: forgets a picked address, so the next pick keeps it anew.
 // Each driver asks Google on their own key (fl2_google_keys); the owner's falls back to GOOGLE_MAPS_KEY, an Edge
 // Function secret. Without a key the answer is 403. Asks are limited per phone.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -144,6 +146,23 @@ Deno.serve(async request => {
       console.error(String(error));
       return reply({ error: "maps unavailable" }, 502);
     }
+  }
+
+  if (input.kind === "list") {
+    if (driver !== OWNER_ID) return reply({ error: "owner only" }, 403);
+    const { data, error } = await db.from("fl2_places").select("key, label, address, kind").order("label");
+    if (error) return reply({ error: "unavailable" }, 502);
+    return reply({ places: data ?? [] });
+  }
+
+  if (input.kind === "forget") {
+    if (driver !== OWNER_ID) return reply({ error: "owner only" }, 403);
+    const key = text(input.key, 260);
+    if (!key) return reply({ error: "bad request" }, 400);
+    // Only a picked address: a fare-sheet place's pin stays.
+    const { error } = await db.from("fl2_places").delete().eq("key", key).eq("kind", "picked");
+    if (error) return reply({ error: "unavailable" }, 502);
+    return reply({ forgotten: key });
   }
 
   if (input.kind === "pin") {

@@ -9,7 +9,7 @@ import { captureShareSheet, choose, DRIVER_ID, emptyLedger, expect, gpxTrack, mo
 
 const settings = {
   monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6, dailyHours: 8, weeklyHours: 45,
-  operatingZones: ["Williamsburg"], allFareSheetZones: true, aliases: { Boro: "Borough Park" }, vehicle: { name: "Suburban LT" },
+  operatingZones: ["Williamsburg"], allFareSheetZones: true, ownPlaces: [{ id: "h", name: "Home", address: "1300 50th St, Brooklyn, NY 11219", start: true }], aliases: { Boro: "Borough Park" }, vehicle: { name: "Suburban LT" },
 };
 
 function ledger(extra: Record<string, unknown> = {}): Ledger {
@@ -74,12 +74,14 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("navigation", { name: "Sections" })).toBeVisible();
       await snap(page, "41-driver-today");
       await page.getByRole("tab", { name: "Settings" }).click();
-      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await snap(page, "42-driver-settings", true);
+      await page.getByRole("button", { name: "Connections" }).click();
+      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await page.getByRole("button", { name: /^Aximote/ }).click();
       await expect(page.getByRole("dialog", { name: "Aximote" })).toBeVisible();
       await snap(page, "43-driver-connect-aximote");
       await page.getByRole("dialog", { name: "Aximote" }).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("dialog", { name: "Connections" }).getByRole("button", { name: "Back" }).click();
       await page.getByRole("tab", { name: "Quote" }).click();
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
@@ -236,8 +238,8 @@ for (const theme of ["light", "dark"] as const) {
     test("owner place aliases", async ({ page }) => {
       await owner(page);
       await page.goto("/settings");
-      await page.getByRole("button", { name: "Place aliases" }).click();
-      const list = page.getByRole("dialog", { name: "Place aliases" });
+      await page.getByRole("button", { name: "Places" }).click();
+      const list = page.getByRole("dialog", { name: "Places" });
       await expect(list.getByRole("button", { name: /^Borough Park/ })).toBeVisible();
       await snap(page, "27-place-aliases");
       await list.getByRole("button", { name: /^Borough Park/ }).click();
@@ -251,7 +253,7 @@ for (const theme of ["light", "dark"] as const) {
       // Search finds a place by any of its names, in the list and on the quote screen.
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
-      await list.getByRole("searchbox", { name: "Search places" }).fill("kennedy");
+      await list.getByRole("searchbox", { name: "Search areas" }).fill("kennedy");
       await expect(list.getByRole("button", { name: /^JFK/ })).toBeVisible();
       await snap(page, "27d-search-by-alias");
       await page.goto("/");
@@ -299,6 +301,7 @@ for (const theme of ["light", "dark"] as const) {
     test("car recovery by the day", async ({ page }) => {
       await owner(page, { carRecovery: "day" });
       await page.goto("/settings");
+      await page.getByRole("button", { name: "My costs" }).click();
       await page.getByRole("button", { name: /^Rates/ }).click();
       await expect(page.getByRole("dialog", { name: "Rates" })).toBeVisible();
       await snap(page, "25-rates-by-day");
@@ -321,6 +324,7 @@ for (const theme of ["light", "dark"] as const) {
     test("car recovery by the day with no rental", async ({ page }) => {
       await owner(page, { carRecovery: "day" }, data => { data.tables.fl2_rentals = []; });
       await page.goto("/settings");
+      await page.getByRole("button", { name: "My costs" }).click();
       await page.getByRole("button", { name: /^Rates/ }).click();
       const sheet = page.getByRole("dialog", { name: "Rates" });
       await expect(sheet.getByLabel("Monthly car cost")).toBeVisible();
@@ -331,6 +335,7 @@ for (const theme of ["light", "dark"] as const) {
     test("car recovery by working hour", async ({ page }) => {
       await owner(page);
       await page.goto("/settings");
+      await page.getByRole("button", { name: "My costs" }).click();
       await page.getByRole("button", { name: /^Rates/ }).click();
       await expect(page.getByRole("dialog", { name: "Rates" })).toBeVisible();
       await snap(page, "26-rates-by-hour");
@@ -629,6 +634,7 @@ for (const theme of ["light", "dark"] as const) {
 
       // The link works until it's turned off in Settings.
       await page.goto("/settings");
+      await page.getByRole("button", { name: "Sharing" }).click();
       await page.getByRole("button", { name: /^Report links/ }).click();
       const links = page.getByRole("dialog", { name: "Report links" });
       await expect(links.getByRole("button", { name: /^Nov 21 – 27, 2026/ })).toBeVisible();
@@ -939,6 +945,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "23g-picked-address");
 
       await page.goto("/settings");
+      await page.getByRole("button", { name: "Connections" }).click();
       await page.getByRole("button", { name: /^Google key/ }).click();
       await expect(page.getByRole("dialog", { name: "Google key" })).toBeVisible();
       await snap(page, "46-google-key");
@@ -953,11 +960,11 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       await page.goto("/settings");
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-      await expect(page.getByRole("button", { name: /^Aximote/ })).toContainText("Connect");
       await snap(page, "40-settings");
-      await snap(page, "40-settings-full", true);
-      for (const [row, dialog, name] of [[/^Rates/, "Rates", "41-rates"], [/^Where you work/, "Where you work", "42-zones"], [/^Vehicle/, "Vehicle", "43-vehicle"], [/^Add rental period/, "New rental period", "44-rental"], [/^Aximote/, "Aximote", "45-owner-aximote"]] as const) {
+      for (const [group, row, dialog, name] of [["My costs", /^Rates/, "Rates", "41-rates"], ["Places", /^Home/, "Home", "42-own-place"], ["Sharing", /^Vehicle/, "Vehicle", "43-vehicle"], ["My costs", /^Add rental period/, "New rental period", "44-rental"], ["Connections", /^Aximote/, "Aximote", "45-owner-aximote"]] as const) {
         await page.goto("/settings");
+        await page.getByRole("button", { name: group, exact: true }).click();
+        await snap(page, name + "-group");
         await page.getByRole("button", { name: row }).click();
         await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();
         await snap(page, name);

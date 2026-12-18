@@ -21,7 +21,7 @@ async function font(url: string, name: string) {
   return embedFont(parseTtf(new Uint8Array(await response.arrayBuffer()), name));
 }
 
-export async function reportPdf(title: string, plan: Plan, marks: Marks, photos: ReadonlyMap<number, string> = new Map()): Promise<Uint8Array> {
+export async function reportPdf(title: string, plan: Plan, marks: Marks, photos: ReadonlyMap<number, string> = new Map(), brand = "FareLookup"): Promise<Uint8Array> {
   const [regular, bold] = await Promise.all([font(geistMedium, "Geist-Medium"), font(geistBold, "Geist-Bold")]);
   const doc = new PdfDoc({ regular, bold }, W, H, title);
   let page: Page = doc.page();
@@ -31,7 +31,7 @@ export async function reportPdf(title: string, plan: Plan, marks: Marks, photos:
   const text = (value: string, x: number, top: number, size: number, options: { bold?: boolean; color?: Rgb; align?: "left" | "right" } = {}) =>
     page.text(value, x, top, { font: options.bold ? "bold" : "regular", size, color: options.color ?? LABEL, align: options.align });
 
-  text("FareLookup", M, y + 10, 10, { color: LABEL_2 });
+  text(brand, M, y + 10, 10, { color: LABEL_2 });
   text(title, M, y + 40, 26, { bold: true });
   y += 64;
   const counts = tally(plan, marks);

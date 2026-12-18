@@ -36,7 +36,11 @@ test("another driver gets their own Today and Settings, and connects their own A
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   // The driver reads only their own rows, and the app asks for nobody else's.
   await page.getByRole("tab", { name: "Settings" }).click();
+  await expect(page.getByRole("button", { name: "Rides and runs" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Pricing" }).click();
   await expect(page.getByText("Community changes")).toHaveCount(0);
+  await page.getByRole("dialog", { name: "Pricing" }).getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Connections" }).click();
   const aximote = page.getByRole("button", { name: /^Aximote/ });
   await expect(aximote).toContainText("Connect");
   // No drives are asked for before Aximote is connected.
@@ -51,7 +55,7 @@ test("another driver gets their own Today and Settings, and connects their own A
   await expect(aximote).toContainText("Connected");
 });
 
-test("the owner keeps community changes, and connects their own Aximote key like any driver", async ({ page }) => {
+test("the owner connects their own Aximote key like any driver", async ({ page }) => {
   const ledger: Ledger = {
     tables: {
       calc_configs: [{ config: { gasPrice: 3.5, mpg: 12.6 }, updated_at: "2026-11-20T10:00:00Z" }], calc_trips: [],
@@ -76,7 +80,7 @@ test("the owner keeps community changes, and connects their own Aximote key like
     }
   });
   await page.goto("/settings");
-  await expect(page.getByText("Community changes")).toBeVisible();
+  await page.getByRole("button", { name: "Connections" }).click();
   const aximote = page.getByRole("button", { name: /^Aximote/ });
   await expect(aximote).toContainText("Connect");
   await expect(aximote).not.toContainText("Connected");

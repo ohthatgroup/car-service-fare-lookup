@@ -51,8 +51,8 @@ const minus = (n: number) => "−" + money(round(n));
 type Row = { label: string; subtitle?: string; due?: string; detail?: string; detailColor?: Rgb };
 
 /** Draws the report. `made` is when, for the footer. */
-export function drawReport(report: Report, fonts: ReportFonts, made = new Date()): Uint8Array {
-  const doc = new PdfDoc({ regular: fonts.regular, bold: fonts.bold }, PAGE_W, PAGE_H, "FareLookup " + report.title);
+export function drawReport(report: Report, fonts: ReportFonts, made = new Date(), brand = "FareLookup"): Uint8Array {
+  const doc = new PdfDoc({ regular: fonts.regular, bold: fonts.bold }, PAGE_W, PAGE_H, brand + " " + report.title);
   let page: Page = doc.page();
   let y = TOP;
   const fresh = () => {
@@ -68,7 +68,7 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
     page.text(value, x, top, { font: options.bold ? "bold" : "regular", size, color: options.color ?? LABEL, align: options.align });
 
   // The title, as the large title on Today, on as many lines as it takes.
-  text("FareLookup", M, y + 10, 10, { color: LABEL_2 });
+  text(brand, M, y + 10, 10, { color: LABEL_2 });
   const titleLines = doc.lines(report.title, "bold", 26, W);
   titleLines.forEach((line, index) => text(line, M, y + 40 + index * 30, 26, { bold: true }));
   y += 60 + (titleLines.length - 1) * 30;
@@ -313,7 +313,7 @@ export function drawReport(report: Report, fonts: ReportFonts, made = new Date()
   // Each page's footer: when it was made, and the page of how many.
   const stamp = "Made " + new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).format(made);
   doc.pages.forEach((sheet, index) => {
-    sheet.text("FareLookup · " + stamp, M, PAGE_H - 26, { font: "regular", size: 8, color: LABEL_3 });
+    sheet.text(brand + " · " + stamp, M, PAGE_H - 26, { font: "regular", size: 8, color: LABEL_3 });
     if (doc.pages.length > 1) sheet.text(index + 1 + " of " + doc.pages.length, M + W, PAGE_H - 26, { font: "regular", size: 8, color: LABEL_3, align: "right" });
   });
   return doc.bytes();
