@@ -72,6 +72,8 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await rates.getByRole("button", { name: "Done" }).click();
   await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs")).toBe(true);
 
+  await page.getByRole("dialog", { name: "My costs" }).getByRole("button", { name: "Back" }).click();
+
   // 6. Type a price and save it as the base price, the public fare for the route, as it's shared.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Quote" }).click();
   await page.goto("/?f=Borough%20Park&t=JFK");

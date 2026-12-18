@@ -98,8 +98,9 @@ test("Mini van is on for every quote unless Settings turns it off, and More turn
   await expect(page).toHaveURL(/mv=0/);
 
   await page.goto("/settings");
-  await expect(page.getByRole("switch", { name: "Mini van" })).toBeChecked();
-  await page.getByRole("switch", { name: "Mini van" }).click();
+  await page.getByRole("button", { name: "Pricing" }).click();
+  await expect(page.getByRole("switch", { name: "On new quotes" })).toBeChecked();
+  await page.getByRole("switch", { name: "On new quotes" }).click();
   await expect.poll(() => ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ minivanDefault: false }) });
 });
 
@@ -394,6 +395,7 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
   await expect(rates).toBeHidden();
   expect(ledger.writes.find(write => write.table === "calc_configs")?.row).toMatchObject({ config: expect.objectContaining({ carRecovery: "day" }) });
   await expect(page.getByRole("button", { name: /^Test car/ })).toContainText("$89.29 a day");
+  await page.getByRole("dialog", { name: "My costs" }).getByRole("button", { name: "Back" }).click();
 
   // Today: the day's share of the car, whatever hours were worked.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("tab", { name: "Dashboard" }).click();
