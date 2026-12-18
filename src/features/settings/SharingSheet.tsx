@@ -16,9 +16,10 @@ export function SharingSheet({ open, onClose, owner, settings, links, onVehicle,
   const savePricing = useSavePricing();
   const [text, setText] = useState<Text>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [, saves] = useState(0);
   void catalog.data;
   const pricing = pricingNow();
-  const fare = (patch: Partial<PricingConfig>) => savePricing({ ...pricingNow(), ...patch }).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
+  const fare = (patch: Partial<PricingConfig>) => savePricing({ ...pricingNow(), ...patch }).then(() => saves(count => count + 1)).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
   return (
     <>
       <Sheet open={open} onClose={onClose} title="Sharing" closeLabel="Back">

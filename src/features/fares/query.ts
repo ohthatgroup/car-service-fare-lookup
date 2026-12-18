@@ -53,6 +53,7 @@ export function useSavePricing() {
     const { error } = await supabase.from("fl2_pricing" as never).upsert({ id: 1, config, updated_at: savedAt } as never);
     if (error) throw new Error("Couldn’t save pricing. Try again.");
     setPricing(config, savedAt);
-    await queryClient.invalidateQueries({ queryKey: ["catalog"] });
+    // The price list reloads in the background; the new pricing counts from now on.
+    void queryClient.invalidateQueries({ queryKey: ["catalog"] });
   };
 }

@@ -387,9 +387,9 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
 
   await page.getByRole("button", { name: /^Rates/ }).click();
   const rates = page.getByRole("dialog", { name: "Rates" });
-  await expect(rates.getByRole("radio", { name: "By working hour" })).toHaveAttribute("aria-checked", "true");
+  await expect(rates.getByRole("combobox", { name: "Car recovery" })).toHaveValue("hour");
   await expect(rates).toContainText("$15.63 an hour");
-  await rates.getByRole("radio", { name: "By the day" }).click();
+  await rates.getByRole("combobox", { name: "Car recovery" }).selectOption("day");
   await expect(rates).toContainText("$89.29 a day");
   await rates.getByRole("button", { name: "Done" }).click();
   await expect(rates).toBeHidden();
@@ -422,7 +422,7 @@ test("the owner quotes by the hour: job time at the hourly rate, with gas for th
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
   const sheet = page.getByRole("dialog", { name: "Your rate" });
-  await sheet.getByRole("radio", { name: "By the hour" }).click();
+  await sheet.getByRole("combobox", { name: "Pricing" }).selectOption("hourly");
   // $55.50 an hour plus 20 miles of gas at $0.278: $61.06 an hour.
   await sheet.getByLabel("Miles an hour").fill("20");
   await expect(sheet).toContainText("$61.06");

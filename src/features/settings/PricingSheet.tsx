@@ -25,13 +25,14 @@ export function PricingSheet({ open, onClose, owner, minivanDefault, minivanLabe
   const savePricing = useSavePricing();
   const [sheet, setSheet] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // Read again whenever the price list reloads, so a save shows at once.
+  // Read again whenever the price list reloads, and after each save, so a save shows at once.
+  const [, saves] = useState(0);
   void catalog.data;
   const pricing = pricingNow();
   const night = lateNightHours(pricing).map(entry => entry.percent).filter(percent => percent > 0);
   const save = (patch: Partial<PricingConfig>) => {
     setProblem(null);
-    return savePricing({ ...pricingNow(), ...patch }).then(() => setSheet(null), (error: unknown) => {
+    return savePricing({ ...pricingNow(), ...patch }).then(() => { saves(count => count + 1); setSheet(null); }, (error: unknown) => {
       setProblem(error instanceof Error ? error.message : "Couldn’t save.");
     });
   };
