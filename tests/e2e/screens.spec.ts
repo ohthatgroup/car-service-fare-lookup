@@ -465,7 +465,7 @@ for (const theme of ["light", "dark"] as const) {
       await choose(sheet, "Format", "CSV");
       await snap(page, "36b-report-csv");
       const csv = readFileSync(await save("farelookup-2026-11-24.csv"), "utf8");
-      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Customer,Income,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
+      expect(csv.split("\r\n")[0]).toBe("\uFEFFDate,Ride,Customer,Start,End,Working minutes,Waiting minutes,Payment method,Income,Paid,Due,Gas,Tolls,Parking,Other,Car,Expenses,Net,Balance");
       expect(csv).toMatch(/\r\n2026-11-24,[^\r]+\d\.\d\d\r\n/);
     });
 
@@ -515,6 +515,47 @@ for (const theme of ["light", "dark"] as const) {
       const csv = readFileSync(await (await download).path(), "utf8").trim().split("\r\n").slice(1);
       expect(csv.length).toBe(2);
       for (const row of csv) expect(row).toMatch(/^2026-11-2\d,Borough Park → JFK,David Cohen,/);
+    });
+
+    test("owner report shows", async ({ page }) => {
+      let data: Ledger | null = null;
+      await owner(page, {}, ledger => {
+        data = ledger;
+        ledger.tables.fl2_report_shares = [];
+        for (const job of ledger.tables.fl2_jobs as { id: string; customer?: string | null }[]) if (job.id === "j10" || job.id === "j12") job.customer = "Blink Express";
+      });
+      const shared = await captureShareSheet(page);
+      await page.goto("/dashboard?v=week");
+      await page.getByRole("button", { name: "Report" }).click();
+      const sheet = page.getByRole("dialog", { name: "Report" });
+      await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("5 of 6");
+      await sheet.getByRole("button", { name: /^Customers/ }).click();
+      const customers = page.getByRole("dialog", { name: "Customers" });
+      await customers.getByRole("button", { name: "Unselect all" }).click();
+      await customers.getByRole("checkbox", { name: /^Blink Express/ }).click();
+      await customers.getByRole("button", { name: "Done" }).click();
+      // Blink Express's report leaves out the costs and take-home, and keeps that for next time.
+      await sheet.getByRole("button", { name: /^Shows/ }).click();
+      const shows = page.getByRole("dialog", { name: "Shows" });
+      await expect(shows.getByRole("switch")).toHaveCount(6);
+      await shows.getByRole("switch", { name: "Costs and take-home" }).click();
+      await expect(shows.getByRole("switch", { name: "Costs and take-home" })).not.toBeChecked();
+      await snap(page, "36c-report-shows");
+      await expect.poll(() => JSON.stringify((data as Ledger | null)?.writes.filter(write => write.table === "calc_configs"))).toContain('"reportHidden":{"blink express":["notes","costs"]}');
+      await shows.getByRole("button", { name: "Back" }).click();
+      await expect(sheet.getByRole("button", { name: /^Shows/ })).toContainText("4 of 6");
+      await snap(page, "36d-report-customer");
+      await choose(sheet, "Format", "Link");
+      await sheet.getByRole("button", { name: "Share" }).click();
+      await expect.poll(shared).toHaveLength(1);
+      const [link] = await shared();
+      const code = /\/r\/([a-f0-9]{32})$/.exec(link?.url ?? "")?.[1] ?? "";
+      // What Blink Express opens: the fares and the rides, and nothing of the costs.
+      await page.goto("/report/" + code);
+      await expect(page.getByRole("region", { name: "Fares" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Take-home" })).toBeHidden();
+      await expect(page.getByRole("heading", { name: "Costs" })).toBeHidden();
+      await snap(page, "38c-shared-report-fares", true);
     });
 
     // Long names show in full, on as many lines as they take, wherever they appear.

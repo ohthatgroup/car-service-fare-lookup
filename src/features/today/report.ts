@@ -1,6 +1,7 @@
 import { rentalDailyRate, rentalRecoveryRate } from "../pricing/reportModel";
 import { customerKey, rentalOn, tidyCustomer, type Ledger, type RentalRow } from "../ledger/reportModel";
 import { reportFlagLabels } from "./reportFlagLabels";
+import { EVERYTHING, type Shows } from "./reportShows";
 import { dayLabel, rangeLabel } from "./format";
 import { expenseJobIds, route } from "./reportFields";
 import { dateOffset, dayTotals, jobDrives, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals, type Period } from "./totals";
@@ -21,7 +22,14 @@ export type ReportRow = {
   gas: number; tolls: number; parking: number; other: number; car: number; expenses: number; net: number; balance: number;
 };
 
-export type ReportJob = { id: string; date: string; route: string; fare: number | null; paid: number; due: number; minutes: number | null };
+export type ReportJob = {
+  id: string; date: string; route: string; fare: number | null; paid: number; due: number; minutes: number | null;
+  /** When it started and ended, and minutes waited; null when not saved. */
+  start: string | null; end: string | null; waiting: number | null;
+  notes: string | null;
+  /** How it was paid, each way once ("Zelle", "Cash"). */
+  methods: string[];
+};
 export type ReportCost = { label: string; detail: string | null; amount: number };
 
 export type Report = {
@@ -48,6 +56,8 @@ export type Report = {
   rental: { name: string; recovered: number; paid: number; total: number; rate: number; byDay: boolean } | null;
   receipts: { amount: number; aximote: number } | null;
   rows: ReportRow[];
+  /** What the report shows; everything, unless limitReport left some out. */
+  shows: Shows;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -161,7 +171,11 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
     .sort((a, b) => b.business_date.localeCompare(a.business_date) || (b.started_at ?? "").localeCompare(a.started_at ?? ""))
     .map(job => {
       const paid = payments(job.id);
-      return { id: job.id, date: job.business_date, route: route(job), fare: job.fare, paid, due: job.fare != null && paid < job.fare ? round2(job.fare - paid) : 0, minutes: job.working_minutes };
+      return {
+        id: job.id, date: job.business_date, route: route(job), fare: job.fare, paid, due: job.fare != null && paid < job.fare ? round2(job.fare - paid) : 0, minutes: job.working_minutes,
+        start: job.started_at ?? null, end: job.ended_at ?? null, waiting: job.waiting_minutes ?? null, notes: job.notes?.trim() || null,
+        methods: paymentMethods(ledger.payments.filter(row => row.job_id === job.id)),
+      };
     });
   const toMatch = days.reduce((n, day) => n + day.unmatched.length, 0);
   const single = range.kind === "day";
@@ -183,8 +197,52 @@ export function buildReport(range: ReportRange, ledger: Ledger, today: string): 
     collect: unpaidJobs(jobs, ledger).map(({ job, due }) => ({ route: route(job), date: job.business_date, due })).sort((a, b) => b.date.localeCompare(a.date)),
     money,
     costLines: costLines(days, ledger, single, receiptRows),
-    rental, receipts, rows,
+    rental, receipts, rows, shows: EVERYTHING,
   };
+}
+
+/** "Zelle", "Cash": how a job was paid, each way once however it was typed. */
+function paymentMethods(payments: readonly { method?: string | null }[]): string[] {
+  const seen = new Map<string, string>();
+  for (const row of payments) {
+    const method = row.method?.trim();
+    if (method && !seen.has(method.toLowerCase())) seen.set(method.toLowerCase(), method.charAt(0).toUpperCase() + method.slice(1));
+  }
+  return [...seen.values()];
+}
+
+/**
+ * The report with what Shows switched off taken out, not just hidden: a PDF, CSV or link made from it has none of it.
+ * Without costs there's no take-home and no day's own costs; each ride's net is its fare.
+ */
+export function limitReport(report: Report, shows: Shows): Report {
+  let next: Report = { ...report, shows: { ...shows } };
+  const jobs = (change: (job: ReportJob) => Partial<ReportJob>) => { next = { ...next, jobs: next.jobs.map(job => ({ ...job, ...change(job) })) }; };
+  if (!shows.fares) {
+    next = { ...next, gross: 0, rows: next.rows.map(row => ({ ...row, income: null })) };
+    jobs(() => ({ fare: null }));
+  }
+  if (!shows.paid) {
+    next = { ...next, collect: [], money: null };
+    jobs(() => ({ paid: 0, due: 0 }));
+  }
+  if (!shows.times) {
+    next = { ...next, hours: 0, planned: null };
+    jobs(() => ({ minutes: null, start: null, end: null, waiting: null }));
+  }
+  if (!shows.notes) jobs(() => ({ notes: null }));
+  if (!shows.method) jobs(() => ({ methods: [] }));
+  if (!shows.costs) {
+    let balance = 0;
+    next = {
+      ...next, takeHome: 0, costs: 0, car: 0, estimated: false, flags: [], costLines: [], rental: null, receipts: null, toMatch: 0,
+      rows: next.rows.filter(row => row.jobId).map(row => {
+        balance = round2(balance + (row.income ?? 0));
+        return { ...row, gas: 0, tolls: 0, parking: 0, other: 0, car: 0, expenses: 0, net: row.income ?? 0, balance };
+      }),
+    };
+  }
+  return next;
 }
 
 /** Costs as the day shows them (gas, then each toll or cost), or for a range, each kind added up. */

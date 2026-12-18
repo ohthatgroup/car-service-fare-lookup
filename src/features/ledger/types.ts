@@ -47,6 +47,8 @@ export const CalcSettings = z
     breakdownOnLinks: z.boolean().optional().catch(undefined),
     /** The name at the top of report and run PDFs; FareLookup when unset or blank. */
     businessName: z.string().max(60).optional().catch(undefined),
+    /** What a report leaves out, by customer (customerKey): the groups switched off under Shows. */
+    reportHidden: z.record(z.string(), z.array(z.string())).optional().catch(undefined),
     /** Whether a run link shows each stop's photo and note; both shown when unset. */
     runLinkPhotos: z.boolean().optional().catch(undefined),
     runLinkNotes: z.boolean().optional().catch(undefined),

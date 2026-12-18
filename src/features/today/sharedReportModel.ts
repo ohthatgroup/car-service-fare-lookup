@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Report } from "./report";
+import { ShowsSchema } from "./reportShows";
 
 const amount = z.number().finite();
 const text = (max: number) => z.string().max(max);
@@ -32,10 +33,14 @@ export const SharedReport = z.object({
   costLines: z.array(z.object({ label: text(40), detail: text(600).nullable(), amount })).max(500),
   rental: z.object({ name: text(80), recovered: amount, paid: amount, total: amount, rate: amount, byDay: z.boolean() }).nullable(),
   receipts: z.object({ amount, aximote: amount }).nullable(),
+  /** What the report shows; a link made before Shows shows what it always did. */
+  shows: ShowsSchema.optional(),
   rows: z.array(z.object({
     date, ride: text(600), kind: z.enum(["ride", "day"]),
     income: amount.nullable(), minutes: amount.nullable(), paid: amount.nullable(), due: amount.nullable(),
     gas: amount, tolls: amount, parking: amount, other: amount, car: amount, expenses: amount, net: amount, balance: amount,
+    start: text(40).nullable().optional(), end: text(40).nullable().optional(),
+    waiting: amount.nullable().optional(), notes: text(8000).nullable().optional(), methods: z.array(text(40)).max(10).optional(),
   })).max(5000),
 });
 export type SharedReport = z.infer<typeof SharedReport>;
@@ -48,13 +53,14 @@ export function snapshotOf(report: Report, made: Date = new Date()): SharedRepor
     v: 1, made: made.toISOString(), title: report.title, start: report.start, end: report.end, single: report.single,
     takeHome: report.takeHome, gross: report.gross, costs: report.costs, car: report.car, hours: report.hours, planned: report.planned,
     estimated: report.estimated, flags: report.flags, collect: report.collect, money: report.money, costLines: report.costLines,
-    rental: report.rental, receipts: report.receipts,
+    rental: report.rental, receipts: report.receipts, shows: report.shows,
     // Each ride's customer stays in the app; a report of some customers names them in its title.
     rows: report.rows.map(({ jobId, date, ride, income, gas, tolls, parking, other, car, expenses, net, balance }) => {
       const job = jobId ? jobs.get(jobId) : undefined;
       return {
         date, ride, kind: jobId ? "ride" as const : "day" as const, income, minutes: job?.minutes ?? null, paid: job ? job.paid : null, due: job ? job.due : null,
         gas, tolls, parking, other, car, expenses, net, balance,
+        start: job?.start ?? null, end: job?.end ?? null, waiting: job?.waiting ?? null, notes: job?.notes ?? null, methods: job?.methods ?? [],
       };
     }),
   };
