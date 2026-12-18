@@ -2,7 +2,7 @@ export { placeKey } from "./aliases";
 export { buildCatalog } from "./catalog";
 export type { Catalog, FareMatch, ZoneGrid } from "./catalog";
 export { BaseRule, CatalogData, FareRow, GridCell } from "./types";
-export { useCatalog, fetchCatalog, useSavePricing } from "./query";
+export { useCatalog, fetchCatalog, useOwnerPricing, useSavePricing } from "./query";
 export { formulaOf, formulaOneWay, formulaParts, formulaPrice, formulaRoundTrip } from "./formula";
 export type { FormulaPart } from "./formula";
 export { addAlias, applyHidden, mergeHidden, placeAliases, removeAlias, renameAlias, withPatch, type AliasPatch, type AliasSettings, type HiddenEdits, type PlaceAlias } from "./placeAliases";

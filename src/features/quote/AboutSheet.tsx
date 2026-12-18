@@ -3,7 +3,7 @@ import { money } from "../../lib/money";
 import { Row, Section, Sheet } from "../../ui";
 import { SignInCard } from "../account";
 import { formulaOf } from "../fares";
-import { lateNightHours, pricingNow } from "../pricing";
+import { lateNightHours, usePricing } from "../pricing";
 
 /** An hour of the day as a clock reads it: 0 is 12 AM, 13 is 1 PM. */
 const hourLabel = (hour: number) => {
@@ -17,7 +17,7 @@ const hourLabel = (hour: number) => {
  */
 export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const go = (url: string) => window.open(url, "_blank", "noopener");
-  const pricing = pricingNow();
+  const pricing = usePricing();
   const FORMULA = formulaOf(pricing);
   const night = lateNightHours(pricing).filter(entry => entry.percent > 0);
   const percents = night.map(entry => entry.percent);

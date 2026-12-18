@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
 /**
@@ -41,9 +42,20 @@ export const DEFAULT_PRICING: PricingConfig = PricingConfig.parse({});
 
 let current: PricingConfig = DEFAULT_PRICING;
 let currentAt = "";
+const listeners = new Set<() => void>();
 
 /** The pricing the app prices with now: the owner's, once the price list has loaded, else the built-in one. */
 export const pricingNow = (): PricingConfig => current;
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+
+/** The pricing now, for a screen: it shows again whenever the pricing changes, as after a save in Settings. */
+export function usePricing(): PricingConfig {
+  return useSyncExternalStore(subscribe, pricingNow, pricingNow);
+}
 
 /**
  * Reads the stored row (unknown keys dropped, bad values back to the built-in ones) and prices with it from now on.
@@ -51,8 +63,12 @@ export const pricingNow = (): PricingConfig => current;
  */
 export function setPricing(stored: unknown, savedAt = ""): PricingConfig {
   if (currentAt && savedAt < currentAt) return current;
-  current = PricingConfig.parse(stored && typeof stored === "object" ? stored : {});
+  const next = PricingConfig.parse(stored && typeof stored === "object" ? stored : {});
   currentAt = savedAt;
+  if (JSON.stringify(next) !== JSON.stringify(current)) {
+    current = next;
+    listeners.forEach(listener => listener());
+  }
   return current;
 }
 
@@ -60,6 +76,7 @@ export function setPricing(stored: unknown, savedAt = ""): PricingConfig {
 export function resetPricing(): void {
   current = DEFAULT_PRICING;
   currentAt = "";
+  listeners.forEach(listener => listener());
 }
 
 /** Rounds a price the way formula prices round. */

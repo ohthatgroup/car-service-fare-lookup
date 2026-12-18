@@ -3,7 +3,7 @@ import { money } from "../../lib/money";
 import { Checkmark, Close, MoneyField, Row, Section, Segmented, Sheet, Stepper, SwitchRow, WrapInput } from "../../ui";
 import { fetchDrive } from "../fares";
 import { ownPlaceAt, startPlace, useLedger } from "../ledger";
-import { lateNightHours, pricingNow, type Addon, type Extras, type Stops, type Wait } from "../pricing";
+import { lateNightHours, usePricing, type Addon, type Extras, type Stops, type Wait } from "../pricing";
 import type { Adjustments } from "./adjust";
 
 /** The drive out to the pickup and back from the drop-off, kept as named charges so links and the breakdown show them. */
@@ -29,14 +29,14 @@ export function AddOns({ adjust, onAdjust, round, route }: {
   const [open, setOpenSheet] = useState<Open>(null);
   const extras = adjust.extras;
   const setExtras = (next: Partial<Extras>) => onAdjust({ ...adjust, extras: { ...extras, ...next } });
-  const pricing = pricingNow();
+  const pricing = usePricing();
   // Waiting and stops open with the default price from Settings > Pricing, ready to adjust.
   const setOpen = (next: Open) => {
     if (next === "wait" && !extras.wait.amount && pricing.waitPerHour) setExtras({ wait: { ...extras.wait, unit: "hour", amount: String(pricing.waitPerHour) } });
     if (next === "stops" && !extras.stops.amount && pricing.stopPrice) setExtras({ stops: { ...extras.stops, amount: String(pricing.stopPrice) } });
     setOpenSheet(next);
   };
-  const late = lateNightHours().find(entry => entry.hour === extras.lateNight);
+  const late = lateNightHours(pricing).find(entry => entry.hour === extras.lateNight);
   const wait = parseFloat(extras.wait.amount) > 0
     ? extras.wait.unit === "hour" ? money(parseFloat(extras.wait.amount)) + "/hr × " + extras.wait.hours : money(parseFloat(extras.wait.amount))
     : null;
@@ -68,6 +68,7 @@ function Done({ onClick }: { onClick: () => void }) {
 }
 
 function LateNightSheet({ open, onClose, hour, onPick }: { open: boolean; onClose: () => void; hour: number | null; onPick: (hour: number | null) => void }) {
+  const pricing = usePricing();
   const choice = (label: ReactNode, value: number | null) => (
     <Row key={String(value)} label={label} chevron={false} onClick={() => onPick(value)}
       detail={hour === value ? <Checkmark className="size-4 text-tint" /> : undefined} />
@@ -76,7 +77,7 @@ function LateNightSheet({ open, onClose, hour, onPick }: { open: boolean; onClos
     <Sheet open={open} onClose={onClose} title="Late night">
       <Section header="Pickup">
         {choice("None", null)}
-        {lateNightHours().filter(entry => entry.percent > 0).map(entry => choice(entry.label + " · +" + entry.percent + "%", entry.hour))}
+        {lateNightHours(pricing).filter(entry => entry.percent > 0).map(entry => choice(entry.label + " · +" + entry.percent + "%", entry.hour))}
       </Section>
     </Sheet>
   );
@@ -122,7 +123,7 @@ function StopsSheet({ open, onClose, stops, onChange }: { open: boolean; onClose
 function DriveCharges({ route, extras, onChange }: { route: { from: string; to: string }; extras: Extras; onChange: (addons: Addon[]) => void }) {
   const places = useLedger().data?.settings.ownPlaces;
   const base = startPlace(places);
-  const perMile = pricingNow().drivePerMile;
+  const perMile = usePricing().drivePerMile;
   const [state, setState] = useState<Record<string, "busy" | "failed" | "notFound" | undefined>>({});
   if (!base || !perMile) return null;
   const legs = [
@@ -155,6 +156,7 @@ function DriveCharges({ route, extras, onChange }: { route: { from: string; to: 
 
 /** Named charges. Opens with an empty one to fill in; charges with no amount are dropped on Done. */
 function ChargesSheet({ open, addons, onClose }: { open: boolean; addons: Addon[]; onClose: (kept: Addon[]) => void }) {
+  const presets = usePricing().presets;
   const [rows, setRows] = useState<Addon[]>(() => (addons.length ? addons : [{ name: "", amount: "" }]));
   const finish = () => onClose(rows.filter(addon => parseFloat(addon.amount) > 0).map(addon => ({ ...addon, name: addon.name.trim() || "Charge" })));
   const edit = (index: number, next: Partial<Addon>) => setRows(rows.map((row, i) => (i === index ? { ...row, ...next } : row)));
@@ -177,9 +179,9 @@ function ChargesSheet({ open, addons, onClose }: { open: boolean; addons: Addon[
         ))}
         <Row label="Add charge" tint onClick={() => setRows([...rows, { name: "", amount: "" }])} />
       </Section>
-      {pricingNow().presets.length ? (
+      {presets.length ? (
         <Section header="Presets">
-          {pricingNow().presets.map(preset => (
+          {presets.map(preset => (
             <Row key={preset.name} label={preset.name} detail={money(preset.amount)} chevron={false}
               onClick={() => setRows([...rows.filter(row => row.name.trim() || row.amount), { name: preset.name, amount: String(preset.amount) }])} />
           ))}

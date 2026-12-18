@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, cleanNumber, Close, MoneyField, NumberField, Row, Section, Segmented, Sheet, SwitchRow, WrapInput } from "../../ui";
 import { useCatalog, useSavePricing } from "../fares";
-import { lateNightHours, MINIVAN, pricingNow, type PricingConfig } from "../pricing";
+import { lateNightHours, MINIVAN, pricingNow, usePricing, type PricingConfig } from "../pricing";
 
 type Open = "formula" | "late" | "minivan" | "quote" | "presets" | null;
 
@@ -25,14 +25,11 @@ export function PricingSheet({ open, onClose, owner, minivanDefault, minivanLabe
   const savePricing = useSavePricing();
   const [sheet, setSheet] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // Read again whenever the price list reloads, and after each save, so a save shows at once.
-  const [, saves] = useState(0);
-  void catalog.data;
-  const pricing = pricingNow();
+  const pricing = usePricing();
   const night = lateNightHours(pricing).map(entry => entry.percent).filter(percent => percent > 0);
   const save = (patch: Partial<PricingConfig>) => {
     setProblem(null);
-    return savePricing({ ...pricingNow(), ...patch }).then(() => { saves(count => count + 1); setSheet(null); }, (error: unknown) => {
+    return savePricing({ ...pricingNow(), ...patch }).then(() => setSheet(null), (error: unknown) => {
       setProblem(error instanceof Error ? error.message : "Couldn’t save.");
     });
   };

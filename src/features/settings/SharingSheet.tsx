@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Row, Section, Sheet, SwitchRow, WrapInput } from "../../ui";
 import { useCatalog, useSavePricing } from "../fares";
 import type { CalcSettings } from "../ledger";
-import { pricingNow, type PricingConfig } from "../pricing";
+import { pricingNow, usePricing, type PricingConfig } from "../pricing";
 
 type Patch = Partial<Pick<CalcSettings, "breakdownOnLinks" | "businessName" | "runLinkPhotos" | "runLinkNotes">>;
 type Text = { title: string; value: string; placeholder: string; max: number; save: (value: string) => Promise<void> } | null;
@@ -12,14 +12,13 @@ export function SharingSheet({ open, onClose, owner, settings, links, onVehicle,
   open: boolean; onClose: () => void; owner: boolean; settings: CalcSettings; links: number;
   onVehicle: () => void; onLinks: () => void; onSave: (patch: Patch) => Promise<void>;
 }) {
-  const catalog = useCatalog();
+  // The price list carries the owner's pricing, so it loads here too.
+  useCatalog();
   const savePricing = useSavePricing();
   const [text, setText] = useState<Text>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [, saves] = useState(0);
-  void catalog.data;
-  const pricing = pricingNow();
-  const fare = (patch: Partial<PricingConfig>) => savePricing({ ...pricingNow(), ...patch }).then(() => saves(count => count + 1)).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
+  const pricing = usePricing();
+  const fare = (patch: Partial<PricingConfig>) => savePricing({ ...pricingNow(), ...patch }).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
   return (
     <>
       <Sheet open={open} onClose={onClose} title="Sharing" closeLabel="Back">

@@ -526,10 +526,6 @@ test("a shared fare opens on its own, with no tab bar, for the signed-in driver 
 test("the owner sets the formula's rates in Settings > Pricing, and they're kept for every quote", async ({ page }) => {
   const ledger = ownerLedger();
   ledger.tables.fl2_pricing = [];
-  page.on("console", message => { if (message.type() === "error") console.log("page error:", message.text()); });
-  page.on("pageerror", error => console.log("page exception:", error.message));
-  page.on("request", request => { if (request.url().includes("fl2_pricing")) console.log("pricing request:", request.method(), request.url().split("/rest/v1/")[1], request.headers()["accept"]); });
-  page.on("response", response => { if (response.url().includes("fl2_pricing")) void response.text().then(body => console.log("pricing response:", response.status(), body.slice(0, 300)), () => undefined); });
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
   await page.goto("/settings");
@@ -544,9 +540,5 @@ test("the owner sets the formula's rates in Settings > Pricing, and they're kept
   await expect.poll(() => ledger.writes.find(write => write.table === "fl2_pricing")?.row).toMatchObject({ id: 1, config: expect.objectContaining({ cityPerMile: 5, cityPerMinute: 0.42 }) });
   await expect(rates).toBeHidden();
   await expect(pricing).not.toContainText("Couldn’t save");
-  await page.waitForTimeout(1500);
-  console.log("pricing writes:", JSON.stringify(ledger.writes.filter(write => write.table === "fl2_pricing").map(write => [write.method, (write.row as { config?: { cityPerMile?: number }; updated_at?: string }).config?.cityPerMile, (write.row as { updated_at?: string }).updated_at])));
-  console.log("pricing table:", JSON.stringify(ledger.tables.fl2_pricing));
-  console.log("pricing text:", await pricing.getByRole("button", { name: /^Rates/ }).textContent());
   await expect(pricing.getByRole("button", { name: /^Rates/ })).toContainText("$5/mi");
 });

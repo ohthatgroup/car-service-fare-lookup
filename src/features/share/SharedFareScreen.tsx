@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { pricingNow } from "../pricing";
+import { usePricing } from "../pricing";
 import { money } from "../../lib/money";
 import { Glass, Info, Row, Screen, Section, Wordmark } from "../../ui";
-import { useCatalog } from "../fares";
+import { useCatalog, useOwnerPricing } from "../fares";
 import { BreakdownSheet } from "./BreakdownSheet";
 import { formulaRows } from "./formulaRows";
 import { inferAddOns, inferBasis } from "./inferBasis";
@@ -24,6 +24,8 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
   const basis = fare ? inferBasis(fare, catalog.data) : null;
   const parts = fare ? { ...fare, basis, lines: inferAddOns(fare, basis, catalog.data) ?? fare.lines } : null;
   const [breakdown, setBreakdown] = useState(false);
+  useOwnerPricing();
+  const { quoteButton } = usePricing();
   return (
     <Screen
       title={<Wordmark />}
@@ -37,7 +39,7 @@ export function SharedFareScreen({ code, fare: inline, onOwnQuote }: Props) {
       {fare ? (
         <>
           <FareCard fare={fare} />
-          {pricingNow().quoteButton ? (
+          {quoteButton ? (
             <Section>
               <Row label="Get your own quote" tint onClick={() => onOwnQuote(ownQuoteRoute(fare))} />
             </Section>

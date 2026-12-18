@@ -45,6 +45,20 @@ export function useCatalog({ enabled = true }: { enabled?: boolean } = {}) {
   });
 }
 
+/** Loads the owner's pricing on its own, for a screen that doesn't load the whole price list (a shared fare). */
+export function useOwnerPricing() {
+  return useQuery({
+    queryKey: ["pricing"],
+    queryFn: async () => {
+      const { data } = await supabase.from("fl2_pricing" as never).select("config, updated_at").maybeSingle();
+      const row = data as { config?: unknown; updated_at?: string } | null;
+      setPricing(row?.config ?? {}, row?.updated_at ?? "");
+      return row ?? null;
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
 /** For the owner: keeps new pricing for every quote, then reloads the price list that carries it. */
 export function useSavePricing() {
   const queryClient = useQueryClient();
