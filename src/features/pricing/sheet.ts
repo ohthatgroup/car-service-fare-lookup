@@ -161,13 +161,27 @@ export function zoneQuote(printed: string, customPrice: CustomPrice | null, extr
 }
 
 /** The owner's own rate as a quote: their price for the trip if they set one, then waiting and extra charges. */
-export function rateQuote(rate: number, customPrice: CustomPrice | null, key: PriceKey, extras: Extras): SheetQuote & { complex: false } {
+/**
+ * The mini van addition on your rate, sized the way the route's sheet or calculated price sizes it: one way from the
+ * price quoted, a round trip from the route's printed one-way price.
+ */
+export type RateMinivan = { rule: BaseRule | undefined; oneWay: number | null; label?: string | null };
+
+export function rateQuote(rate: number, customPrice: CustomPrice | null, key: PriceKey, extras: Extras, minivan?: RateMinivan | null): SheetQuote & { complex: false } {
   const custom = customPrice && customPrice.trip === key && customPrice.price > 0 ? customPrice.price : null;
   const base = custom ?? rate;
   const lines: QuoteLine[] = [];
   if (custom != null) lines.push({ label: "List price", amount: rate });
   lines.push({ label: "Base fare", amount: base });
-  return withExtras(base, lines, extras);
+  let total = base;
+  if (minivan) {
+    const add = key === "rate-round" ? miniVanAddition(minivan.oneWay, minivan.rule, "round") : miniVanAddition(base, minivan.rule, "oneway");
+    if (add != null) {
+      lines.push({ label: minivan.label?.trim() || MINIVAN, amount: add });
+      total += add;
+    }
+  }
+  return withExtras(total, lines, extras);
 }
 
 /** Hours of waiting the quote charges for by the hour; a flat waiting charge carries no hours. */

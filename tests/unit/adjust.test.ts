@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { NO_EXTRAS, rateQuote, waitHoursOf, type Extras } from "../../src/features/pricing";
+import { MINIVAN, NO_EXTRAS, rateQuote, waitHoursOf, type Extras } from "../../src/features/pricing";
+import type { BaseRule } from "../../src/features/fares";
 
 const toll: Extras = { ...NO_EXTRAS, addons: [{ name: "Toll", amount: "7" }] };
 
@@ -17,6 +18,32 @@ describe("your rate as a quote", () => {
   test("a price set for the fare sheet or the other trip leaves your rate alone", () => {
     expect(rateQuote(90, { trip: "oneway", price: 120 }, "rate-oneway", NO_EXTRAS).total).toBe(90);
     expect(rateQuote(90, { trip: "rate-round", price: 200 }, "rate-oneway", NO_EXTRAS).total).toBe(90);
+  });
+});
+
+describe("your rate with the mini van", () => {
+  // Up to $100 one way adds $10 ($20 round trip); up to $200 adds $20 ($40).
+  const rule = { base: "Borough Park", airport_pickup_fee: null, minivan_brackets: [[100, 10, 20], [200, 20, 40]], grid_label: null } as unknown as BaseRule;
+
+  test("one way adds the mini van amount sized from your rate", () => {
+    const quote = rateQuote(90, null, "rate-oneway", NO_EXTRAS, { rule, oneWay: 150 });
+    expect(quote.total).toBe(100);
+    expect(quote.lines).toEqual([{ label: "Base fare", amount: 90 }, { label: MINIVAN, amount: 10 }]);
+  });
+
+  test("a price you set sizes it, and your own line name shows", () => {
+    const quote = rateQuote(90, { trip: "rate-oneway", price: 150 }, "rate-oneway", NO_EXTRAS, { rule, oneWay: 80, label: "Van" });
+    expect(quote.total).toBe(170);
+    expect(quote.lines.at(-1)).toEqual({ label: "Van", amount: 20 });
+  });
+
+  test("a round trip sizes it from the route's one-way price", () => {
+    expect(rateQuote(180, null, "rate-round", NO_EXTRAS, { rule, oneWay: 90 }).total).toBe(200);
+  });
+
+  test("switched off, or with no bands, it adds nothing", () => {
+    expect(rateQuote(90, null, "rate-oneway", NO_EXTRAS, null).total).toBe(90);
+    expect(rateQuote(90, null, "rate-oneway", NO_EXTRAS, { rule: undefined, oneWay: 90 }).total).toBe(90);
   });
 });
 
