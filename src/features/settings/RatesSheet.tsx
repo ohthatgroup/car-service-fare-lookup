@@ -36,18 +36,18 @@ export function RatesSheet({ open, onClose, settings, rental = null, onSave }: {
           <Row label={rental.vehicle_name || "Rental"} detail={recovery === "day" ? money(rentalDailyRate(rental)) + " a day" : money(rates.vehiclePerHr) + " an hour"} />
         ) : (
           <>
-            <MoneyField label="Monthly car cost" placeholder={String(CALC_DEFAULTS.monthlyFixed)} {...field("monthlyFixed", cleanMoney)} />
+            <MoneyField label="Monthly car cost" placeholder="0" {...field("monthlyFixed", cleanMoney)} />
             {recovery === "hour" ? <NumberField label="Hours a month" unit="hr" placeholder={String(CALC_DEFAULTS.targetHours)} {...field("targetHours")} /> : null}
             {recovery === "hour" ? <Row label="Car per hour" detail={money(rates.vehiclePerHr)} /> : null}
           </>
         )}
       </Section>
       <Section header="You">
-        <MoneyField label="Earnings an hour" placeholder={String(CALC_DEFAULTS.earningsTarget)} {...field("earningsTarget", cleanMoney)} />
+        <MoneyField label="Earnings an hour" placeholder="0" {...field("earningsTarget", cleanMoney)} />
         <Row label="Rate per hour" detail={money(rates.passengerPerHr)} />
       </Section>
       <Section header="Gas">
-        <MoneyField label="Gas price" placeholder={String(CALC_DEFAULTS.gasPrice)} {...field("gasPrice", cleanMoney)} />
+        <MoneyField label="Gas price" placeholder="0" {...field("gasPrice", cleanMoney)} />
         <NumberField label="Miles a gallon" unit="mpg" placeholder={String(CALC_DEFAULTS.mpg)} {...field("mpg")} />
         <Row label="Gas per mile" detail={perMile(rates.fuelPerMile)} />
       </Section>

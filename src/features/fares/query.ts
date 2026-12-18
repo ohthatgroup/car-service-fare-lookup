@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { buildCatalog } from "./catalog";
 import { BaseRule, FareRow, GridCell, type CatalogData } from "./types";
 
-/** The rows that read right; one bad row (a community price added with odd numbers) can't blank the whole list. */
+/** The rows that read right; one bad row can't blank the whole list. */
 function validRows<T>(schema: { safeParse: (row: unknown) => { success: true; data: T } | { success: false } }, rows: readonly unknown[] | null): T[] {
   return (rows ?? []).flatMap(row => {
     const parsed = schema.safeParse(row);

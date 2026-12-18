@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { money, perMile } from "../../lib/money";
 import { Row, Screen, Section, Sheet } from "../../ui";
 import { AccountSection, useAccount } from "../account";
-import { CommunityChanges } from "../community";
 import { useCatalog, useGoogleKey } from "../fares";
 import { rentalOn, todayNY, useLedger, useSaveSettings, type RentalRow } from "../ledger";
 import { calcRates, rentalDailyRate, rentalRecoveryRate } from "../pricing";
@@ -80,7 +79,6 @@ export function SettingsScreen() {
       <PricingSheet open={group === "pricing"} onClose={() => setGroup(null)} owner={owner} minivanDefault={settings.minivanDefault ?? true}
         minivanLabel={settings.minivanLabel} onMinivanDefault={minivanDefault => void saved({ minivanDefault })} onMinivanLabel={() => show("minivanLabel")}>
         {status}
-        {owner ? <CommunityChanges /> : null}
       </PricingSheet>
       {groupSheet("costs", "My costs", (
         <>
