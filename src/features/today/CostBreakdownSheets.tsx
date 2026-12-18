@@ -34,7 +34,7 @@ export function GasReceiptsSheet({ start, end, ledger, onClose, onOpen }: {
           <Section header={receipts.length === 1 ? "1 receipt" : receipts.length + " receipts"}>
             {receipts.map(row => (
               <Row key={row.id} label={dayLabel(row.business_date)}
-                subtitle={row.gallons ? row.gallons + " gal · " + perGallon(row.amount, row.gallons) : undefined}
+                subtitle={row.gallons ? row.gallons + " gal · " + perGallon(row.amount, row.gallons) + "/gal" : undefined}
                 detail={money(row.amount)} onClick={() => onOpen({ kind: "purchase", purchase: row })} />
             ))}
           </Section>
