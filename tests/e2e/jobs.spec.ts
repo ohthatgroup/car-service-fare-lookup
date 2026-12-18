@@ -40,6 +40,9 @@ test("the owner fixes a logged job: fare, time, drives, a toll, a payment, and a
   const job = page.getByRole("dialog", { name: "Borough Park → JFK" });
   await expect(job.getByRole("region", { name: "Fare" })).toContainText("$85");
   await expect(job.getByRole("region", { name: "Fare" })).toContainText("Paid");
+  // The breakdown: $85 less the $6.94 toll (no rental, so no car time to count).
+  await expect(job.getByText("You keep")).toBeVisible();
+  await expect(job).toContainText("$78.06");
   await page.screenshot(shot("50-job"));
 
   // 2. Fix the fare, add the pickup drive and some waiting; driving time follows the drives.

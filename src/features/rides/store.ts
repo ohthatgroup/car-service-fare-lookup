@@ -54,6 +54,13 @@ export async function fetchRides(): Promise<Ride[]> {
   return (data as Row[]).flatMap(row => fromRow(row) ?? []);
 }
 
+/** The planned ride a job was made from, if any. */
+export async function fetchJobRide(jobId: string): Promise<Ride | null> {
+  const { data, error } = await supabase.from("fl2_rides").select(COLUMNS).eq("job_id", jobId).limit(1);
+  if (error) throw new Error(error.message);
+  return (data as Row[]).map(fromRow).find(Boolean) ?? null;
+}
+
 /** Saves a new ride and returns its id. */
 export async function addRide(ride: RideInput): Promise<string> {
   const id = crypto.randomUUID();

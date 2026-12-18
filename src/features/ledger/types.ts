@@ -62,6 +62,8 @@ export const CalcSettings = z
     reportFormat: z.enum(["pdf", "csv", "link"]).optional().catch(undefined),
     /** Whether a job made while matching drives starts as paid; on when unset. */
     paidAtRide: z.boolean().optional().catch(undefined),
+    /** Whether a job's breakdown counts the car's time as well as money paid out; on when unset. */
+    jobCarTime: z.boolean().optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();
