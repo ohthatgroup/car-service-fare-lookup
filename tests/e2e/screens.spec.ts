@@ -705,16 +705,18 @@ for (const theme of ["light", "dark"] as const) {
         data.tables.fl2_rides = [{ id: "ride", ride_date: "2026-11-24", first_stop_at: "2026-11-24T15:30:00Z", start_place: "Home", stops: ["Williamsburg Park"], end_place: "Home",
           customer: "Avi Cohen", fare: 250, status: "done", job_id: "paid-out", leave_at: "2026-11-24T15:05:00Z", legs: [{ minutes: 20, miles: 4.1 }, { minutes: 22, miles: 4.3 }], tolls: 0, traffic: true }];
       });
+      // Tall enough for the whole sheet in one picture.
+      await page.setViewportSize({ width: 393, height: 1900 });
       await page.goto("/dashboard");
       await page.getByRole("button", { name: /^Williamsburg Park → Paid standby/ }).click();
       const job = page.getByRole("dialog", { name: "Williamsburg Park → Paid standby" });
       await expect(job.getByText("You keep")).toBeVisible();
       await expect(job).toContainText("$103.23");
-      await snap(page, "36c-job-costs", true);
+      await snap(page, "36c-job-costs");
       await job.getByRole("button", { name: /^Count, / }).click();
       await page.getByRole("menuitemradio", { name: "Money out", exact: true }).click();
       await expect(job).toContainText("$142.31");
-      await snap(page, "36d-job-money-out", true);
+      await snap(page, "36d-job-money-out");
       await job.getByRole("button", { name: /^Planned ride/ }).click();
       await expect(page.getByRole("dialog", { name: "Planned ride" })).toBeVisible();
       await snap(page, "36e-planned-ride");

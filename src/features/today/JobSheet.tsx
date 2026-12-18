@@ -97,6 +97,23 @@ export function JobSheet({ job, ledger, userId, pending, onClose, onAction }: {
         <p className="mt-1 font-rounded text-[2.75rem] leading-none font-bold tracking-tight tabular-nums">{job.fare != null ? money(job.fare) : "—"}</p>
         <p className="mt-1.5 text-subhead text-label-2">{pending ? "Waiting to send" : paidState(job, paid, payments.length)}</p>
       </section>
+      {job.fare != null ? (
+        <Section header="Breakdown">
+          <Segmented label="Count" value={countCar ? "car" : "money"} onChange={pickCount}
+            options={[{ value: "money", label: "Money out" }, { value: "car", label: "Money out and car time" }]} />
+          <Row label="Fare" detail={money(breakdown.fare)} />
+          {breakdown.costs.map(line => (
+            <Row key={line.expense.id} label={line.label} subtitle={line.jobs > 1 ? line.jobs + " jobs" : undefined}
+              detail={"−" + money(line.amount)} onClick={pending ? undefined : () => onAction({ kind: "editCost", expense: line.expense })} />
+          ))}
+          {breakdown.gas != null ? <Row label="Gas" detail={"−" + money(breakdown.gas)} /> : null}
+          {countCar && breakdown.carRate != null ? (
+            <Row label="Car time" subtitle={hoursLabel(breakdown.carHours) + " × " + money(breakdown.carRate)} detail={"−" + money(breakdown.carCost)} />
+          ) : null}
+          <Row label={<span className="font-semibold">You keep</span>}
+            detail={<span className="font-semibold text-label">{(breakdown.keep < 0 ? "−" : "") + money(Math.abs(breakdown.keep))}</span>} />
+        </Section>
+      ) : null}
       <Section footer={removal.problem ?? undefined}>
         {job.started_at ? <Row label="Started" detail={clockLabel(job.started_at)} /> : null}
         {job.ended_at ? <Row label="Ended" detail={clockLabel(job.ended_at)} /> : null}
@@ -126,23 +143,6 @@ export function JobSheet({ job, ledger, userId, pending, onClose, onAction }: {
             <Row key={row.id} label="Payment" subtitle={paymentFacts(row) || undefined} detail={"+" + money(row.amount)}
               onClick={pending ? undefined : () => onAction({ kind: "editPayment", payment: row })} />
           ))}
-        </Section>
-      ) : null}
-      {job.fare != null ? (
-        <Section header="Breakdown">
-          <Segmented label="Count" value={countCar ? "car" : "money"} onChange={pickCount}
-            options={[{ value: "money", label: "Money out" }, { value: "car", label: "Money out and car time" }]} />
-          <Row label="Fare" detail={money(breakdown.fare)} />
-          {breakdown.costs.map(line => (
-            <Row key={line.expense.id} label={line.label} subtitle={line.jobs > 1 ? line.jobs + " jobs" : undefined}
-              detail={"−" + money(line.amount)} onClick={pending ? undefined : () => onAction({ kind: "editCost", expense: line.expense })} />
-          ))}
-          {breakdown.gas != null ? <Row label="Gas" detail={"−" + money(breakdown.gas)} /> : null}
-          {countCar && breakdown.carRate != null ? (
-            <Row label="Car time" subtitle={hoursLabel(breakdown.carHours) + " × " + money(breakdown.carRate)} detail={"−" + money(breakdown.carCost)} />
-          ) : null}
-          <Row label={<span className="font-semibold">You keep</span>}
-            detail={<span className="font-semibold text-label">{(breakdown.keep < 0 ? "−" : "") + money(Math.abs(breakdown.keep))}</span>} />
         </Section>
       ) : null}
       {open === "notes" && notes ? (
