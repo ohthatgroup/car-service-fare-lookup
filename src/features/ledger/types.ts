@@ -60,6 +60,8 @@ export const CalcSettings = z
     reportFormat: z.enum(["pdf", "csv", "link"]).optional().catch(undefined),
     /** Whether a job made while matching drives starts as paid; on when unset. */
     paidAtRide: z.boolean().optional().catch(undefined),
+    /** Whether a job's breakdown counts the car's time as well as money paid out; on when unset. */
+    jobCarTime: z.boolean().optional().catch(undefined),
     vehicle: z.object({ name: z.string().max(80).optional().catch(undefined), photo: z.string().optional().catch(undefined) }).optional().catch(undefined),
   })
   .passthrough();
@@ -94,6 +96,10 @@ export const JobRow = z.object({
   started_at: z.string().nullable().optional().transform(v => v ?? null),
   /** When it was logged. Jobs are logged when done, so drives that ended before this belong to it. */
   created_at: z.string().nullable().optional().transform(v => v ?? null),
+  ended_at: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  /** Where the job was logged from: manual, whatsapp, user_reconciliation, legacy_calculator. */
+  source: z.string().nullable().optional(),
   /** Null on older jobs, which link their drives through segments.job_id instead. */
   drive_ids: z.array(z.string()).nullable().optional().transform(v => v ?? null),
 });
@@ -148,6 +154,8 @@ export type AllocationRow = z.infer<typeof AllocationRow>;
 
 export const PaymentRow = z.object({
   id: z.string(), job_id: z.string(), received_on: z.string().nullable(), amount: num,
+  received_at: z.string().nullable().optional(),
+  method: z.string().nullable().optional(),
   /** The phone-made key a row logged through the outbox was sent with, so a queued copy isn't counted beside it. */
   source_key: z.string().nullable().optional().transform(v => v ?? null),
 });

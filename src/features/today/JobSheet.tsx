@@ -1,15 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { money } from "../../lib/money";
-import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Sheet, SuggestField, SwitchRow, type MenuItem } from "../../ui";
-import { customerNames, edits, matchingCustomers, savedCustomer, workDay, useLedgerEdit, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
-import { dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
+import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Segmented, Sheet, SuggestField, SwitchRow, type MenuItem } from "../../ui";
+import { customerNames, edits, matchingCustomers, savedCustomer, workDay, useLedgerEdit, useSaveSettings, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
+import { driveLabel, fetchJobRide, nyTimeLabel, type Ride } from "../rides";
+import { driveGas, jobBreakdown, sourceLabel } from "./breakdown";
+import { clockLabel, dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
 import { isCarTrip, jobDrives } from "./totals";
 
-import { route, expenseJobIds } from "./reportFields";
+import { route } from "./reportFields";
 export { route, expenseJobIds } from "./reportFields";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const minutes = (value: number | null) => (value == null ? "—" : hoursLabel(value / 60));
-const COST: Record<string, string> = { toll: "Toll", parking: "Parking" };
 
 export type JobAction = { kind: "payment" | "toll" | "parking"; jobId: string } | { kind: "editPayment"; payment: PaymentRow } | { kind: "editCost"; expense: ExpenseRow };
 
@@ -20,18 +22,52 @@ function paidState(job: JobRow, paid: number, payments: number): string {
   return paid >= job.fare ? "Paid" : "Due " + money(round2(job.fare - paid));
 }
 
+/** "Zelle · Fri, Dec 4, 2:45 PM": how and when a payment came in. */
+function paymentFacts(row: PaymentRow): string {
+  const day = row.received_on ? dayLabel(row.received_on) : null;
+  const when = day && row.received_at ? day + ", " + clockLabel(row.received_at) : day;
+  return [row.method, when].filter(Boolean).join(" · ");
+}
+
+/** The ride the job was planned as: when to leave, the places in order, the drive and its tolls. */
+function PlannedRideSheet({ ride, onClose }: { ride: Ride; onClose: () => void }) {
+  return (
+    <Sheet open onClose={onClose} title="Planned ride">
+      <Section>
+        {ride.leaveAt ? <Row label="Leave" detail={nyTimeLabel(ride.leaveAt)} /> : null}
+        {ride.firstStopAt ? <Row label="First stop" detail={nyTimeLabel(ride.firstStopAt)} /> : null}
+        {ride.legs?.length ? <Row label="Drive" detail={driveLabel(ride.legs)} /> : null}
+        {ride.tolls != null ? <Row label="Tolls" detail={money(ride.tolls)} /> : null}
+      </Section>
+      <Section>
+        <Row label="Start" detail={ride.start} />
+        {ride.stops.map((stop, index) => <Row key={index} label={"Stop " + (index + 1)} detail={stop} />)}
+        <Row label="End" detail={ride.end} />
+      </Section>
+    </Sheet>
+  );
+}
+
 /** One logged job: its fare, time, drives, and the money in and out for it. Edit is the one action. */
 export function JobSheet({ job, ledger, userId, pending, onClose, onAction }: {
   job: JobRow; ledger: Ledger; userId: string; pending: boolean; onClose: () => void; onAction: (action: JobAction) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState<"notes" | "ride" | null>(null);
+  const ride = useQuery({ queryKey: ["jobRide", job.id], queryFn: () => fetchJobRide(job.id), enabled: !pending, staleTime: 5 * 60 * 1000 }).data ?? null;
+  const notes = job.notes?.trim() || null;
   const removal = useLedgerEdit();
   const payments = ledger.payments.filter(row => row.job_id === job.id);
-  const costs = ledger.expenses.filter(row => (row.category === "toll" || row.category === "parking") && expenseJobIds(row).includes(job.id));
   const drives = jobDrives(job, ledger.drives);
+  const saveSettings = useSaveSettings();
+  const [countCar, setCountCar] = useState(ledger.settings.jobCarTime ?? true);
+  const breakdown = jobBreakdown(job, ledger, countCar);
+  const pickCount = (value: "money" | "car") => {
+    setCountCar(value === "car");
+    void saveSettings({ jobCarTime: value === "car" }).catch(() => undefined);
+  };
   const paid = payments.reduce((total, row) => total + row.amount, 0);
   const due = job.fare != null ? round2(job.fare - paid) : 0;
-  const miles = drives.reduce((total, drive) => total + (drive.distance_mi ?? 0), 0);
   const remove = async () => {
     const fare = payments.length ? " and its " + money(paid) + " payment" : "";
     if (!window.confirm("Remove this job" + fare + "?")) return;
@@ -62,24 +98,59 @@ export function JobSheet({ job, ledger, userId, pending, onClose, onAction }: {
         <p className="mt-1.5 text-subhead text-label-2">{pending ? "Waiting to send" : paidState(job, paid, payments.length)}</p>
       </section>
       <Section footer={removal.problem ?? undefined}>
+        {job.started_at ? <Row label="Started" detail={clockLabel(job.started_at)} /> : null}
+        {job.ended_at ? <Row label="Ended" detail={clockLabel(job.ended_at)} /> : null}
         <Row label="Working time" detail={minutes(job.working_minutes)} />
         {job.driving_minutes != null ? <Row label="Driving" detail={minutes(job.driving_minutes)} /> : null}
         {job.waiting_minutes ? <Row label="Waiting" detail={minutes(job.waiting_minutes)} /> : null}
-        {drives.length ? <Row label="Drives" detail={drives.length + (miles ? " · " + Math.round(miles * 10) / 10 + " mi" : "")} /> : null}
         {job.customer ? <Row label="Customer" detail={job.customer} /> : null}
+        {sourceLabel(job.source) ? <Row label="Logged from" detail={sourceLabel(job.source)} /> : null}
       </Section>
-      {payments.length || costs.length ? (
+      {notes || ride ? (
+        <Section>
+          {ride ? <Row label="Planned ride" detail={ride.leaveAt ? "Leave " + nyTimeLabel(ride.leaveAt) : undefined} onClick={() => setOpen("ride")} /> : null}
+          {notes ? <Row label="Notes" onClick={() => setOpen("notes")} /> : null}
+        </Section>
+      ) : null}
+      {drives.length ? (
+        <Section header="Drives">
+          {drives.map(drive => {
+            const gas = driveGas(drive, ledger);
+            return <Row key={drive.id} label={driveTitle(drive)} subtitle={driveFacts(drive) || undefined} detail={gas != null ? "Gas " + money(gas) : undefined} />;
+          })}
+        </Section>
+      ) : null}
+      {payments.length ? (
         <Section header="Money">
           {payments.map(row => (
-            <Row key={row.id} label="Payment" subtitle={row.received_on ? dayLabel(row.received_on) : undefined} detail={"+" + money(row.amount)}
+            <Row key={row.id} label="Payment" subtitle={paymentFacts(row) || undefined} detail={"+" + money(row.amount)}
               onClick={pending ? undefined : () => onAction({ kind: "editPayment", payment: row })} />
-          ))}
-          {costs.map(row => (
-            <Row key={row.id} label={COST[row.category] ?? "Cost"} subtitle={expenseJobIds(row).length > 1 ? expenseJobIds(row).length + " jobs" : undefined}
-              detail={"−" + money(row.amount)} onClick={pending ? undefined : () => onAction({ kind: "editCost", expense: row })} />
           ))}
         </Section>
       ) : null}
+      {job.fare != null ? (
+        <Section header="Breakdown">
+          <Segmented label="Count" value={countCar ? "car" : "money"} onChange={pickCount}
+            options={[{ value: "money", label: "Money out" }, { value: "car", label: "Money out and car time" }]} />
+          <Row label="Fare" detail={money(breakdown.fare)} />
+          {breakdown.costs.map(line => (
+            <Row key={line.expense.id} label={line.label} subtitle={line.jobs > 1 ? line.jobs + " jobs" : undefined}
+              detail={"−" + money(line.amount)} onClick={pending ? undefined : () => onAction({ kind: "editCost", expense: line.expense })} />
+          ))}
+          {breakdown.gas != null ? <Row label="Gas" detail={"−" + money(breakdown.gas)} /> : null}
+          {countCar && breakdown.carRate != null ? (
+            <Row label="Car time" subtitle={hoursLabel(breakdown.carHours) + " × " + money(breakdown.carRate)} detail={"−" + money(breakdown.carCost)} />
+          ) : null}
+          <Row label={<span className="font-semibold">You keep</span>}
+            detail={<span className="font-semibold text-label">{(breakdown.keep < 0 ? "−" : "") + money(Math.abs(breakdown.keep))}</span>} />
+        </Section>
+      ) : null}
+      {open === "notes" && notes ? (
+        <Sheet open onClose={() => setOpen(null)} title="Notes">
+          <section className="mb-7 rounded-card bg-surface px-4 py-3 whitespace-pre-wrap wrap-anywhere">{notes}</section>
+        </Sheet>
+      ) : null}
+      {open === "ride" && ride ? <PlannedRideSheet ride={ride} onClose={() => setOpen(null)} /> : null}
       {editing ? <JobEditSheet job={job} ledger={ledger} userId={userId} hasPayment={payments.length > 0} onClose={() => setEditing(false)} /> : null}
     </Sheet>
   );
