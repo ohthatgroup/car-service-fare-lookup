@@ -45,6 +45,26 @@ const recorder = () => {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  const note = (text: string) => log.push(`${Math.round(performance.now() - start)}ms   ${text}`);
+  for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
+    document.addEventListener(type, event => {
+      const e = event as TransitionEvent;
+      if (e.target instanceof HTMLDialogElement) note(`${type} ${e.propertyName} ${e.target.querySelector("h2")?.textContent ?? ""}`);
+    }, true);
+  }
+  const fetch0 = window.fetch;
+  window.fetch = async (...args) => {
+    const url = String(args[0] instanceof Request ? args[0].url : args[0]);
+    const name = url.replace(/^https?:\/\/[^/]+/, "").slice(0, 70);
+    note("fetch> " + name);
+    try { return await fetch0(...args); } finally { note("fetch< " + name); }
+  };
+  new MutationObserver(records => {
+    for (const r of records) for (const n of r.addedNodes) if (n instanceof HTMLStyleElement || n instanceof HTMLLinkElement || n instanceof HTMLScriptElement) note("head+ " + n.tagName + " " + ((n as HTMLLinkElement).href || (n as HTMLScriptElement).src || "").slice(-40));
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  let prev = performance.now();
+  const gap = (now: number) => { if (now - prev > 60) note(`frame gap ${Math.round(now - prev)}ms`); prev = now; requestAnimationFrame(gap); };
+  requestAnimationFrame(gap);
 };
 
 async function setup(page: import("@playwright/test").Page, db: Ledger, failRoute = "") {
@@ -100,4 +120,16 @@ test("diag: one drive, confirm, back to the day", async ({ page }) => {
   await match.getByRole("button", { name: "Confirm" }).click();
   await page.waitForTimeout(2500);
   await dump(page, "one");
+});
+
+test("diag: a style added while a sheet is open", async ({ page }) => {
+  const db = ledger();
+  await setup(page, db);
+  await page.getByRole("button", { name: "Match drives, 3" }).click();
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { const style = document.createElement("style"); style.textContent = ".nothing-here { color: red; }"; document.head.append(style); });
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { document.documentElement.style.setProperty("--x", "1"); });
+  await page.waitForTimeout(800);
+  await dump(page, "style");
 });
