@@ -213,23 +213,30 @@ function Tile({ label, value }: { label: string; value: string }) {
  * came in during the period for any job, shows only when it differs from Paid.
  */
 export function MoneyRow({ earned, paid, owed, cash, above = false }: { earned: number; paid: number; owed: number; cash: number; above?: boolean }) {
-  const cells = [["Earned", earned], ["Paid", paid], ["Owed", owed]] as const;
+  // The bar draws only what's above zero; the figures under it are the real ones.
+  const bar = { paid: Math.max(0, paid), owed: Math.max(0, owed) };
   return (
-    <section className={(above ? "mb-3" : "mb-7") + " overflow-hidden rounded-card bg-surface"} aria-label="Money">
-      <dl className="grid grid-cols-3 gap-2 px-4 py-3">
-        {cells.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-footnote text-label-2">{label}</dt>
-            <dd className={"mt-0.5 truncate font-rounded text-title3 font-bold tabular-nums" + (label === "Owed" && round(value) > 0 ? " text-orange" : "")}>
-              {money(round(value))}
-            </dd>
-          </div>
-        ))}
+    <section className={(above ? "mb-3" : "mb-7") + " rounded-card bg-surface px-5 pt-5 pb-4"} aria-label="Money">
+      <p className="text-subhead text-label-2">Earned</p>
+      <p className="mt-1 font-rounded text-[2.25rem] leading-none font-bold tracking-tight tabular-nums">{money(round(earned))}</p>
+      <div className="mt-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
+        {bar.paid > 0 ? <span className="bg-green" style={{ flexGrow: bar.paid }} /> : null}
+        {bar.owed > 0 ? <span className="bg-orange" style={{ flexGrow: bar.owed }} /> : null}
+      </div>
+      <dl className="mt-2.5 grid grid-cols-2 gap-2">
+        <div>
+          <dt className="flex items-center gap-1.5 text-footnote text-label-2"><span className="size-2 shrink-0 rounded-full bg-green" />Paid</dt>
+          <dd className="text-subhead font-semibold tabular-nums">{money(round(paid))}</dd>
+        </div>
+        <div>
+          <dt className="flex items-center gap-1.5 text-footnote text-label-2"><span className="size-2 shrink-0 rounded-full bg-orange" />Owed</dt>
+          <dd className={"text-subhead font-semibold tabular-nums" + (round(owed) > 0 ? " text-orange" : "")}>{money(round(owed))}</dd>
+        </div>
       </dl>
       {round(cash) !== round(paid) ? (
-        <div className="flex items-baseline justify-between border-t border-separator/60 px-4 py-2.5">
+        <div className="mt-3 flex items-baseline justify-between border-t border-separator/60 pt-3">
           <span className="text-subhead text-label-2">Cash received</span>
-          <span className="text-headline font-semibold tabular-nums">{money(round(cash))}</span>
+          <span className="text-subhead font-semibold tabular-nums">{money(round(cash))}</span>
         </div>
       ) : null}
     </section>
