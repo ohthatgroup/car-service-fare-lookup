@@ -23,7 +23,7 @@ import { dayLabel, hoursLabel, rangeLabel } from "./format";
 import { dateOffset, dayTotals, periodLedger, periodTotals, rentalPayments, rentalTotals, unpaidJobs, workWeekDates, type DayTotals } from "./totals";
 import { paidTolls } from "./tolls";
 import { useWorkWeek } from "./zmanim";
-import { CollectCard, MoneyPair, RentalCard, TakeHome } from "./cards";
+import { CollectCard, MoneyRow, RentalCard, TakeHome } from "./cards";
 
 import type { TodayView } from "./report";
 export type { TodayView } from "./report";
@@ -284,8 +284,8 @@ function WeekView({ ledger, date, today, onDate, onOpen, period }: ViewProps) {
         planned={ledger.settings.weeklyHours ?? null}
         row={<PeriodMatchRow days={totals.days} onOpen={onOpen} />}
       />
-      <Collect due={due} onOpen={onOpen} />
-      <Money ledger={ledger} jobs={totals.jobs} start={start} end={end} />
+      <Money ledger={ledger} jobs={totals.jobs} gross={totals.gross} due={due} start={start} end={end} />
+      <Collect due={due} onOpen={onOpen} withTotal={false} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
       <More ledger={ledger} title={rangeLabel(start, end)} start={start} end={end} onOpen={onOpen} />
     </>
@@ -312,8 +312,8 @@ function AllView({ ledger, onOpen, period }: ViewProps) {
         planned={planned || null}
         row={<PeriodMatchRow days={totals.days} onOpen={onOpen} />}
       />
-      <Collect due={due} onOpen={onOpen} />
-      <Money ledger={ledger} jobs={totals.jobs} start={null} end={null} />
+      <Money ledger={ledger} jobs={totals.jobs} gross={totals.gross} due={due} start={null} end={null} />
+      <Collect due={due} onOpen={onOpen} withTotal={false} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
       <More ledger={ledger} title="All transactions" start={null} end={null} onOpen={onOpen} />
     </>
@@ -365,8 +365,8 @@ function RentalView({ ledger, date, today, onDate, onOpen, period }: ViewProps) 
         }
       />
       <RentalMoney rental={rental} ledger={ledger} recovered={totals.carCost} onOpen={onOpen} />
-      <Collect due={due} onOpen={onOpen} />
-      <Money ledger={ledger} jobs={totals.jobs} start={rental.starts_on} end={last} />
+      <Money ledger={ledger} jobs={totals.jobs} gross={totals.gross} due={due} start={rental.starts_on} end={last} />
+      <Collect due={due} onOpen={onOpen} withTotal={false} />
       <Jobs ledger={ledger} jobs={totals.jobs} showDates onOpen={onOpen} />
       <More ledger={ledger} title={rangeLabel(rental.starts_on, last)} start={rental.starts_on} end={last} onOpen={onOpen} />
     </>
@@ -400,11 +400,12 @@ function RentalMoney({ rental, ledger, recovered, onOpen }: { rental: RentalRow;
   );
 }
 
-function Collect({ due, onOpen }: { due: ReturnType<typeof unpaidJobs>; onOpen?: (target: Target) => void }) {
+/** The unpaid jobs. `withTotal` false where the Money card's Owed already shows the total. */
+function Collect({ due, onOpen, withTotal = true }: { due: ReturnType<typeof unpaidJobs>; onOpen?: (target: Target) => void; withTotal?: boolean }) {
   if (!due.length) return null;
   const total = due.reduce((sum, entry) => sum + entry.due, 0);
   return (
-    <CollectCard total={total}>
+    <CollectCard total={withTotal ? total : undefined}>
       {due.map(({ job, due: amount }) => (
         <Row key={job.id} label={jobRoute(job)} subtitle={dayLabel(job.business_date)} detail={money(amount)} onClick={onOpen ? () => onOpen({ kind: "job", id: job.id }) : undefined} />
       ))}
@@ -454,16 +455,19 @@ function Costs({ ledger, date, expenses, fuel, fuelConfirmed, onOpen }: {
 
 
 /**
- * Paid: payments for the period's jobs, whenever they came in. Cash received: everything that came in during the
- * period, for any job. The two differ when a fare is paid later, as on the old Money screen.
+ * Earned: the period's fares. Paid: payments for those jobs, whenever they came in. Owed: what's left on them.
+ * Cash received (money that came in during the period, for any job) shows only when it differs from Paid.
  */
-function Money({ ledger, jobs, start, end }: { ledger: Ledger; jobs: Ledger["jobs"]; start: string | null; end: string | null }) {
+function Money({ ledger, jobs, gross, due, start, end }: {
+  ledger: Ledger; jobs: Ledger["jobs"]; gross: number; due: ReturnType<typeof unpaidJobs>; start: string | null; end: string | null;
+}) {
   const ids = new Set(jobs.map(job => job.id));
   const paid = ledger.payments.filter(row => ids.has(row.job_id)).reduce((total, row) => total + row.amount, 0);
   const cash = ledger.payments.filter(row => !!row.received_on && (!start || row.received_on >= start) && (!end || row.received_on <= end))
     .reduce((total, row) => total + row.amount, 0);
-  if (!paid && !cash) return null;
-  return <MoneyPair paid={paid} cash={cash} />;
+  const owed = due.reduce((total, entry) => total + entry.due, 0);
+  if (!gross && !paid && !cash) return null;
+  return <MoneyRow earned={gross} paid={paid} owed={owed} cash={cash} above={due.length > 0} />;
 }
 
 /** The period's transactions, and for a day, closing it out against Aximote. */

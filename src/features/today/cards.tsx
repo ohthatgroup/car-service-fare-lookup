@@ -186,12 +186,13 @@ export function RentalCard({ name, recovered, paid, total, perHour, onOpen, byDa
 }
 
 /** Money still owed, set apart in orange, with what's owed on each job under it. */
-export function CollectCard({ total, children }: { total: number; children: ReactNode }) {
+/** The unpaid jobs. The total sits in the header unless an Owed figure already shows above it. */
+export function CollectCard({ total, children }: { total?: number; children: ReactNode }) {
   return (
     <section className="mb-7 overflow-hidden rounded-card bg-surface" aria-label="To collect">
       <div className="flex items-baseline justify-between border-b border-separator/60 bg-orange/10 px-4 py-2.5">
         <h2 className="text-subhead font-semibold text-orange">To collect</h2>
-        <span className="text-headline font-semibold text-orange tabular-nums">{money(round(total))}</span>
+        {total != null ? <span className="text-headline font-semibold text-orange tabular-nums">{money(round(total))}</span> : null}
       </div>
       <div className="[&>*+*]:border-t [&>*+*]:border-separator/60">{children}</div>
     </section>
@@ -207,7 +208,35 @@ function Tile({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Paid for the period's jobs, and cash that came in, side by side. */
+/**
+ * Earned (the period's fares), Paid (payments for those jobs) and Owed (what's left on them). Cash received, money that
+ * came in during the period for any job, shows only when it differs from Paid.
+ */
+export function MoneyRow({ earned, paid, owed, cash, above = false }: { earned: number; paid: number; owed: number; cash: number; above?: boolean }) {
+  const cells = [["Earned", earned], ["Paid", paid], ["Owed", owed]] as const;
+  return (
+    <section className={(above ? "mb-3" : "mb-7") + " overflow-hidden rounded-card bg-surface"} aria-label="Money">
+      <dl className="grid grid-cols-3 gap-2 px-4 py-3">
+        {cells.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-footnote text-label-2">{label}</dt>
+            <dd className={"mt-0.5 truncate font-rounded text-title3 font-bold tabular-nums" + (label === "Owed" && round(value) > 0 ? " text-orange" : "")}>
+              {money(round(value))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {round(cash) !== round(paid) ? (
+        <div className="flex items-baseline justify-between border-t border-separator/60 px-4 py-2.5">
+          <span className="text-subhead text-label-2">Cash received</span>
+          <span className="text-headline font-semibold tabular-nums">{money(round(cash))}</span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** Paid for the period's jobs, and cash that came in, side by side (older shared reports). */
 export function MoneyPair({ paid, cash }: { paid: number; cash: number }) {
   return (
     <section className="mb-7 grid grid-cols-2 gap-3" aria-label="Money in">
