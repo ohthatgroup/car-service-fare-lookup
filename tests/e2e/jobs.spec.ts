@@ -241,7 +241,7 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await expect(moneyCard).toContainText("Owed");
   await expect(moneyCard).toContainText("$145");
   await moneyCard.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "test-results/screens/review/light-56-money.jpg", type: "jpeg", quality: 80, scale: "css" });
+  await page.screenshot({ path: "test-results/screens/review/light-57-money-bar.jpg", type: "jpeg", quality: 80, scale: "css" });
 
   // 4. The rental's payments, from the rental period.
   await period(page, "Rental period");
