@@ -163,6 +163,8 @@ test("matching says what went wrong where it happened, and every kind chip is a 
   const match = page.getByRole("dialog", { name: "Match drive" });
   await match.getByRole("button", { name: "Choose" }).click();
   const drive = page.getByRole("dialog", { name: /^8:30.*drive$/ });
+  // Measured once the sheet has slid up: mid-slide its boxes sit on part pixels.
+  await drive.evaluate(sheet => Promise.all(sheet.getAnimations().map(slide => slide.finished)));
   for (const kind of ["Drive to pickup", "With passenger", "Waiting", "Drive back empty", "Other work driving", "Personal"]) {
     const box = await drive.getByRole("button", { name: kind, exact: true }).boundingBox();
     expect(box?.height ?? 0, kind).toBeGreaterThanOrEqual(44);
