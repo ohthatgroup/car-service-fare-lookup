@@ -330,6 +330,7 @@ for (const theme of ["light", "dark"] as const) {
       await period(page, "Rental period");
       const card = page.getByRole("button", { name: /recovered/ });
       await expect(card).toHaveAccessibleName(/recovered \$2,500 of \$2,500/);
+      await expect(card).toContainText("Car per hour");
       await card.evaluate(element => element.scrollIntoView({ block: "center" }));
       await snap(page, "32e-today-rental-past-plan");
     });
