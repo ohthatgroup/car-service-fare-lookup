@@ -11,7 +11,8 @@ export type CalcConfig = {
 };
 export const CALC_DEFAULTS = { monthlyFixed: 2500, targetHours: 160, earningsTarget: 40, gasPrice: 3.5, mpg: 12.6 } as const;
 
-export type Rental = { fixed_cost: number; planned_hours: number };
+/** worked_hours: hours worked in the rental so far, when known. */
+export type Rental = { fixed_cost: number; planned_hours: number; worked_hours?: number | null };
 
 /** Numbers may arrive as text from form fields; blank means zero. */
 type Amount = number | string | null | undefined;
@@ -38,8 +39,15 @@ const roundToNearest50c = (n: number) => Math.round(n * 2) / 2;
 const roundToNearest5 = (n: number) => Math.round(n / 5) * 5;
 const amount = (value: Amount) => Math.max(0, parseFloat(String(value ?? "")) || 0);
 
+/**
+ * The car's cost an hour: its price over the planned hours, or over the hours actually worked once they pass the plan,
+ * so the hours worked never add up to more than the car cost.
+ */
 export function rentalRecoveryRate(rental: Rental): number {
-  return round2(Number(rental.fixed_cost) / Number(rental.planned_hours));
+  const planned = Number(rental.planned_hours);
+  const worked = Number(rental.worked_hours ?? 0);
+  if (worked > planned) return Number(rental.fixed_cost) / worked;
+  return round2(Number(rental.fixed_cost) / planned);
 }
 
 /** How the car's cost counts against what the driver makes: by each hour worked, or by each day of the rental. */

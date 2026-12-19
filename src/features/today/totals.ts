@@ -6,22 +6,14 @@
 // Shabbos, which is where the week turns) and marks the week as an estimate, where the old app left it out. A job
 // with no start time and no drives is placed by when it was logged, when that was the same day.
 import { rentalDays, rentalRecoveryRate, round2 } from "../pricing/reportModel";
-import { rentalOn, todayNY, workDay, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger/reportModel";
+import { jobDrives, rentalOn, todayNY, workDay, workMinutes, type DriveRow, type ExpenseRow, type JobRow, type Ledger, type PurchaseRow, type RentalRow } from "../ledger/reportModel";
 
 export const MANUAL_FUEL = "manual_day_fuel";
 export const RENTAL_PAYMENT = "rental_payment";
 
 const sum = <T>(rows: readonly T[], value: (row: T) => number | null | undefined) => rows.reduce((total, row) => total + Number(value(row) ?? 0), 0);
 
-export const isCarTrip = (drive: DriveRow) => drive.source === "aximote" || drive.source === "manual_car_trip";
-/** Aximote API trips time the whole stop, not only the drive. */
-export const hasElapsedTime = (drive: DriveRow) => drive.source === "aximote" && !!drive.source_key?.startsWith("api:");
-
-/** The drives a job used: by drive_ids on newer jobs, by the drive's job_id on older ones. */
-export function jobDrives(job: JobRow, drives: readonly DriveRow[]): DriveRow[] {
-  return drives.filter(drive => isCarTrip(drive) && drive.category !== "personal"
-    && (job.drive_ids ? job.drive_ids.includes(drive.id) : drive.job_id === job.id));
-}
+export { hasElapsedTime, isCarTrip, jobDrives } from "../ledger/reportModel";
 
 /** A drive that still needs a job or a category. */
 export function driveNeedsMatch(drive: DriveRow, jobs: readonly JobRow[]): boolean {
@@ -29,24 +21,20 @@ export function driveNeedsMatch(drive: DriveRow, jobs: readonly JobRow[]): boole
   return drive.category === "unclassified" || (!drive.job_id && ["pickup", "passenger", "waiting", "empty_return"].includes(drive.category));
 }
 
-/** The car's hourly cost for a job: the rate stamped on it, or its rental period's. */
+/**
+ * The car's hourly cost for a job: the rate stamped on it, or its rental period's. Once a rental's hours worked pass its
+ * planned hours, every job in it takes the price over the hours worked, so the rental adds up to what the car cost.
+ */
 export function jobCarRate(job: JobRow, rentals: readonly RentalRow[]): number | null {
-  if (job.rental_hourly_snapshot != null) return job.rental_hourly_snapshot;
   const rental = rentalOn(rentals, job.business_date);
+  if (rental && Number(rental.worked_hours ?? 0) > Number(rental.planned_hours)) return rentalRecoveryRate(rental);
+  if (job.rental_hourly_snapshot != null) return job.rental_hourly_snapshot;
   return rental ? rentalRecoveryRate(rental) : null;
 }
 
 /** Working minutes per job, without counting a drive twice when two jobs share it. */
 function workEntries(jobs: readonly JobRow[], drives: readonly DriveRow[], rentals: readonly RentalRow[]) {
-  const seen = new Set<string>();
-  return jobs.map(job => {
-    const shared = jobDrives(job, drives).reduce((minutes, drive) => {
-      const repeat = seen.has(drive.id);
-      seen.add(drive.id);
-      return minutes + (repeat && !hasElapsedTime(drive) ? (drive.duration_minutes ?? 0) : 0);
-    }, 0);
-    return { job, rate: jobCarRate(job, rentals), minutes: (job.working_minutes ?? 0) - shared };
-  });
+  return workMinutes(jobs, drives).map(entry => ({ ...entry, rate: jobCarRate(entry.job, rentals) }));
 }
 
 export type Missing = "fares" | "hours" | "rental" | "fuel" | "drives" | "times";
