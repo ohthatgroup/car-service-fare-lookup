@@ -193,18 +193,27 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   onDone: (left: number, jobId: string | null, driveId: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const live = toMatch(date, ledger);
+  // The drives this sheet goes through, fixed when it opens: a drive saved on its own meanwhile waits on the day.
+  const [run] = useState(() => (advance ? live.map(entry => entry.drive.id) : driveId ? [driveId] : live.slice(0, 1).map(entry => entry.drive.id)));
   const [done, setDone] = useState<string[]>([]);
-  const [current, setCurrent] = useState(driveId);
+  // The drive on screen, with the job and kind first shown for it: a refresh behind it doesn't swap either.
+  const [shown, setShown] = useState<{ drive: DriveRow; suggested: Choice } | null>(null);
   const [changing, setChanging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // New jobs already on the server: a retry sends them again unchanged, so they can't be edited any more.
   const [sentJobs, setSentJobs] = useState<string[]>([]);
-  const pending = toMatch(date, ledger).filter(entry => !done.includes(entry.drive.id));
-  const entry = pending.find(other => other.drive.id === current) ?? pending[0];
+  const waiting = (id: string) => !done.includes(id) && (shown?.drive.id === id || live.some(other => other.drive.id === id));
+  const left = run.filter(waiting);
+  const next = run.filter(id => !done.includes(id)).map(id => live.find(other => other.drive.id === id)).find(entry => entry != null);
+  const entry = shown && !done.includes(shown.drive.id) ? shown : next;
+  if (entry && entry !== shown) setShown(entry);
   const jobs = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
   if (!entry) return null;
   const { drive, suggested } = entry;
+  // Every drive of the day still to match, for where matching ends.
+  const pending = live.filter(other => !done.includes(other.drive.id));
   // The suggested ride may be the night before's, for the drive back after a late ride.
   const job = ledger.jobs.find(other => other.id === suggested.jobId && other.status === "completed");
   const ready = choiceComplete(suggested);
@@ -224,11 +233,10 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
       }
       await saveMatches([{ drive, choice }], date, day, userId);
       await queryClient.invalidateQueries({ queryKey: ["ledger"] });
-      const left = pending.filter(other => other.drive.id !== drive.id);
+      const rest = pending.filter(other => other.drive.id !== drive.id);
       setDone(current => [...current, drive.id]);
       setChanging(false);
-      if (advance && left[0]) setCurrent(left[0].drive.id);
-      else onDone(left.length, choice.kind === "personal" ? null : choice.jobId, drive.id);
+      if (!(advance && left.some(id => id !== drive.id))) onDone(rest.length, choice.kind === "personal" ? null : choice.jobId, drive.id);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Saving didn’t work. Try again.");
     } finally {
@@ -241,7 +249,7 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
       <section key={drive.id} aria-label="Drive" className="rounded-[1.625rem] bg-surface px-5 pt-4 pb-2 shadow-[0_8px_30px_rgb(0_0_0/0.08)]">
         <p className="flex items-baseline justify-between gap-3">
           <span className="font-rounded text-title2 font-bold tabular-nums">{drive.started_at ? clockLabel(drive.started_at) : "Drive"}</span>
-          {advance ? <span className="text-footnote text-label-2 tabular-nums">{done.length + 1} of {done.length + pending.length}</span> : null}
+          {advance ? <span className="text-footnote text-label-2 tabular-nums">{done.length + 1} of {done.length + left.length}</span> : null}
         </p>
         <p className="text-subhead text-label-2 tabular-nums">{driveFacts(drive)}</p>
         {where(drive) ? <p className="wrap-anywhere text-subhead">{where(drive)}</p> : null}

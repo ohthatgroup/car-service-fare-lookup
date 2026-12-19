@@ -121,10 +121,15 @@
   backdrop-filter: saturate(180%) blur(30px);
   box-shadow: 0 0.5rem 2.5rem rgb(0 0 0 / 0.22);
   translate: 0 0;
+  /* Only its own list scrolls: a drag on the sheet never moves the sheet itself. */
+  overflow: hidden;
+  overscroll-behavior: contain;
   transition: translate 0.32s cubic-bezier(0.32, 0.72, 0, 1), overlay 0.32s allow-discrete, display 0.32s allow-discrete;
 }
+/* The slide up is played from Sheet (WebKit's @starting-style slide jumped the sheet back down on its last frame). */
 .sheet:not([open]) { translate: 0 calc(100% + 1rem); }
-@starting-style { .sheet[open] { translate: 0 calc(100% + 1rem); } }
+/* While a sheet is up the page behind it stands still: no scroll and no rubber band to drag the sheet around with. */
+html:has(dialog.sheet[open]), html:has(dialog.sheet[open]) body { overflow: hidden; overscroll-behavior: none; }
 .sheet::backdrop { background: rgb(0 0 0 / 0.32); transition: background 0.32s, overlay 0.32s allow-discrete, display 0.32s allow-discrete; }
 .sheet:not([open])::backdrop { background: rgb(0 0 0 / 0); }
 @starting-style { .sheet[open]::backdrop { background: rgb(0 0 0 / 0); } }

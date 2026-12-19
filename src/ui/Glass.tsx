@@ -51,14 +51,11 @@ export function SheetGlass({ sheet, open }: { sheet: RefObject<HTMLDialogElement
       done = true;
       setUp(true);
     };
-    const ended = (event: TransitionEvent) => {
-      if (event.target === dialog && event.propertyName === "translate") show();
-    };
-    dialog.addEventListener("transitionend", ended);
-    // A sheet that doesn't slide (reduced motion, or already open) sends no transitionend.
+    // Sheet says when its slide up has landed; a sheet that doesn't slide (already open) says nothing.
+    dialog.addEventListener("sheet-shown", show);
     const timer = window.setTimeout(show, 450);
     return () => {
-      dialog.removeEventListener("transitionend", ended);
+      dialog.removeEventListener("sheet-shown", show);
       window.clearTimeout(timer);
       setUp(false);
     };

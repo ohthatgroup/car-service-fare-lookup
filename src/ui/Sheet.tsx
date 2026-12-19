@@ -4,6 +4,20 @@ import { Close } from "./icons";
 
 type SheetProps = { open: boolean; onClose: () => void; title: string; children: ReactNode; trailing?: ReactNode; closeLabel?: string; fullscreen?: boolean; headerExtra?: ReactNode };
 
+/** How a sheet slides up, as the CSS slides it down. */
+const SHEET_SLIDE = { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
+
+/**
+ * Slides an opened sheet up from below the screen, then says so (`sheet-shown`). Played as one animation rather than a
+ * CSS @starting-style transition, which WebKit drew back near the bottom on its last frame: the sheet jumped as it landed.
+ */
+function slideUp(dialog: HTMLDialogElement) {
+  const shown = () => dialog.dispatchEvent(new Event("sheet-shown"));
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof dialog.animate !== "function") return shown();
+  const slide = dialog.animate([{ translate: "0 calc(100% + 1rem)" }, { translate: "0 0" }], SHEET_SLIDE);
+  slide.finished.then(shown, () => {});
+}
+
 /** A bottom sheet built on the native modal dialog: focus is trapped, Escape and the backdrop close it. */
 export function Sheet({ open, onClose, title, children, trailing, closeLabel = "Cancel", fullscreen, headerExtra }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -17,6 +31,7 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
     if (open && !dialog.open) {
       dialog.showModal();
       dialog.focus({ preventScroll: true });
+      slideUp(dialog);
     }
     if (!open && dialog.open) dialog.close();
   }, [open]);
