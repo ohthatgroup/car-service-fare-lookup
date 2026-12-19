@@ -1,4 +1,5 @@
 import type { OutboxEntry } from "./outbox";
+import { withRentalHours } from "./rentalHours";
 import type { ExpenseRow, JobRow, Ledger, PaymentRow, PurchaseRow } from "./types";
 
 /**
@@ -38,5 +39,5 @@ export function withPending(ledger: Ledger, entries: readonly OutboxEntry[]): Le
       }
     }
   }
-  return { ...ledger, jobs, payments, expenses, purchases };
+  return withRentalHours({ ...ledger, jobs, payments, expenses, purchases });
 }

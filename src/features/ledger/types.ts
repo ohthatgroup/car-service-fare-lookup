@@ -80,6 +80,8 @@ export const RentalRow = z.object({
   hourly_goal: num,
   vehicle_name: z.string().nullable(),
   repayment_required: z.boolean(),
+  /** Hours worked in the rental so far; worked out on the phone, not stored. */
+  worked_hours: z.number().optional(),
 });
 export type RentalRow = z.infer<typeof RentalRow>;
 

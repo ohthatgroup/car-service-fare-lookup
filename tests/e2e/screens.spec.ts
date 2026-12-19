@@ -321,6 +321,19 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "25f-quote-by-day");
     });
 
+    test("car past its planned hours", async ({ page }) => {
+      // Planned at 2 hours, so the made-up jobs run past the plan: the car's price spreads over the hours worked.
+      await owner(page, {}, data => {
+        for (const rental of data.tables.fl2_rentals as { id: string; planned_hours: number }[]) if (rental.id === "r1") rental.planned_hours = 2;
+      });
+      await page.goto("/dashboard");
+      await period(page, "Rental period");
+      const card = page.getByRole("button", { name: /recovered/ });
+      await expect(card).toHaveAccessibleName(/recovered \$2,500 of \$2,500/);
+      await card.evaluate(element => element.scrollIntoView({ block: "center" }));
+      await snap(page, "32e-today-rental-past-plan");
+    });
+
     test("car recovery by the day with no rental", async ({ page }) => {
       await owner(page, { carRecovery: "day" }, data => { data.tables.fl2_rentals = []; });
       await page.goto("/settings");
