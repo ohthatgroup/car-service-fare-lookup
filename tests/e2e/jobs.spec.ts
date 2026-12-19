@@ -232,11 +232,16 @@ test("the owner closes out a day against Aximote, then checks transactions, the 
   await page.screenshot(shot("55-transactions"));
   await list.getByRole("button", { name: "Close" }).click();
 
-  // 3. All time: what was paid for its jobs, and cash that came in.
+  // 3. All time: what its jobs earned, what was paid for them and what's still owed.
   await period(page, "All time");
   await expect(page.getByRole("button", { name: /^Period/ })).toContainText("All time");
   await expect(page.getByRole("button", { name: /^Transactions/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Money in" })).toContainText("$145");
+  const moneyCard = page.getByRole("region", { name: "Money" });
+  await expect(moneyCard).toContainText("Earned");
+  await expect(moneyCard).toContainText("Owed");
+  await expect(moneyCard).toContainText("$145");
+  await moneyCard.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/screens/review/light-56-money.jpg", type: "jpeg", quality: 80, scale: "css" });
 
   // 4. The rental's payments, from the rental period.
   await period(page, "Rental period");
