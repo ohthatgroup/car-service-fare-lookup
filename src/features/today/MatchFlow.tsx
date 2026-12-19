@@ -2,7 +2,7 @@ import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { money } from "../../lib/money";
 import { Checkmark, ChevronDown, Glass, ChevronRight, MoreMenu, Plus, Search, Section, Sheet } from "../../ui";
-import { customerNames, edits, jobEntry, withPending, type DriveRow, type JobRow, type Ledger } from "../ledger";
+import { customerNames, edits, jobEntry, withPending, type DriveRow, type JobRow, type Ledger, type OutboxEntry } from "../ledger";
 import { fetchTrips, useAximote } from "./aximote";
 import { DRIVE_KINDS, type DriveKind } from "./drives";
 import { clockLabel, dayLabel, driveFacts, shortHours } from "./format";
@@ -193,10 +193,14 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   onDone: (left: number, jobId: string | null, driveId: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const live = toMatch(date, ledger);
+  // What this sheet saved counts at once, before the refresh brings it back: the next drive's guess already knows it.
+  const [saved, setSaved] = useState<{ id: string; choice: Choice }[]>([]);
+  const [made, setMade] = useState<OutboxEntry[]>([]);
+  const view = asSaved(withPending(ledger, made), saved);
+  const done = saved.map(entry => entry.id);
+  const live = toMatch(date, view);
   // The drives this sheet goes through, fixed when it opens: a drive saved on its own meanwhile waits on the day.
   const [run] = useState(() => (advance ? live.map(entry => entry.drive.id) : driveId ? [driveId] : live.slice(0, 1).map(entry => entry.drive.id)));
-  const [done, setDone] = useState<string[]>([]);
   // The drive on screen, with the job and kind first shown for it: a refresh behind it doesn't swap either.
   const [shown, setShown] = useState<{ drive: DriveRow; suggested: Choice } | null>(null);
   const [changing, setChanging] = useState(false);
@@ -209,32 +213,33 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
   const next = run.filter(id => !done.includes(id)).map(id => live.find(other => other.drive.id === id)).find(entry => entry != null);
   const entry = shown && !done.includes(shown.drive.id) ? shown : next;
   if (entry && entry !== shown) setShown(entry);
-  const jobs = ledger.jobs.filter(job => job.business_date === date && job.status === "completed");
+  const jobs = view.jobs.filter(job => job.business_date === date && job.status === "completed");
   if (!entry) return null;
   const { drive, suggested } = entry;
   // Every drive of the day still to match, for where matching ends.
   const pending = live.filter(other => !done.includes(other.drive.id));
   // The suggested ride may be the night before's, for the drive back after a late ride.
-  const job = ledger.jobs.find(other => other.id === suggested.jobId && other.status === "completed");
+  const job = view.jobs.find(other => other.id === suggested.jobId && other.status === "completed");
   const ready = choiceComplete(suggested);
 
   const confirm = async (choice: Choice, draft: JobDraft | null = null) => {
     setSaving(true);
     setProblem(null);
     try {
-      let day = ledger;
+      let day = view;
       if (draft && choice.kind !== "personal" && choice.jobId === draft.id) {
         // A job made while matching goes to the server first, so the drive can join it. Sent again on a retry, it's kept once.
         const created = jobEntry({ userId, pickup: draft.pickup, destination: draft.destination, fare: draft.fare, date: drive.business_date || date,
-          paid: draft.paid, workingMinutes: drive.duration_minutes, customer: draft.customer ?? null }, ledger.rentals, draft.id);
+          paid: draft.paid, workingMinutes: drive.duration_minutes, customer: draft.customer ?? null }, view.rentals, draft.id);
         await edits.addNow(created);
         setSentJobs(current => [...current, draft.id]);
-        day = withPending(ledger, [created]);
+        setMade(current => [...current, created]);
+        day = withPending(view, [created]);
       }
       await saveMatches([{ drive, choice }], date, day, userId);
       await queryClient.invalidateQueries({ queryKey: ["ledger"] });
       const rest = pending.filter(other => other.drive.id !== drive.id);
-      setDone(current => [...current, drive.id]);
+      setSaved(current => [...current, { id: drive.id, choice }]);
       setChanging(false);
       if (!(advance && left.some(id => id !== drive.id))) onDone(rest.length, choice.kind === "personal" ? null : choice.jobId, drive.id);
     } catch (error) {
@@ -271,11 +276,23 @@ export function DriveMatchSheet({ date, driveId, ledger, userId, advance, onClos
         ) : <span className="block h-2" />}
       </section>
       {changing ? (
-        <ChangeSheet key={drive.id} drive={drive} date={date} ledger={ledger} userId={userId} jobs={jobs} customers={customerNames(ledger.jobs)} sentJobs={sentJobs} initial={suggested} saving={saving} problem={problem}
+        <ChangeSheet key={drive.id} drive={drive} date={date} ledger={view} userId={userId} jobs={jobs} customers={customerNames(view.jobs)} sentJobs={sentJobs} initial={suggested} saving={saving} problem={problem}
           onClose={() => setChanging(false)} onSave={(choice, draft) => void confirm(choice, draft)} />
       ) : null}
     </Sheet>
   );
+}
+
+/** The ledger with drives this sheet saved already matched as saved. */
+function asSaved(ledger: Ledger, saved: readonly { id: string; choice: Choice }[]): Ledger {
+  if (!saved.length) return ledger;
+  return {
+    ...ledger,
+    drives: ledger.drives.map(drive => {
+      const save = saved.find(entry => entry.id === drive.id);
+      return save ? { ...drive, category: save.choice.kind ?? "unclassified", job_id: save.choice.kind === "personal" ? null : save.choice.jobId } : drive;
+    }),
+  };
 }
 
 const KINDS = Object.entries(DRIVE_KINDS) as [DriveKind, string][];
