@@ -394,6 +394,19 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "23-own-rate-unlisted");
     });
 
+    test("owner Your rate counts only the trip's own tolls", async ({ page }) => {
+      await owner(page);
+      // Test data shaped like Williamsburg to Monsey: one bridge going, more on the way back.
+      await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 44.5, minutes: 75, tolls: 30.96, tolls_out: 7.46, tolls_back: 23.5 } }));
+      await page.goto("/?f=Williamsburg&t=Monsey");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Calculated");
+      await page.getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
+      const rate = page.getByRole("dialog", { name: "Your rate" });
+      await expect(rate.getByRole("textbox", { name: "Tolls", exact: true }).first()).toHaveValue("7.46");
+      await snap(page, "21c-rate-trip-tolls");
+    });
+
     test("owner Today", async ({ page }) => {
       await owner(page);
       await page.goto("/dashboard");
