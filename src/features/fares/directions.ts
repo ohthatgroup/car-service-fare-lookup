@@ -9,6 +9,9 @@ export const Drive = z.object({
   miles: z.number().nonnegative(),
   minutes: z.number().nonnegative(),
   tolls: z.number().nonnegative(),
+  /** Of those tolls, the trip's own and the drive back's (drives kept before the split have neither). */
+  tolls_out: z.number().nonnegative().nullish(),
+  tolls_back: z.number().nonnegative().nullish(),
   /** The trip's road as Google draws it (an encoded polyline), for the map. */
   polyline: z.string().nullish(),
 });
@@ -39,7 +42,8 @@ export async function fetchDrive(from: string, to: string, ask = false): Promise
   return none.success ? { kind: "none", ready: none.data.ready } : { kind: "none", ready: false };
 }
 
-const driveKey = (from: string, to: string) => ["drive", from.trim().toLowerCase(), to.trim().toLowerCase()];
+// "drive2": drives kept on the phone before the tolls were split are asked for again.
+const driveKey = (from: string, to: string) => ["drive2", from.trim().toLowerCase(), to.trim().toLowerCase()];
 
 /** The kept drive for a route; never asks Google. */
 export function useDrive(from: string, to: string, enabled = true) {
@@ -70,6 +74,7 @@ export function calculatedFare(from: string, to: string, drive: Drive): FareMatc
       id: 0, from_place: from, to_place: to, category: "", note: null, origin: "calculated",
       price: "$" + price.toFixed(2), round_trip: "$" + formulaRoundTrip(price).toFixed(2),
       miles: drive.miles, minutes: drive.minutes, tolls: drive.tolls,
+      tolls_out: drive.tolls_out ?? null, tolls_back: drive.tolls_back ?? null,
     },
   };
 }

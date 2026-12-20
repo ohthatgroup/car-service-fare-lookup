@@ -13,6 +13,9 @@ export const FareRow = z.object({
   miles: z.number().nullish(),
   minutes: z.number().nullish(),
   tolls: z.number().nullish(),
+  /** Of those tolls, the trip's own and the drive back's, where Google gave them apart. */
+  tolls_out: z.number().nullish(),
+  tolls_back: z.number().nullish(),
 });
 export type FareRow = z.infer<typeof FareRow>;
 

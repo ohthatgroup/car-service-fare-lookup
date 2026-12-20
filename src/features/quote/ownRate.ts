@@ -8,15 +8,19 @@ export type RateDraft = Partial<RateInputs> & { waitHours?: number; tolls?: numb
 /**
  * A route's Google Maps miles and minutes (stored with the price list) as the rate's starting point: doubled on a
  * round trip, and the same road the other way for the drive back empty. Its tolls are stored out and back, as the
- * price list's formula counts them, so they come in once, whole: never doubled, and not again on the drive back.
+ * price list's formula counts them. Where Google gave them apart, the trip's own tolls go with the passenger and the
+ * drive back's with the drive back (none when the trip ends at a base; both with the passenger on a round trip).
+ * Without the split they come in once, whole: never doubled, and not again on the drive back.
  */
-export function mapsDraft(listed: { miles?: number | null; minutes?: number | null; tolls?: number | null }, round: boolean, hub: boolean): RateDraft | null {
+export function mapsDraft(listed: { miles?: number | null; minutes?: number | null; tolls?: number | null; tolls_out?: number | null; tolls_back?: number | null }, round: boolean, hub: boolean): RateDraft | null {
   if (listed.miles == null || listed.minutes == null) return null;
-  const tolls = listed.tolls ?? 0;
   const hours = listed.minutes / 60;
-  if (round) return { miles: listed.miles * 2, hours: hours * 2, tolls };
-  if (hub) return { miles: listed.miles, hours, tolls };
-  return { miles: listed.miles, hours, tolls, returnMiles: listed.miles, returnHours: hours };
+  const split = listed.tolls_out != null;
+  const out = split ? listed.tolls_out ?? 0 : listed.tolls ?? 0;
+  const back = split ? listed.tolls_back ?? 0 : 0;
+  if (round) return { miles: listed.miles * 2, hours: hours * 2, tolls: round2(out + back) };
+  if (hub) return { miles: listed.miles, hours, tolls: out };
+  return { miles: listed.miles, hours, tolls: out, returnMiles: listed.miles, returnHours: hours, ...(back > 0 ? { returnTolls: back } : {}) };
 }
 
 export type OwnRate =

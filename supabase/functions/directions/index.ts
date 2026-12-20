@@ -5,7 +5,8 @@
 // when the driver presses Get price, on their own Google key (fl2_google_keys; the owner's falls back to the app's).
 // "ready" says that press can ask: both places are pinned and the driver has a key.
 // Google Routes gives the miles and the minutes at a weekday 11 AM (the hour the price formula was fitted to)
-// and the E-ZPass tolls out and back, as the price list counts them (free maps have neither and price trips low).
+// and the E-ZPass tolls out and back, as the price list counts them (free maps have neither and price trips low),
+// with the tolls of the trip itself (out) and of the drive back kept apart, so a rate counts each where it belongs.
 // Answers are kept in fl2_directions for 30 days, for everyone, so a route asked again costs nothing; new routes are
 // limited per phone.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -23,10 +24,15 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-type Drive = { miles: number; minutes: number; tolls: number; polyline: string | null };
+type Drive = { miles: number; minutes: number; tolls: number; tolls_out: number; tolls_back: number; polyline: string | null };
+type Money = { units?: string; nanos?: number };
 
 const seconds = (value: unknown) => (typeof value === "string" && /^\d+(\.\d+)?s$/.test(value) ? parseFloat(value) : 0);
-const amount = (p: { units?: string; nanos?: number }) => Number(p.units ?? 0) + Number(p.nanos ?? 0) / 1e9;
+const amount = (p: Money) => Number(p.units ?? 0) + Number(p.nanos ?? 0) / 1e9;
+const cents = (value: number) => Math.round(value * 100) / 100;
+/** The dollars of a tollInfo's estimated prices (one per currency; only dollars here). */
+const tollsOf = (info: { estimatedPrice?: Money[] } | undefined) =>
+  Array.isArray(info?.estimatedPrice) ? info.estimatedPrice.reduce((sum, p) => sum + amount(p), 0) : 0;
 
 /** The next weekday at 16:00 UTC: 11 AM in New York in winter, noon in summer. */
 function nextWeekdayLateMorning(now = new Date()): Date {
@@ -62,7 +68,7 @@ async function google(key: string, from: string, to: string): Promise<Drive | nu
   };
   const response = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "routes.legs.duration,routes.legs.distanceMeters,routes.legs.polyline.encodedPolyline,routes.travelAdvisory.tollInfo" },
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "routes.legs.duration,routes.legs.distanceMeters,routes.legs.polyline.encodedPolyline,routes.legs.travelAdvisory.tollInfo,routes.travelAdvisory.tollInfo" },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(9000),
   });
@@ -76,12 +82,18 @@ async function google(key: string, from: string, to: string): Promise<Drive | nu
   const data = await response.json();
   const leg = data?.routes?.[0]?.legs?.[0];
   if (!leg) return null;
-  const estimated = data.routes[0].travelAdvisory?.tollInfo?.estimatedPrice;
-  const tolls = Array.isArray(estimated) ? estimated.reduce((sum: number, p: { units?: string; nanos?: number }) => sum + amount(p), 0) : 0;
+  const back = data.routes[0].legs?.[1];
+  // Each leg's own tolls: the trip out, and the drive back. Google leaves a leg's tollInfo out when it has none.
+  const out = cents(tollsOf(leg.travelAdvisory?.tollInfo));
+  const whole = cents(tollsOf(data.routes[0].travelAdvisory?.tollInfo));
+  // The drive back is what the whole route's tolls leave after the trip out, so the two always add up to it.
+  const tollsBack = back ? Math.max(0, cents(whole - out)) : 0;
   return {
     miles: Math.round((leg.distanceMeters ?? 0) / METERS_PER_MILE * 10) / 10,
     minutes: Math.round(seconds(leg.duration) / 60),
-    tolls: Math.round(tolls * 100) / 100,
+    tolls: whole,
+    tolls_out: Math.min(out, whole),
+    tolls_back: tollsBack,
     polyline: typeof leg.polyline?.encodedPolyline === "string" ? leg.polyline.encodedPolyline : null,
   };
 }
@@ -125,9 +137,13 @@ Deno.serve(async request => {
   const ready = !!fromId && !!toId && fromId !== toId;
   if (!ready) return input.ask === true ? reply({ error: "not found" }, 404) : reply({ none: true, ready: false });
   const route = "pid:" + fromId + " → pid:" + toId;
-  const { data: kept } = await db.from("fl2_directions").select("miles, minutes, tolls, polyline, made_at").eq("route", route).maybeSingle();
-  if (kept && Date.now() - new Date(kept.made_at).getTime() < KEEP_DAYS * 86400_000) {
-    return reply({ miles: Number(kept.miles), minutes: kept.minutes, tolls: Number(kept.tolls ?? 0), polyline: kept.polyline ?? null });
+  const { data: kept } = await db.from("fl2_directions").select("miles, minutes, tolls, tolls_out, tolls_back, polyline, made_at").eq("route", route).maybeSingle();
+  // A drive kept before the trip's tolls were split from the drive back's counts as not kept: Get price asks again.
+  if (kept && kept.tolls_out != null && Date.now() - new Date(kept.made_at).getTime() < KEEP_DAYS * 86400_000) {
+    return reply({
+      miles: Number(kept.miles), minutes: kept.minutes, tolls: Number(kept.tolls ?? 0),
+      tolls_out: Number(kept.tolls_out), tolls_back: Number(kept.tolls_back ?? 0), polyline: kept.polyline ?? null,
+    });
   }
   const key = await keyFor(request);
   if (input.ask !== true) return reply({ none: true, ready: !!key });
