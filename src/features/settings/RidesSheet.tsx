@@ -4,15 +4,18 @@ import { REASONS } from "../deliveries";
 import type { CalcSettings } from "../ledger";
 import { AlertsRow } from "./AlertsRow";
 
-type Patch = Partial<Pick<CalcSettings, "leaveBufferMinutes" | "alertLeadMinutes" | "failureReasons" | "retryAtEnd">>;
+type Patch = Partial<Pick<CalcSettings, "leaveBufferMinutes" | "alertLeadMinutes" | "curbMinutes" | "failureReasons" | "retryAtEnd">>;
+
+/** Minutes from landing to the curb when unset, as the alert sender counts them (CURB_MINUTES in ride-alerts). */
+const CURB_DEFAULT = 20;
 
 const minutes = (value: number | undefined) => (value ? value + " min" : "None");
 
-/** Rides and runs: head-out alerts and their timing, and what Not delivered offers on a run. */
+/** Rides and runs: head-out alerts and their timing, landing to curb for flights, and what Not delivered offers on a run. */
 export function RidesSheet({ open, onClose, settings, onSave, onProblem }: {
   open: boolean; onClose: () => void; settings: CalcSettings; onSave: (patch: Patch) => Promise<void>; onProblem: (problem: string | null) => void;
 }) {
-  const [sheet, setSheet] = useState<"timing" | "reasons" | null>(null);
+  const [sheet, setSheet] = useState<"timing" | "curb" | "reasons" | null>(null);
   const reasons = settings.failureReasons?.length ? settings.failureReasons : [...REASONS];
   return (
     <>
@@ -22,12 +25,16 @@ export function RidesSheet({ open, onClose, settings, onSave, onProblem }: {
           <Row label="Alert early" detail={minutes(settings.alertLeadMinutes)} onClick={() => setSheet("timing")} />
           <Row label="Leave early" detail={minutes(settings.leaveBufferMinutes)} onClick={() => setSheet("timing")} />
         </Section>
+        <Section header="Flights">
+          <Row label="Landing to curb" detail={(settings.curbMinutes ?? CURB_DEFAULT) + " min"} onClick={() => setSheet("curb")} />
+        </Section>
         <Section header="Not delivered">
           <Row label="Reasons" detail={reasons.length} onClick={() => setSheet("reasons")} />
           <SwitchRow label="Try again at the end" checked={settings.retryAtEnd ?? true} onChange={retryAtEnd => void onSave({ retryAtEnd })} />
         </Section>
       </Sheet>
       {sheet === "timing" ? <TimingSheet settings={settings} onClose={() => setSheet(null)} onSave={patch => onSave(patch).then(() => setSheet(null))} /> : null}
+      {sheet === "curb" ? <CurbSheet settings={settings} onClose={() => setSheet(null)} onSave={patch => onSave(patch).then(() => setSheet(null))} /> : null}
       {sheet === "reasons" ? <ReasonsSheet reasons={reasons} onClose={() => setSheet(null)} onSave={failureReasons => onSave({ failureReasons }).then(() => setSheet(null))} /> : null}
     </>
   );
@@ -45,6 +52,20 @@ function TimingSheet({ settings, onClose, onSave }: { settings: CalcSettings; on
       <Section footer={problem ?? undefined}>
         <NumberField label="Alert early" unit="min" placeholder="0" value={lead} onChange={value => setLead(cleanNumber(value))} />
         <NumberField label="Leave early" unit="min" placeholder="0" value={buffer} onChange={value => setBuffer(cleanNumber(value))} />
+      </Section>
+    </Sheet>
+  );
+}
+
+function CurbSheet({ settings, onClose, onSave }: { settings: CalcSettings; onClose: () => void; onSave: (patch: Patch) => Promise<void> }) {
+  const [curb, setCurb] = useState(settings.curbMinutes === undefined ? "" : String(settings.curbMinutes));
+  const [problem, setProblem] = useState<string | null>(null);
+  const done = () => onSave({ curbMinutes: curb.trim() ? Math.min(120, Math.round(parseFloat(curb) || 0)) : CURB_DEFAULT })
+    .catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."));
+  return (
+    <Sheet open onClose={onClose} title="Flights" trailing={<button type="button" onClick={() => void done()} className="min-h-tap px-2 font-semibold text-tint">Done</button>}>
+      <Section footer={problem ?? undefined}>
+        <NumberField label="Landing to curb" unit="min" placeholder={String(CURB_DEFAULT)} value={curb} onChange={value => setCurb(cleanNumber(value))} />
       </Section>
     </Sheet>
   );

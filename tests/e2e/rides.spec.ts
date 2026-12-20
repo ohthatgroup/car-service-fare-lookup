@@ -71,6 +71,25 @@ test("Dashboard opens on the period chosen in Settings", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Period, / })).toContainText(/week/i);
 });
 
+test("Landing to curb is set under Flights in Rides and runs", async ({ page }) => {
+  const ledger = emptyLedger();
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Rides and runs" }).click();
+  const rides = page.getByRole("dialog", { name: "Rides and runs" });
+  await expect(rides.getByRole("button", { name: /^Landing to curb/ })).toContainText("20 min");
+  await expect.poll(() => rides.evaluate(element => element.getAnimations().length)).toBe(0);
+  await page.screenshot(review("98a-rides-and-runs-flights"));
+  await rides.getByRole("button", { name: /^Landing to curb/ }).click();
+  const curb = page.getByRole("dialog", { name: "Flights", exact: true });
+  await curb.getByLabel("Landing to curb").fill("35");
+  await curb.getByRole("button", { name: "Done" }).click();
+  await expect(curb).toBeHidden();
+  await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs" && JSON.stringify(write.row).includes("\"curbMinutes\":35"))).toBe(true);
+  await expect(rides.getByRole("button", { name: /^Landing to curb/ })).toContainText("35 min");
+});
+
 test("an airport pickup carries its flight, and Routes shows where the flight stands", async ({ page }) => {
   // 11:20 PM in New York on the 19th.
   await page.clock.setFixedTime(new Date("2026-12-20T04:20:00Z"));
@@ -114,7 +133,7 @@ test("an airport pickup carries its flight, and Routes shows where the flight st
   const sheet = page.getByRole("dialog", { name: "Ride" });
   await expect(sheet.getByRole("button", { name: /^Flight/ })).toContainText("UA 512 · 5:05 AM");
   await sheet.getByRole("button", { name: /^Flight/ }).click();
-  const drawer = page.getByRole("dialog", { name: "Flight" });
+  const drawer = page.getByRole("dialog", { name: "Flight", exact: true });
   await drawer.getByLabel("Number").fill("dl0402");
   await drawer.getByLabel("Date").fill("2026-12-19");
   await drawer.getByLabel("Departs").fill("22:30");

@@ -223,17 +223,17 @@ export function inWindow(departsAt: number | null, firstStopAt: number | null, n
   return now >= from && now <= until;
 }
 
-/** Minutes from landing to the curb, before the driver needs to be there. */
+/** Minutes from landing to the curb when the driver hasn't set Landing to curb. */
 export const CURB_MINUTES = 20;
 
 /**
  * The leave time for a pickup at the airport: the planned one, or later when the plane lands later than planned.
  * Never earlier, since the pickup time was set with the customer.
  */
-export function flightLeave(state: FlightState, ride: { firstStopAt: number; firstLegMinutes: number; bufferMinutes: number }): number | null {
+export function flightLeave(state: FlightState, ride: { firstStopAt: number; firstLegMinutes: number; bufferMinutes: number; curbMinutes?: number }): number | null {
   if (state.phase !== "air" || !state.eta) return null;
   const planned = ride.firstStopAt - (ride.firstLegMinutes + ride.bufferMinutes) * 60_000;
-  const wanted = Date.parse(state.eta) + CURB_MINUTES * 60_000 - (ride.firstLegMinutes + ride.bufferMinutes) * 60_000;
+  const wanted = Date.parse(state.eta) + (ride.curbMinutes ?? CURB_MINUTES) * 60_000 - (ride.firstLegMinutes + ride.bufferMinutes) * 60_000;
   return Math.max(planned, wanted);
 }
 

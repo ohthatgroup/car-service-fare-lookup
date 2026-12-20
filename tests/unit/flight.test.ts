@@ -95,6 +95,10 @@ describe("the leave time and notifications", () => {
     expect(new Date(flightLeave(air, ride) ?? 0).toISOString()).toBe("2026-12-20T05:20:00.000Z");
     expect(new Date(flightLeave({ ...air, eta: "2026-12-20T05:00:00Z" }, ride) ?? 0).toISOString()).toBe("2026-12-20T05:05:00.000Z");
   });
+  it("uses the driver's Landing to curb minutes", () => {
+    const ride = { firstStopAt: at("2026-12-20T05:45:00Z"), firstLegMinutes: 30, bufferMinutes: 10, curbMinutes: 35 };
+    expect(new Date(flightLeave(air, ride) ?? 0).toISOString()).toBe("2026-12-20T05:35:00.000Z");
+  });
   it("tells each change once", () => {
     const late = notices("DL 402", null, { phase: "waiting", airport: "LGA", airportName: "LaGuardia", late: 20, sent: [] }, null, at("2026-12-20T03:30:00Z"), clock);
     expect(late.notices).toEqual([{ key: "late", title: "DL 402 hasn't taken off", body: "Due out 10:30 PM · 20 min late" }]);

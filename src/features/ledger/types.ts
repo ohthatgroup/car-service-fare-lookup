@@ -39,6 +39,8 @@ export const CalcSettings = z
     leaveBufferMinutes: z.number().int().min(0).max(120).optional().catch(undefined),
     /** Head-out alerts come this many minutes before the leave time; at the leave time when unset. */
     alertLeadMinutes: z.number().int().min(0).max(60).optional().catch(undefined),
+    /** Minutes from a flight landing to the passenger at the curb; 20 when unset. */
+    curbMinutes: z.number().int().min(0).max(120).optional().catch(undefined),
     /** Why a delivery wasn't made, as the Not delivered sheet offers; the built-in list when unset. */
     failureReasons: z.array(z.string().min(1).max(60)).max(10).optional().catch(undefined),
     /** Whether Not delivered starts with Try again at the end on; on when unset. */
