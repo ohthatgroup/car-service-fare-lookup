@@ -65,15 +65,20 @@ export function useGetPrice(from: string, to: string) {
   });
 }
 
-/** A route the sheet doesn't list, priced by the formula from its drive, in the shape the quote prices sheet routes. */
+/**
+ * A route the sheet doesn't list, priced by the formula from its drive, in the shape the quote prices sheet routes.
+ * Only the trip's own tolls go into the price (the owner's pick, Dec 20, 2026), not the drive back's; a drive kept
+ * before the split counts its tolls whole.
+ */
 export function calculatedFare(from: string, to: string, drive: Drive): FareMatch {
-  const price = formulaPrice(drive.miles, drive.minutes, drive.tolls);
+  const tolls = drive.tolls_out ?? drive.tolls;
+  const price = formulaPrice(drive.miles, drive.minutes, tolls);
   return {
     reversed: false,
     fare: {
       id: 0, from_place: from, to_place: to, category: "", note: null, origin: "calculated",
       price: "$" + price.toFixed(2), round_trip: "$" + formulaRoundTrip(price).toFixed(2),
-      miles: drive.miles, minutes: drive.minutes, tolls: drive.tolls,
+      miles: drive.miles, minutes: drive.minutes, tolls,
       tolls_out: drive.tolls_out ?? null, tolls_back: drive.tolls_back ?? null,
     },
   };
