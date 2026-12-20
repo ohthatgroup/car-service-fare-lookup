@@ -13,7 +13,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import {
-  arrivalStrip, callSign, departureStrip, dueForCheck, flightLeave, inWindow, miles, nextState, notices, parseNas, rideAirport,
+  CURB_MINUTES, arrivalStrip, callSign, departureStrip, dueForCheck, flightLeave, inWindow, miles, nextState, notices, parseNas, rideAirport,
   type Airport, type FlightState, type Nas, type Sighting,
 } from "./flight.ts";
 
@@ -114,12 +114,12 @@ async function freeTiming(places: string[], arrive: Date | null): Promise<Timing
   return { legs, tolls: null, leave: arrive ? new Date(arrive.getTime() - legs[0].minutes * 60_000) : null, traffic: false };
 }
 
-/** A driver's ride settings: minutes added before the leave time, and how early the alert comes. */
-async function rideSettings(user: string): Promise<{ buffer: number; lead: number }> {
+/** A driver's ride settings: minutes added before the leave time, how early the alert comes, and landing to curb. */
+async function rideSettings(user: string): Promise<{ buffer: number; lead: number; curb: number }> {
   const { data } = await db.from("calc_configs").select("config").eq("user_id", user).maybeSingle();
-  const config = (data?.config ?? {}) as { leaveBufferMinutes?: unknown; alertLeadMinutes?: unknown };
-  const minutes = (value: unknown, max: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : 0);
-  return { buffer: minutes(config.leaveBufferMinutes, 120), lead: minutes(config.alertLeadMinutes, 60) };
+  const config = (data?.config ?? {}) as { leaveBufferMinutes?: unknown; alertLeadMinutes?: unknown; curbMinutes?: unknown };
+  const minutes = (value: unknown, max: number, unset = 0) => (typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : unset);
+  return { buffer: minutes(config.leaveBufferMinutes, 120), lead: minutes(config.alertLeadMinutes, 60), curb: minutes(config.curbMinutes, 120, CURB_MINUTES) };
 }
 
 /** Works out a ride's drive and saves it: on Google with a key (a press of Check traffic), else on free maps. */
@@ -225,8 +225,8 @@ async function trackFlights() {
     let leave: number | null = null;
     const legs = Array.isArray(ride.legs) ? ride.legs as { minutes?: unknown }[] : [];
     if (found.index === 1 && ride.first_stop_at && legs[0]) {
-      const { buffer } = await rideSettings(ride.user_id);
-      leave = flightLeave(next, { firstStopAt: Date.parse(ride.first_stop_at), firstLegMinutes: Number(legs[0].minutes) || 0, bufferMinutes: buffer });
+      const { buffer, curb } = await rideSettings(ride.user_id);
+      leave = flightLeave(next, { firstStopAt: Date.parse(ride.first_stop_at), firstLegMinutes: Number(legs[0].minutes) || 0, bufferMinutes: buffer, curbMinutes: curb });
       if (leave != null && (!ride.leave_at || Math.abs(Date.parse(ride.leave_at) - leave) >= 60_000)) update.leave_at = new Date(leave).toISOString();
     }
     const told = notices(String(ride.flight), prev, next, leave, departsAt, at => clock(new Date(at).toISOString()));
