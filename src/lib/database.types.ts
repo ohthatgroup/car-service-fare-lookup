@@ -727,6 +727,10 @@ export type Database = {
           customer: string | null
           end_place: string
           fare: number | null
+          flight: string | null
+          flight_checked_at: string | null
+          flight_departs_at: string | null
+          flight_state: Json | null
           first_stop_at: string | null
           id: string
           job_id: string | null
@@ -749,6 +753,10 @@ export type Database = {
           customer?: string | null
           end_place: string
           fare?: number | null
+          flight?: string | null
+          flight_checked_at?: string | null
+          flight_departs_at?: string | null
+          flight_state?: Json | null
           first_stop_at?: string | null
           id?: string
           job_id?: string | null
@@ -771,6 +779,10 @@ export type Database = {
           customer?: string | null
           end_place?: string
           fare?: number | null
+          flight?: string | null
+          flight_checked_at?: string | null
+          flight_departs_at?: string | null
+          flight_state?: Json | null
           first_stop_at?: string | null
           id?: string
           job_id?: string | null

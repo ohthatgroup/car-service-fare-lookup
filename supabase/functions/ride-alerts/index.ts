@@ -5,12 +5,17 @@
 //  - {"kind":"time","ride":id,"traffic":true}, signed in: the driver pressed Check traffic: Google Routes, on their
 //    own Google key, counts the traffic expected at that hour and gives the tolls (E-ZPass).
 //  - Anything else, once a minute from pg_cron: works out rides not yet worked out (from ChatGPT, say), on free
-//    maps; then sends "Head out now" for each ride whose leave time has come, once.
+//    maps; follows the flights of airport pickups (see flight.ts); then sends "Head out now" for each ride whose
+//    leave time has come, once.
 // Free maps: NYC GeoSearch / the Census find the places and OSRM times the drive, with no traffic and no tolls.
 // Google is never asked without the driver's press, so nothing here can run up their bill.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import {
+  arrivalStrip, callSign, departureStrip, dueForCheck, flightLeave, inWindow, miles, nextState, notices, parseNas, rideAirport,
+  type Airport, type FlightState, type Nas, type Sighting,
+} from "./flight.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 const OWNER_KEY = Deno.env.get("GOOGLE_MAPS_KEY") ?? "";
@@ -151,11 +156,118 @@ async function keys(): Promise<{ public_key: string; private_key: string }> {
   return saved;
 }
 
+
+/* ---------- Flights: adsb.lol (ODbL) and the FAA's airport status, both free ---------- */
+const NAS_URL = "https://nasstatus.faa.gov/api/airport-status-information";
+const FLIGHT_RIDE = "id, user_id, start_place, stops, end_place, first_stop_at, legs, leave_at, flight, flight_departs_at, flight_state, flight_checked_at";
+const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : null);
+
+type AdsbPlane = { lat?: unknown; lon?: unknown; alt_baro?: unknown; gs?: unknown };
+
+/** The route adsb.lol keeps for a call sign, as the leg into this airport when it lists one. */
+async function routeOf(call: string, lat: number, lon: number, airport: Airport): Promise<{ from: string; to: string } | null> {
+  try {
+    const data = await getJson("https://api.adsb.lol/api/0/routeset", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planes: [{ callsign: call, lat, lng: lon }] }),
+    });
+    const entry = Array.isArray(data) ? data[0] : null;
+    if (!entry || entry.plausible === false || entry.plausible === 0) return null;
+    const codes = String(entry._airport_codes_iata ?? "").split("-").filter(code => /^[A-Z0-9]{3}$/.test(code));
+    if (codes.length < 2) return null;
+    const into = codes.indexOf(airport.code);
+    const before = codes[into - 1];
+    if (into > 0 && before) return { from: before, to: airport.code };
+    const [first = "", last = ""] = [codes[0], codes[codes.length - 1]];
+    return { from: first, to: last };
+  } catch { return null; }
+}
+
+/** One look at the plane flying under this call sign; the one nearest the airport when more than one shows. */
+async function lookFor(call: string, airport: Airport, prev: FlightState | null): Promise<Sighting> {
+  const data = await getJson("https://api.adsb.lol/v2/callsign/" + call);
+  const planes = (Array.isArray(data?.ac) ? data.ac as AdsbPlane[] : [])
+    .filter((plane): plane is AdsbPlane & { lat: number; lon: number } => typeof plane.lat === "number" && typeof plane.lon === "number")
+    .sort((a, b) => miles(a.lat, a.lon, airport.lat, airport.lon) - miles(b.lat, b.lon, airport.lat, airport.lon));
+  const plane = planes[0];
+  if (!plane) return { found: false };
+  // The route is looked up until the flight's start is known; it tells this flight from the plane's earlier trip.
+  const route = prev?.origin && prev.phase !== "waiting" ? null : await routeOf(call, plane.lat, plane.lon, airport);
+  return { found: true, ground: plane.alt_baro === "ground", lat: plane.lat, lon: plane.lon, knots: Number(plane.gs) || 0, route };
+}
+
+/** Follows each airport pickup's flight in its window, keeps where it stands on the ride, moves the leave time and tells the driver. */
+async function trackFlights() {
+  const now = Date.now();
+  const { data: rides } = await db.from("fl2_rides").select(FLIGHT_RIDE).eq("status", "upcoming").not("flight", "is", null);
+  const live = (rides ?? []).filter(ride => inWindow(ms(ride.flight_departs_at), ms(ride.first_stop_at), now)
+    && dueForCheck(ride.flight_state as FlightState | null, ms(ride.flight_checked_at), now));
+  if (!live.length) return { flights: 0 };
+  let nas: Nas | null = null;
+  try {
+    const response = await fetch(NAS_URL, { headers: { "User-Agent": AGENT }, signal: AbortSignal.timeout(9000) });
+    if (response.ok) nas = parseNas(await response.text());
+  } catch { /* the strips wait for the next look */ }
+  let checked = 0;
+  for (const ride of live) {
+    const stops = Array.isArray(ride.stops) ? (ride.stops as unknown[]).map(String) : [];
+    const found = rideAirport(ride.start_place, stops, ride.end_place);
+    const call = callSign(String(ride.flight));
+    if (!found || !call) continue;
+    const prev = ride.flight_state as FlightState | null;
+    let look: Sighting;
+    try { look = await lookFor(call, found.airport, prev); } catch { continue; }
+    checked++;
+    const departsAt = ms(ride.flight_departs_at);
+    let next = nextState(prev, look, { airport: found.airport, departsAt, now });
+    if (nas) next = { ...next, hold: arrivalStrip(nas, found.airport), originDelay: next.origin ? departureStrip(nas, next.origin) : null };
+    const update: Record<string, unknown> = { flight_checked_at: new Date(now).toISOString() };
+    // The leave time moves with the landing only when the airport is the first stop, the one the leave time is for.
+    let leave: number | null = null;
+    const legs = Array.isArray(ride.legs) ? ride.legs as { minutes?: unknown }[] : [];
+    if (found.index === 1 && ride.first_stop_at && legs[0]) {
+      const { buffer } = await rideSettings(ride.user_id);
+      leave = flightLeave(next, { firstStopAt: Date.parse(ride.first_stop_at), firstLegMinutes: Number(legs[0].minutes) || 0, bufferMinutes: buffer });
+      if (leave != null && (!ride.leave_at || Math.abs(Date.parse(ride.leave_at) - leave) >= 60_000)) update.leave_at = new Date(leave).toISOString();
+    }
+    const told = notices(String(ride.flight), prev, next, leave, departsAt, at => clock(new Date(at).toISOString()));
+    update.flight_state = told.state;
+    await db.from("fl2_rides").update(update).eq("id", ride.id);
+    for (const notice of told.notices) {
+      await push(ride.user_id, JSON.stringify({ title: notice.title, body: notice.body, url: "/routes", tag: "flight-" + ride.id }));
+    }
+  }
+  return { flights: checked };
+}
+
 const clock = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
-async function sendAlerts() {
+let vapidSet = false;
+async function readyToPush() {
+  if (vapidSet) return;
   const vapid = await keys();
   webpush.setVapidDetails("https://farelookup.vercel.app", vapid.public_key, vapid.private_key);
+  vapidSet = true;
+}
+
+/** Sends a notification to each of the driver's phones; a phone that turned alerts off is dropped. */
+async function push(userId: string, payload: string): Promise<number> {
+  await readyToPush();
+  let sent = 0;
+  const { data: subs } = await db.from("fl2_push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
+  for (const sub of subs ?? []) {
+    try {
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 600, urgency: "high" });
+      sent++;
+    } catch (failure) {
+      const status = (failure as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) await db.from("fl2_push_subscriptions").delete().eq("endpoint", sub.endpoint);
+    }
+  }
+  return sent;
+}
+
+async function sendAlerts() {
+  await readyToPush();
   const now = Date.now();
   // Due now (the driver's lead minutes before the leave time), or come due in the last ten minutes (a late minute
   // still gets its alert), and not yet sent. Rides up to an hour off are read, since a lead can be up to an hour.
@@ -178,17 +290,7 @@ async function sendAlerts() {
       body: (stops[0] ?? ride.end_place) + (ride.first_stop_at ? " by " + clock(ride.first_stop_at) : ""),
       url: "/routes", tag: "ride-" + ride.id,
     });
-    const { data: subs } = await db.from("fl2_push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", ride.user_id);
-    for (const sub of subs ?? []) {
-      try {
-        await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 600, urgency: "high" });
-        sent++;
-      } catch (failure) {
-        // A phone that turned alerts off, or a subscription that ran out, is dropped.
-        const status = (failure as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) await db.from("fl2_push_subscriptions").delete().eq("endpoint", sub.endpoint);
-      }
-    }
+    sent += await push(ride.user_id, payload);
     await db.from("fl2_rides").update({ alerted_at: new Date().toISOString() }).eq("id", ride.id);
   }
   return { due: rides.length, sent };
@@ -220,5 +322,6 @@ Deno.serve(async req => {
   // Rides that came in without the app open (from ChatGPT, say), a few a minute.
   const { data: untimed } = await db.from("fl2_rides").select(RIDE).eq("status", "upcoming").is("timed_at", null).limit(5);
   for (const ride of untimed ?? []) { try { await timeRide(ride); } catch { /* next minute */ } }
-  return Response.json({ timed: untimed?.length ?? 0, ...(await sendAlerts()) });
+  const flights = await trackFlights().catch((error: unknown) => ({ flightError: String(error) }));
+  return Response.json({ timed: untimed?.length ?? 0, ...flights, ...(await sendAlerts()) });
 });

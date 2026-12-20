@@ -1,6 +1,23 @@
 import { z } from "zod";
 import { supabase } from "../../lib/supabase";
 
+const Strip = z.object({ label: z.string(), detail: z.string() }).nullable().optional().catch(null);
+/** Where the flight stands, as the ride-alerts function keeps it; anything unreadable counts as not yet seen. */
+const Flight = z.object({
+  phase: z.enum(["waiting", "gate", "taxi", "air", "landed"]),
+  airport: z.string(),
+  airportName: z.string(),
+  origin: z.string().optional().catch(undefined),
+  miles: z.number().optional().catch(undefined),
+  totalMiles: z.number().optional().catch(undefined),
+  eta: z.string().optional().catch(undefined),
+  late: z.number().optional().catch(undefined),
+  landedAt: z.string().optional().catch(undefined),
+  hold: Strip,
+  originDelay: Strip,
+}).nullable().catch(null);
+export type FlightNow = NonNullable<z.infer<typeof Flight>>;
+
 /** A ride planned ahead: from the start, through the stops in order, to the end. */
 export const Ride = z.object({
   id: z.string(),
@@ -20,16 +37,22 @@ export const Ride = z.object({
   tolls: z.number().nullable(),
   /** The times count the traffic expected then. */
   traffic: z.boolean(),
+  /** The flight to meet: "DL 402". */
+  flight: z.string().nullable(),
+  /** When the flight is due out. */
+  flightDepartsAt: z.string().nullable(),
+  flightNow: Flight,
 });
 export type Ride = z.infer<typeof Ride>;
 
-export type RideInput = Pick<Ride, "rideDate" | "firstStopAt" | "start" | "stops" | "end" | "customer" | "fare">;
+export type RideInput = Pick<Ride, "rideDate" | "firstStopAt" | "start" | "stops" | "end" | "customer" | "fare" | "flight" | "flightDepartsAt">;
 
-const COLUMNS = "id, ride_date, first_stop_at, start_place, stops, end_place, customer, fare, status, job_id, leave_at, legs, tolls, traffic";
+const COLUMNS = "id, ride_date, first_stop_at, start_place, stops, end_place, customer, fare, status, job_id, leave_at, legs, tolls, traffic, flight, flight_departs_at, flight_state";
 
 type Row = {
   id: string; ride_date: string; first_stop_at: string | null; start_place: string; stops: unknown; end_place: string; customer: string | null; fare: number | null;
   status: string; job_id: string | null; leave_at?: string | null; legs?: unknown; tolls?: number | null; traffic?: boolean;
+  flight?: string | null; flight_departs_at?: string | null; flight_state?: unknown;
 };
 
 function fromRow(row: Row): Ride | null {
@@ -37,13 +60,14 @@ function fromRow(row: Row): Ride | null {
     id: row.id, rideDate: row.ride_date, firstStopAt: row.first_stop_at ?? null, start: row.start_place, stops: row.stops ?? [],
     end: row.end_place, customer: row.customer ?? null, fare: row.fare == null ? null : Number(row.fare), status: row.status ?? "upcoming", jobId: row.job_id ?? null,
     leaveAt: row.leave_at ?? null, legs: row.legs ?? null, tolls: row.tolls == null ? null : Number(row.tolls), traffic: !!row.traffic,
+    flight: row.flight ?? null, flightDepartsAt: row.flight_departs_at ?? null, flightNow: row.flight_state ?? null,
   });
   return ride.success ? ride.data : null;
 }
 
 const toRow = (ride: RideInput) => ({
   ride_date: ride.rideDate, first_stop_at: ride.firstStopAt, start_place: ride.start, stops: ride.stops,
-  end_place: ride.end, customer: ride.customer, fare: ride.fare,
+  end_place: ride.end, customer: ride.customer, fare: ride.fare, flight: ride.flight, flight_departs_at: ride.flightDepartsAt,
 });
 
 /** Rides still to do, soonest first. A ride whose row can't be read is left out rather than breaking the screen. */

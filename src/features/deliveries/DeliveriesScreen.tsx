@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { money } from "../../lib/money";
 import { Glass, Close, MoreMenu, Plus, Row, Screen, Section } from "../../ui";
 import { workDay } from "../ledger";
-import { nyTimeLabel, RideSheet, useRides, type Ride } from "../rides";
+import { FlightCard, FlightStrip, flightShows, flightStrips, nyTimeLabel, RideSheet, useRides, type Ride } from "../rides";
 import { useAccount } from "../account";
 import { tally, type Run } from "./plan";
 import { NewRunSheet } from "./NewRunSheet";
@@ -92,10 +92,26 @@ export default function DeliveriesScreen({ runOpen, onRunOpen }: { runOpen: bool
           </Section>
         ) : null}
         {rideDays(rides.rides).map(([day, list]) => (
-          <Section key={day} header={dayHeader(day)}>
-            {list.map(ride => <RideRow key={ride.id} ride={ride} onOpen={() => setRideSheet({ ride, key: Date.now() })} />)}
-          </Section>
+          <div key={day}>
+            {/* A ride with flight news gets its own card; the rides around it stay together as rows. */}
+            {rideGroups(list).map((group, index) => {
+              const header = index === 0 ? dayHeader(day) : undefined;
+              const open = (ride: Ride) => () => setRideSheet({ ride, key: Date.now() });
+              const first = group[0];
+              if (first && flightShows(first)) {
+                const { label, subtitle, detail } = rideLine(first);
+                return <FlightCard key={first.id} ride={first} header={header} label={label} subtitle={subtitle} detail={detail} onOpen={open(first)} />;
+              }
+              return (
+                <Section key={first?.id ?? index} header={header}>
+                  {group.map(ride => <RideRow key={ride.id} ride={ride} onOpen={open(ride)} />)}
+                </Section>
+              );
+            })}
+            {flightStrips(list).map(strip => <FlightStrip key={strip.label} strip={strip} />)}
+          </div>
         ))}
+        {rides.rides.some(ride => ride.flight) ? <p className="mb-4 text-center text-caption text-label-3">Flight data: adsb.lol (ODbL)</p> : null}
         {done.length ? (
           <Section header="Done">
             {done.map(run => <PastRow key={run.id} run={run} pending={deliveries.pending} onOpen={() => setReport({ runId: run.id, ending: false })} />)}
@@ -123,9 +139,28 @@ function dayHeader(day: string): string {
   return day === today ? "Today · " + label : day === tomorrow.toISOString().slice(0, 10) ? "Tomorrow · " + label : label;
 }
 
+/** Rides in a row stay grouped; a ride with flight news stands alone. */
+function rideGroups(rides: readonly Ride[]): Ride[][] {
+  const groups: Ride[][] = [];
+  for (const ride of rides) {
+    const last = groups[groups.length - 1];
+    const lastRide = last?.[last.length - 1];
+    if (last && lastRide && !flightShows(lastRide) && !flightShows(ride)) last.push(ride);
+    else groups.push([ride]);
+  }
+  return groups;
+}
+
+/** A ride's row: the places, then when to leave and reach the first stop and how many stops, and the fare. */
+function rideLine(ride: Ride): { label: string; subtitle?: string; detail?: string } {
+  const parts = [ride.leaveAt ? "Leave " + nyTimeLabel(ride.leaveAt) : null, ride.firstStopAt ? "First stop " + nyTimeLabel(ride.firstStopAt) : null,
+    ride.stops.length ? ride.stops.length + (ride.stops.length === 1 ? " stop" : " stops") : null, flightShows(ride) ? null : ride.flight].filter(Boolean);
+  return { label: ride.start + " → " + ride.end, subtitle: parts.join(" · ") || undefined, detail: ride.fare == null ? undefined : money(ride.fare) };
+}
+
 function RideRow({ ride, onOpen }: { ride: Ride; onOpen: () => void }) {
-  const parts = [ride.leaveAt ? "Leave " + nyTimeLabel(ride.leaveAt) : null, ride.firstStopAt ? "First stop " + nyTimeLabel(ride.firstStopAt) : null, ride.stops.length ? ride.stops.length + (ride.stops.length === 1 ? " stop" : " stops") : null].filter(Boolean);
-  return <Row label={ride.start + " → " + ride.end} subtitle={parts.join(" · ") || undefined} detail={ride.fare == null ? undefined : money(ride.fare)} onClick={onOpen} />;
+  const { label, subtitle, detail } = rideLine(ride);
+  return <Row label={label} subtitle={subtitle} detail={detail} onClick={onOpen} />;
 }
 
 const shortDate = (runDate: string) => new Date(runDate + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
