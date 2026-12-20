@@ -7,5 +7,5 @@ export { formulaOf, formulaOneWay, formulaParts, formulaPrice, formulaRoundTrip 
 export type { FormulaPart } from "./formula";
 export { addAlias, applyHidden, mergeHidden, placeAliases, removeAlias, renameAlias, withPatch, type AliasPatch, type AliasSettings, type HiddenEdits, type PlaceAlias } from "./placeAliases";
 export { searchPlaces, type PlaceHit } from "./search";
-export { calculatedFare, decodePolyline, Drive, fetchDrive, useDrive, useGetPrice, type DriveState } from "./directions";
+export { calculatedFare, withTolls, decodePolyline, Drive, fetchDrive, useDrive, useGetPrice, type DriveState } from "./directions";
 export { pickPlace, suggestPlaces, useGoogleKey, useKeptPlaces, type KeptPlace, type PlaceSuggestion } from "./places";

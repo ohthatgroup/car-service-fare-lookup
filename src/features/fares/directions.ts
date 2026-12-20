@@ -84,6 +84,12 @@ export function calculatedFare(from: string, to: string, drive: Drive): FareMatc
   };
 }
 
+/** A calculated price again with other tolls in it (the Tolls menu's Trip and return), rounded as any calculated price. */
+export function withTolls(match: FareMatch, tolls: number): FareMatch {
+  const price = formulaPrice(match.fare.miles ?? 0, match.fare.minutes ?? 0, tolls);
+  return { ...match, fare: { ...match.fare, tolls, price: "$" + price.toFixed(2), round_trip: "$" + formulaRoundTrip(price).toFixed(2) } };
+}
+
 /** Google's encoded polyline as [longitude, latitude] points, the order maps take. */
 export function decodePolyline(encoded: string): [number, number][] {
   const points: [number, number][] = [];

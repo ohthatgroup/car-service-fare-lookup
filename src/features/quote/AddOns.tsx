@@ -19,8 +19,10 @@ const set = <span className="text-tint">Set</span>;
  * The quote's add-ons, all on the screen: a switch for one that's on or off (Return), and a row for one that
  * needs a value, which reads Set until it has one. The whole row opens it.
  */
-export function AddOns({ adjust, onAdjust, round, route }: {
+export function AddOns({ adjust, onAdjust, round, route, tolls }: {
   adjust: Adjustments; onAdjust: (value: Adjustments) => void;
+  /** A calculated one-way price's tolls: the trip's own, and with the drive back's, for the Tolls menu. */
+  tolls?: { trip: number; both: number } | null;
   /** The Return switch, where the trip can be a round trip. */
   round?: { checked: boolean; onChange: (checked: boolean) => void };
   /** The quote's pickup and drop-off, for the drive out and back from the driver's base. */
@@ -48,6 +50,11 @@ export function AddOns({ adjust, onAdjust, round, route }: {
     <>
       <Section header="Add-ons">
         {round ? <SwitchRow label="Return" checked={round.checked} onChange={round.onChange} /> : null}
+        {tolls ? (
+          <Segmented label="Tolls" value={adjust.returnTolls ? "return" : "trip"}
+            options={[{ value: "trip", label: "Trip only · " + money(tolls.trip) }, { value: "return", label: "Trip and return · " + money(tolls.both) }]}
+            onChange={choice => onAdjust({ ...adjust, returnTolls: choice === "return" })} />
+        ) : null}
         <Row label="Late night" detail={late ? late.label + " · +" + late.percent + "%" : set} onClick={() => setOpen("late")} />
         <Row label="Waiting" detail={wait ?? set} onClick={() => setOpen("wait")} />
         <Row label="Extra stops" detail={stops ?? set} onClick={() => setOpen("stops")} />
