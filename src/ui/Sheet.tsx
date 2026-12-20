@@ -7,15 +7,27 @@ type SheetProps = { open: boolean; onClose: () => void; title: string; children:
 /** How a sheet slides up, as the CSS slides it down. */
 const SHEET_SLIDE = { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
 
+const SLIDE_ID = "sheet-up";
+
 /**
  * Slides an opened sheet up from below the screen, then says so (`sheet-shown`). Played as one animation rather than a
- * CSS @starting-style transition, which WebKit drew back near the bottom on its last frame: the sheet jumped as it landed.
+ * CSS @starting-style transition. It holds the top as it lands (`fill: "forwards"`) and lets go once it has landed:
+ * WebKit drew a sheet back down when its slide ended without a fill, whether the slide was a transition, a CSS
+ * animation or this one, and left it there until something else on the sheet changed.
  */
 function slideUp(dialog: HTMLDialogElement) {
   const shown = () => dialog.dispatchEvent(new Event("sheet-shown"));
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof dialog.animate !== "function") return shown();
-  const slide = dialog.animate([{ translate: "0 calc(100% + 1rem)" }, { translate: "0 0" }], SHEET_SLIDE);
-  slide.finished.then(shown, () => {});
+  const slide = dialog.animate([{ translate: "0 calc(100% + 1rem)" }, { translate: "0 0" }], { ...SHEET_SLIDE, fill: "forwards", id: SLIDE_ID });
+  slide.finished.then(() => {
+    slide.cancel();
+    shown();
+  }, () => {});
+}
+
+/** Lets go of a slide up still held as the sheet closes, so the CSS slide down isn't held back. */
+function release(dialog: HTMLDialogElement | null) {
+  for (const animation of dialog?.getAnimations() ?? []) if (animation.id === SLIDE_ID) animation.cancel();
 }
 
 /** A bottom sheet built on the native modal dialog: focus is trapped, Escape and the backdrop close it. */
@@ -33,7 +45,10 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
       dialog.focus({ preventScroll: true });
       slideUp(dialog);
     }
-    if (!open && dialog.open) dialog.close();
+    if (!open && dialog.open) {
+      release(dialog);
+      dialog.close();
+    }
   }, [open]);
   return (
     <dialog
@@ -41,8 +56,10 @@ export function Sheet({ open, onClose, title, children, trailing, closeLabel = "
       className={"sheet" + (fullscreen ? " sheet-fullscreen" : "")}
       tabIndex={-1}
       aria-labelledby={titleId}
+      // Escape closes the sheet itself: the slide up lets go first, so it slides down.
+      onCancel={event => { if (event.target === event.currentTarget) release(ref.current); }}
       // React passes a sheet's close on to the sheets it sits in, so each answers only its own.
-      onClose={event => { if (event.target === event.currentTarget) onClose(); }}
+      onClose={event => { if (event.target === event.currentTarget) { release(ref.current); onClose(); } }}
       onClick={event => { if (event.target === ref.current) onClose(); }}
     >
       {/* Liquid Glass behind everything, once the sheet is up. */}
