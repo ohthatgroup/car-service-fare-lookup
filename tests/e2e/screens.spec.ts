@@ -405,6 +405,19 @@ for (const theme of ["light", "dark"] as const) {
       const rate = page.getByRole("dialog", { name: "Your rate" });
       await expect(rate.getByRole("textbox", { name: "Tolls", exact: true }).first()).toHaveValue("7.46");
       await snap(page, "21c-rate-trip-tolls");
+
+      // The Tolls menu adds the drive back's tolls to the one-way price, and Return takes it away again.
+      await page.keyboard.press("Escape");
+      await expect(rate).toBeHidden();
+      const price = page.getByRole("region", { name: "Price" });
+      const tripOnly = await price.innerText();
+      await expect(page.getByRole("button", { name: "Tolls, Trip only · $7.46" })).toBeVisible();
+      await snap(page, "21d-tolls-trip-only", true);
+      await choose(page, "Tolls", "Trip and return · $30.96");
+      await expect(price).not.toHaveText(tripOnly);
+      await snap(page, "21e-tolls-trip-and-return", true);
+      await page.getByRole("switch", { name: "Return" }).check();
+      await expect(page.getByRole("button", { name: /^Tolls, / })).toBeHidden();
     });
 
     test("owner Today", async ({ page }) => {

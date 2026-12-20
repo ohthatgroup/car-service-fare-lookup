@@ -4,7 +4,7 @@ import { PullDown, Section, SwitchRow, type MenuItem } from "../../ui";
 import { useAccount } from "../account";
 import { useLedger } from "../ledger";
 import { useSaveRoutePrice, type PriceKind } from "../prices";
-import type { Catalog, FareMatch } from "../fares";
+import { withTolls, type Catalog, type FareMatch } from "../fares";
 import { extrasLines, MINIVAN, miniVanAddition, quoteAmount, rateQuote, sheetOptions, sheetQuote, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
 import { formulaRows, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
@@ -56,7 +56,11 @@ export function getPriceAmount(state: GetPrice["state"]): ReactNode {
  * A route's quote. The big price is the one to read out or share; tap it to type another. A typed price can be
  * saved for this quote only, as My price, or (the owner) as the Base price everyone sees. Add-ons sit below.
  */
-export function QuotePrice({ catalog, match, source, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, other, getPrice, corner, onSaved }: Props) {
+export function QuotePrice({ catalog, match: given, source, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, other, getPrice, corner, onSaved }: Props) {
+  // The Tolls menu: on a calculated one-way price whose drive back has tolls, Trip and return prices both ways' tolls.
+  const back = given.fare.origin === "calculated" && !round ? given.fare.tolls_back ?? 0 : 0;
+  const tolls = back > 0 ? { trip: given.fare.tolls ?? 0, both: Math.round(((given.fare.tolls ?? 0) + back) * 100) / 100 } : null;
+  const match = tolls && adjust.returnTolls ? withTolls(given, tolls.both) : given;
   const account = useAccount();
   const signedIn = account.status === "signedIn";
   const owner = signedIn && account.owner;
@@ -193,7 +197,7 @@ export function QuotePrice({ catalog, match, source, from, to, round, onRound, m
         {match.fare.note ? <p className="mt-3 text-footnote text-label-2">{match.fare.note}</p> : null}
       </section>
       {removeFailed ? <p role="alert" className="px-4 pb-3 text-footnote text-red">Your price wasn’t removed. Try again.</p> : null}
-      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }} route={{ from, to }} />
+      <AddOns adjust={adjust} onAdjust={onAdjust} round={{ checked: round, onChange: onRound }} route={{ from, to }} tolls={tolls} />
       {canShowBreakdown ? (
         <Section>
           <SwitchRow label="Breakdown on link" checked={adjust.shareBreakdown} onChange={shareBreakdown => onAdjust({ ...adjust, shareBreakdown })} />
