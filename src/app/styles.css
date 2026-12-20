@@ -125,8 +125,8 @@
   overflow: hidden;
   overscroll-behavior: contain;
 }
-/* Only the slide down is a transition. The slide up is played from Sheet: WebKit's transition up drew the sheet back
-   near the bottom on its last frame, so it jumped as it landed. */
+/* Only the slide down is a transition. The slide up is played from Sheet, which holds the top as it lands: WebKit drew
+   a sheet back near the bottom when its slide up ended, so it jumped as it landed. */
 .sheet:not([open]) {
   translate: 0 calc(100% + 1rem);
   transition: translate 0.32s cubic-bezier(0.32, 0.72, 0, 1), overlay 0.32s allow-discrete, display 0.32s allow-discrete;

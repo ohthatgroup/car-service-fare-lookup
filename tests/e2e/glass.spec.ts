@@ -15,17 +15,24 @@ async function owner(page: Page) {
   await page.route("**/api/aximote**", route => route.fulfill({ json: { connected: false } }));
 }
 
+/**
+ * CI's browser draws WebGL in software. The first sheet glass a browser draws compiles its shaders there: 9 s in the
+ * first test of a run (the tab bar's glass, 3 s), about 1 s once compiled. A phone's GPU does both at once.
+ */
+const FIRST_DRAW = { timeout: 20_000 };
+
 test.describe("glass on", () => {
   test.use({ glass: true });
   for (const theme of ["light", "dark"] as const) {
     test(`glass on the quote screen and the tab bar, ${theme}`, async ({ page }) => {
+      test.setTimeout(60_000);
       await page.emulateMedia({ colorScheme: theme });
       await owner(page);
       await page.goto("/");
       const webgl2 = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
       const bar = page.getByRole("navigation", { name: "Sections" }).getByRole("tablist");
       await expect(bar).toBeVisible();
-      if (webgl2) await expect(bar).toHaveAttribute("data-glass-ready", /.*/);
+      if (webgl2) await expect(bar).toHaveAttribute("data-glass-ready", /.*/, FIRST_DRAW);
       await page.waitForTimeout(600);
       console.log(`[glass] ${theme}: webgl2=${webgl2} ready=${await page.locator("[data-glass-ready]").count()} hosts=${await page.locator("[data-glass-host]").count()}`);
       await page.screenshot(review(`${theme}-1-quote`));
@@ -42,7 +49,7 @@ test.describe("glass on", () => {
       await page.getByRole("button", { name: "About these prices" }).click();
       const sheet = page.locator("dialog.sheet[open]");
       await expect(sheet).toBeVisible();
-      if (webgl2) await expect(sheet.locator(".sheet-glass")).toHaveAttribute("data-glass-ready", /.*/);
+      if (webgl2) await expect(sheet.locator(".sheet-glass")).toHaveAttribute("data-glass-ready", /.*/, FIRST_DRAW);
       await page.mouse.move(5, 5);
       await page.waitForTimeout(800);
       await page.screenshot(review(`${theme}-3-sheet`));
