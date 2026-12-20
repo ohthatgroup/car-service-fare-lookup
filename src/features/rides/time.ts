@@ -22,6 +22,11 @@ export function nyClock(iso: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 }
 
+/** The New York date of an instant, "2026-12-19", as a date field takes it. */
+export function nyDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: NY, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+}
+
 /** The New York clock time of an instant as people read it: "2:55 PM". */
 export function nyTimeLabel(iso: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "numeric", minute: "2-digit" }).format(new Date(iso));

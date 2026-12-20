@@ -70,3 +70,62 @@ test("Dashboard opens on the period chosen in Settings", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Period, / })).toContainText(/week/i);
 });
+
+test("an airport pickup carries its flight, and Routes shows where the flight stands", async ({ page }) => {
+  // 11:20 PM in New York on the 19th.
+  await page.clock.setFixedTime(new Date("2026-12-20T04:20:00Z"));
+  const ledger = emptyLedger();
+  const ride = (id: string, more: Record<string, unknown>) => ({
+    id, ride_date: "2026-12-20", start_place: "Starting point not set", end_place: "Crown Heights, Brooklyn, NY", customer: null, status: "upcoming", job_id: null,
+    legs: [{ minutes: 25, miles: 11 }, { minutes: 20, miles: 8 }], tolls: null, traffic: false, flight_state: null, flight_departs_at: null, ...more,
+  });
+  ledger.tables.fl2_rides = [
+    ride("air", { first_stop_at: "2026-12-20T05:45:00Z", stops: ["LaGuardia Airport, Terminal B"], fare: 85, leave_at: "2026-12-20T05:30:00Z", flight: "DL 402",
+      flight_departs_at: "2026-12-20T03:30:00Z",
+      flight_state: { phase: "air", airport: "LGA", airportName: "LaGuardia", origin: "ATL", miles: 84, totalMiles: 760, eta: "2026-12-20T05:22:00Z", sent: ["air"],
+        hold: { label: "Flights to LaGuardia held", detail: "~45 min" }, originDelay: null } }),
+    ride("gate", { first_stop_at: "2026-12-20T06:30:00Z", stops: ["JFK Terminal 8"], fare: 95, leave_at: "2026-12-20T05:55:00Z", flight: "B6 616",
+      flight_departs_at: "2026-12-20T03:55:00Z",
+      flight_state: { phase: "gate", airport: "JFK", airportName: "JFK", origin: "MCO", late: 25, sent: ["late"], hold: null,
+        originDelay: { label: "MCO departures", detail: "31-45 min late" } } }),
+    ride("later", { first_stop_at: "2026-12-20T13:10:00Z", stops: ["Newark Liberty International Airport"], fare: 120, leave_at: "2026-12-20T12:20:00Z", flight: "UA 512",
+      flight_departs_at: "2026-12-20T10:05:00Z" }),
+  ];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/functions/v1/ride-alerts", route => route.fulfill({ json: {} }));
+  await page.goto("/routes");
+  const air = page.getByRole("region").filter({ hasText: "DL 402 in the air" }).or(page.locator("section", { hasText: "DL 402 in the air" }));
+  await expect(air.first()).toContainText("84 mi out");
+  await expect(air.first()).toContainText("12:22");
+  await expect(page.locator("section", { hasText: "B6 616 at the gate in MCO" })).toContainText("25 min late");
+  await expect(page.getByText("Flights to LaGuardia held")).toBeVisible();
+  await expect(page.getByText("MCO departures")).toBeVisible();
+  // Not yet due out: a plain row with the flight on its line.
+  await expect(page.getByRole("button", { name: /Starting point not set → Crown Heights.*UA 512/ })).toBeVisible();
+  await expect(page.getByText("Flight data: adsb.lol (ODbL)")).toBeVisible();
+  await page.screenshot(review("97a-routes-flights"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ ...review("97a-routes-flights"), path: "test-results/screens/review/dark-97a-routes-flights.jpg" });
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // The flight is entered on the ride: one row, opening a drawer with its number, day and time.
+  await page.getByRole("button", { name: /Starting point not set → Crown Heights.*UA 512/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Ride" });
+  await expect(sheet.getByRole("button", { name: /^Flight/ })).toContainText("UA 512 · 5:05 AM");
+  await sheet.getByRole("button", { name: /^Flight/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Flight" });
+  await drawer.getByLabel("Number").fill("dl0402");
+  await drawer.getByLabel("Date").fill("2026-12-19");
+  await drawer.getByLabel("Departs").fill("22:30");
+  // The drawer has finished sliding up before its picture.
+  await expect.poll(() => drawer.evaluate(element => element.getAnimations().length)).toBe(0);
+  await page.screenshot(review("97b-flight-drawer"));
+  await drawer.getByRole("button", { name: "Done" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(sheet.getByRole("button", { name: /^Flight/ })).toContainText("DL 402 · 10:30 PM");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  const saved = ledger.writes.find(write => write.table === "fl2_rides" && write.method === "PATCH")?.row as Record<string, unknown>;
+  expect(saved).toMatchObject({ flight: "DL 402", flight_departs_at: "2026-12-20T03:30:00.000Z" });
+});

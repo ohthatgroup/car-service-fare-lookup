@@ -3,8 +3,9 @@ import { money } from "../../lib/money";
 import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow, WrapInput } from "../../ui";
 import { useGoogleKey } from "../fares";
 import { customerNames, jobEntry, matchingCustomers, savedCustomer, startPlace, useLedger, useOutbox, workDay } from "../ledger";
+import { FlightSheet, type FlightDraft } from "./FlightSheet";
 import type { Ride, RideInput } from "./store";
-import { driveLabel, nyClock, nyInstant, nyTimeLabel } from "./time";
+import { driveLabel, nyClock, nyDate, nyInstant, nyTimeLabel } from "./time";
 import type { useRides } from "./useRides";
 
 type Rides = ReturnType<typeof useRides>;
@@ -38,6 +39,11 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
   const [customer, setCustomer] = useState(ride?.customer ?? "");
   const [fare, setFare] = useState(ride?.fare == null ? "" : String(ride.fare));
   const [paid, setPaid] = useState(true);
+  const [flight, setFlight] = useState<FlightDraft | null>(ride?.flight
+    ? { flight: ride.flight, date: ride.flightDepartsAt ? nyDate(ride.flightDepartsAt) : ride.rideDate, time: ride.flightDepartsAt ? nyClock(ride.flightDepartsAt) : "" }
+    : null);
+  const [flightSheet, setFlightSheet] = useState(false);
+  const departsAt = flight?.time ? nyInstant(flight.date, flight.time) : null;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const google = useGoogleKey();
@@ -63,11 +69,14 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
       rideDate: date, firstStopAt: time ? nyInstant(date, time) : null, start: start.trim(),
       stops: stops.map(stop => stop.trim()).filter(Boolean), end: end.trim(),
       customer: savedCustomer(names, customer), fare: amount != null && amount >= 0 ? amount : null,
+      flight: flight?.flight ?? null, flightDepartsAt: departsAt,
     };
   };
   // What's in the sheet, to tell an unchanged ride (Done) from a changed one (Save).
-  const now = JSON.stringify([date, time, start.trim(), stops.map(stop => stop.trim()).filter(Boolean), end.trim(), customer.trim(), fare === "" ? null : parseFloat(fare)]);
-  const was = ride ? JSON.stringify([ride.rideDate, ride.firstStopAt ? nyClock(ride.firstStopAt) : "", ride.start, ride.stops, ride.end, ride.customer ?? "", ride.fare]) : null;
+  const now = JSON.stringify([date, time, start.trim(), stops.map(stop => stop.trim()).filter(Boolean), end.trim(), customer.trim(), fare === "" ? null : parseFloat(fare),
+    flight?.flight ?? null, departsAt]);
+  const was = ride ? JSON.stringify([ride.rideDate, ride.firstStopAt ? nyClock(ride.firstStopAt) : "", ride.start, ride.stops, ride.end, ride.customer ?? "", ride.fare,
+    ride.flight, ride.flightDepartsAt ? new Date(ride.flightDepartsAt).toISOString() : null]) : null;
   const changed = was !== now;
 
   const run = (work: () => Promise<unknown>) => {
@@ -117,6 +126,9 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
         <Row label="Add stop" tint onClick={() => setStops(list => [...list, ""])} />
         <PlaceField label="End" value={end} onChange={setEnd} />
       </Section>
+      <Section>
+        <Row label="Flight" detail={flight ? flight.flight + (departsAt ? " · " + nyTimeLabel(departsAt) : "") : "None"} onClick={() => setFlightSheet(true)} />
+      </Section>
       {timed && !changed && (timed.leaveAt || timed.legs || google.usable) ? (
         <Section>
           {timed.leaveAt ? <Row label="Leave" detail={nyTimeLabel(timed.leaveAt)} /> : null}
@@ -137,6 +149,10 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
         {ride && !changed ? <SwitchRow label="Paid" checked={paid} onChange={setPaid} /> : null}
       </Section>
       {ride ? <Section><Row label="Delete ride" danger onClick={() => run(() => rides.remove(ride.id))} /></Section> : null}
+      {flightSheet ? (
+        <FlightSheet draft={flight ?? { flight: "", date, time: "" }} onClose={() => setFlightSheet(false)}
+          onDone={next => { setFlight(next); setFlightSheet(false); }} />
+      ) : null}
     </Sheet>
   );
 }
