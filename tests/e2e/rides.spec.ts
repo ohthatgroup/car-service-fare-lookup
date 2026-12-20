@@ -118,6 +118,8 @@ test("an airport pickup carries its flight, and Routes shows where the flight st
   await drawer.getByLabel("Number").fill("dl0402");
   await drawer.getByLabel("Date").fill("2026-12-19");
   await drawer.getByLabel("Departs").fill("22:30");
+  // The drawer has finished sliding up before its picture.
+  await expect.poll(() => drawer.evaluate(element => element.getAnimations().length)).toBe(0);
   await page.screenshot(review("97b-flight-drawer"));
   await drawer.getByRole("button", { name: "Done" }).click();
   await expect(drawer).toBeHidden();
