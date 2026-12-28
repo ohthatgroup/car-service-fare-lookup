@@ -128,3 +128,24 @@ test("a base can be any other place", async ({ page }) => {
   await expect(map).toContainText("Distance95.5 mi");
   expect(asked).toEqual(["Borough Park > Monsey"]);
 });
+
+test("charging for the drive back on a return goes by where the trip ends, as the Map does", async ({ page }) => {
+  const data = ledger();
+  data.tables.fl2_pricing = [{ id: 1, config: { drivePerMile: 1 } }];
+  await mockDatabase(page, new Map(), data);
+  // Google's drives differ, so a charge for the wrong one shows: Monsey to Home is 47 miles, Newark to Home 16.7.
+  const asked = await mockDrives(page, { ...drives, ["Monsey > " + HOME]: { miles: 47, minutes: 80, tolls: 0, tolls_out: 0, tolls_back: 0 } }, [TRIP]);
+  await signInAsOwner(page);
+  await page.goto("/?f=Monsey&t=Newark");
+  const charge = page.getByRole("switch", { name: /^Charge drive back/ });
+  const price = page.getByRole("region", { name: "Price" });
+  await charge.click({ force: true });
+  await expect(price).toContainText("Drive back$16.70");
+  // Return ends the trip at the pickup, so that charge goes off, and a new one is for the drive from there.
+  await page.getByRole("switch", { name: "Return" }).click({ force: true });
+  await expect(charge).not.toBeChecked();
+  await expect(price).not.toContainText("Drive back");
+  await charge.click({ force: true });
+  await expect(price).toContainText("Drive back$47");
+  expect(asked).toEqual(["Newark > " + HOME, "Monsey > " + HOME]);
+});
