@@ -4,10 +4,15 @@
 //  - {"kind":"time","ride":id}, signed in: works out the driver's own ride now, on free maps, and saves it.
 //  - {"kind":"time","ride":id,"traffic":true}, signed in: the driver pressed Check traffic: Google Routes, on their
 //    own Google key, counts the traffic expected at that hour and gives the tolls (E-ZPass).
+//  - {"kind":"on","endpoint":url}, signed in: a phone just signed up; sends it one alert, so a phone that says on is
+//    one that alerts reach.
 //  - Anything else, once a minute from pg_cron: works out rides not yet worked out (from ChatGPT, say), on free
-//    maps; follows the flights of airport pickups (see flight.ts); then sends "Head out now" for each ride whose
-//    leave time has come, once.
-// Free maps: NYC GeoSearch / the Census find the places and OSRM times the drive, with no traffic and no tolls.
+//    maps, and looks again at rides still without a leave time; follows the flights of airport pickups (see
+//    flight.ts); then sends "Head out now" for each ride whose leave time has come, once.
+// The app calls this from the browser, so every answer carries the CORS headers; without them the phone gets the
+// answer and Safari throws it away.
+// Free maps: airports and towns are known here (places.ts), NYC GeoSearch / the Census find street addresses, and
+// OSRM times the drive, with no traffic and no tolls.
 // Google is never asked without the driver's press, so nothing here can run up their bill.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -16,14 +21,23 @@ import {
   CURB_MINUTES, arrivalStrip, callSign, departureStrip, dueForCheck, flightLeave, inWindow, miles, nextState, notices, parseNas, rideAirport,
   type Airport, type FlightState, type Nas, type Sighting,
 } from "./flight.ts";
+import { homeAddress, homeName, isUnset, knownAddress, knownSpot, townOf, type Spot } from "./places.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 const OWNER_KEY = Deno.env.get("GOOGLE_MAPS_KEY") ?? "";
 const OWNER_ID = "5ef9a6f2-14c6-4325-a934-e98e20110fa7";
 const AGENT = "FareLookup rides (farelookup.vercel.app)";
 const METERS_PER_MILE = 1609.344;
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+/** A ride with no leave time is looked at again this often until its first stop, in case a lookup was down. */
+const LOOK_AGAIN = 30 * 60_000;
 
-type Leg = { minutes: number; miles: number };
+/** One leg's drive. The first one also says when it's rough (a town's middle) and which base it's from when the ride had no start. */
+type Leg = { minutes: number; miles: number; about?: true; from?: string };
 type Timing = { legs: Leg[]; tolls: number | null; leave: Date | null; traffic: boolean };
 type RideRow = { id: string; user_id: string; start_place: string; stops: unknown; end_place: string; first_stop_at: string | null };
 
@@ -98,46 +112,73 @@ async function censusPlace(text: string): Promise<[number, number] | null> {
   const c = data?.result?.addressMatches?.[0]?.coordinates;
   return c && Number.isFinite(c.x) && Number.isFinite(c.y) ? [c.x, c.y] : null;
 }
-async function place(text: string) {
-  try { const found = await nycPlace(text); if (found) return found; } catch { /* the next source */ }
-  try { return await censusPlace(text); } catch { return null; }
+/** Where a place is: an airport or a town at once; a street address by the free lookups, else the middle of its town. */
+async function place(text: string): Promise<Spot | null> {
+  if (isUnset(text)) return null;
+  const known = knownSpot(text);
+  if (known) return known;
+  // A fare-sheet place ("Good Samaritan (Suffern NY)") is looked up by its kept address.
+  const { data } = await db.from("fl2_places").select("address").eq("key", text.toLowerCase()).maybeSingle();
+  const words = typeof data?.address === "string" && data.address ? data.address : text;
+  const kept = words === text ? null : knownSpot(words);
+  if (kept) return kept;
+  const town = townOf(words);
+  for (const look of [nycPlace, censusPlace]) {
+    try {
+      const at = await look(words);
+      // A street by the same name in another town isn't the one.
+      if (at && (!town || miles(at[1], at[0], town[1], town[0]) < 15)) return { at, about: false };
+    } catch { /* the next source */ }
+  }
+  return town ? { at: town, about: true } : null;
 }
-async function freeTiming(places: string[], arrive: Date | null): Promise<Timing | { notFound: string }> {
-  const points = await Promise.all(places.map(place));
-  const missing = points.findIndex(point => !point);
-  if (missing >= 0) return { notFound: places[missing] };
-  const coords = (points as [number, number][]).map(p => p[0].toFixed(6) + "," + p[1].toFixed(6)).join(";");
+async function drive(spots: Spot[]): Promise<Leg[]> {
+  const coords = spots.map(({ at }) => at[0].toFixed(6) + "," + at[1].toFixed(6)).join(";");
   const data = await getJson("https://router.project-osrm.org/route/v1/driving/" + coords + "?overview=false");
   const route = data?.routes?.[0];
   if (data?.code !== "Ok" || !route) throw new Error("no route");
-  const legs = route.legs.map((leg: { duration: number; distance: number }) => ({ minutes: Math.round(leg.duration / 60), miles: Math.round(leg.distance / METERS_PER_MILE * 10) / 10 }));
+  return route.legs.map((leg: { duration: number; distance: number }) => ({ minutes: Math.round(leg.duration / 60), miles: Math.round(leg.distance / METERS_PER_MILE * 10) / 10 }));
+}
+/** The leave time needs only the start and the first stop; when a later place isn't found, just that first drive is kept. */
+async function freeTiming(places: string[], arrive: Date | null): Promise<Timing | { notFound: string }> {
+  const spots = await Promise.all(places.map(place));
+  const [start, first] = spots;
+  if (!start || !first) return { notFound: places[start ? 1 : 0] };
+  const whole = spots.every(spot => spot != null);
+  const legs = await drive(whole ? spots as Spot[] : [start, first]);
+  if (start.about || first.about) legs[0].about = true;
   return { legs, tolls: null, leave: arrive ? new Date(arrive.getTime() - legs[0].minutes * 60_000) : null, traffic: false };
 }
 
-/** A driver's ride settings: minutes added before the leave time, how early the alert comes, and landing to curb. */
-async function rideSettings(user: string): Promise<{ buffer: number; lead: number; curb: number }> {
+/** A driver's ride settings: minutes added before the leave time, how early the alert comes, landing to curb, and their own places. */
+async function rideSettings(user: string): Promise<{ buffer: number; lead: number; curb: number; ownPlaces: unknown }> {
   const { data } = await db.from("calc_configs").select("config").eq("user_id", user).maybeSingle();
-  const config = (data?.config ?? {}) as { leaveBufferMinutes?: unknown; alertLeadMinutes?: unknown; curbMinutes?: unknown };
+  const config = (data?.config ?? {}) as { leaveBufferMinutes?: unknown; alertLeadMinutes?: unknown; curbMinutes?: unknown; ownPlaces?: unknown };
   const minutes = (value: unknown, max: number, unset = 0) => (typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : unset);
-  return { buffer: minutes(config.leaveBufferMinutes, 120), lead: minutes(config.alertLeadMinutes, 60), curb: minutes(config.curbMinutes, 120, CURB_MINUTES) };
+  return { buffer: minutes(config.leaveBufferMinutes, 120), lead: minutes(config.alertLeadMinutes, 60), curb: minutes(config.curbMinutes, 120, CURB_MINUTES), ownPlaces: config.ownPlaces };
 }
 
 /** Works out a ride's drive and saves it: on Google with a key (a press of Check traffic), else on free maps. */
 async function timeRide(ride: RideRow, key = ""): Promise<Record<string, unknown>> {
+  const { buffer, ownPlaces } = await rideSettings(ride.user_id);
   const stops = Array.isArray(ride.stops) ? (ride.stops as unknown[]).map(String) : [];
-  const places = [ride.start_place, ...stops, ride.end_place].map(text => String(text).slice(0, 200));
+  // A ride that came in without a start leaves from the driver's own base.
+  const places = [ride.start_place, ...stops, ride.end_place].map((text, index) => knownAddress(String(text).slice(0, 200), ownPlaces, index === 0));
+  const base = isUnset(ride.start_place) && homeAddress(ownPlaces) ? homeName(ownPlaces) : null;
   const arrive = ride.first_stop_at ? new Date(ride.first_stop_at) : null;
   let timing: Timing | { notFound: string } | null = null;
   if (key) {
     // The driver asked for Google: its answer, or a plain failure, never free maps in its place.
+    if (isUnset(places[0])) return { error: "not found" };
     try { timing = await googleTiming(key, places, arrive); } catch { return { error: "not found" }; }
   }
   timing ??= await freeTiming(places, arrive);
   // The leave time comes earlier by the driver's buffer, to park and be there early.
-  const { buffer } = await rideSettings(ride.user_id);
   const leave = "notFound" in timing || !timing.leave ? null : new Date(timing.leave.getTime() - buffer * 60_000);
+  if (!("notFound" in timing) && base) timing.legs[0].from = base;
+  // Not found: no leave time, rather than the one for the places the ride had before a change.
   const saved = "notFound" in timing
-    ? { timed_at: new Date().toISOString() }
+    ? { leave_at: null, legs: null, tolls: null, traffic: false, timed_at: new Date().toISOString() }
     : { leave_at: leave?.toISOString() ?? null, legs: timing.legs, tolls: timing.tolls, traffic: timing.traffic, timed_at: new Date().toISOString(), alerted_at: null };
   await db.from("fl2_rides").update(saved).eq("id", ride.id);
   return "notFound" in timing ? { notFound: timing.notFound } : saved;
@@ -155,7 +196,6 @@ async function keys(): Promise<{ public_key: string; private_key: string }> {
   if (error) throw new Error(error.message);
   return saved;
 }
-
 
 /* ---------- Flights: adsb.lol (ODbL) and the FAA's airport status, both free ---------- */
 const NAS_URL = "https://nasstatus.faa.gov/api/airport-status-information";
@@ -249,17 +289,19 @@ async function readyToPush() {
   vapidSet = true;
 }
 
-/** Sends a notification to each of the driver's phones; a phone that turned alerts off is dropped. */
-async function push(userId: string, payload: string): Promise<number> {
+/** Sends a notification to each of the driver's phones, or only one; a phone that turned alerts off is dropped. */
+async function push(userId: string, payload: string, only?: string): Promise<number> {
   await readyToPush();
   let sent = 0;
-  const { data: subs } = await db.from("fl2_push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
+  const phones = db.from("fl2_push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
+  const { data: subs } = await (only ? phones.eq("endpoint", only) : phones);
   for (const sub of subs ?? []) {
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 600, urgency: "high" });
       sent++;
     } catch (failure) {
-      const status = (failure as { statusCode?: number }).statusCode;
+      const { statusCode: status, body } = failure as { statusCode?: number; body?: string };
+      console.error("push failed", new URL(sub.endpoint).host, status ?? String(failure), String(body ?? "").slice(0, 200));
       if (status === 404 || status === 410) await db.from("fl2_push_subscriptions").delete().eq("endpoint", sub.endpoint);
     }
   }
@@ -290,20 +332,33 @@ async function sendAlerts() {
       body: (stops[0] ?? ride.end_place) + (ride.first_stop_at ? " by " + clock(ride.first_stop_at) : ""),
       url: "/routes", tag: "ride-" + ride.id,
     });
-    sent += await push(ride.user_id, payload);
-    await db.from("fl2_rides").update({ alerted_at: new Date().toISOString() }).eq("id", ride.id);
+    const reached = await push(ride.user_id, payload);
+    sent += reached;
+    // One that reached no phone is tried again each minute while it's still due.
+    if (reached) await db.from("fl2_rides").update({ alerted_at: new Date().toISOString() }).eq("id", ride.id);
   }
   return { due: rides.length, sent };
 }
 
-Deno.serve(async req => {
-  const body = await req.json().catch(() => ({})) as { kind?: string; ride?: string; traffic?: boolean };
+/** The signed-in user a request comes from. */
+async function signedIn(req: Request) {
+  const { data } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer /, ""));
+  return data;
+}
+
+async function answer(req: Request): Promise<Response> {
+  const body = await req.json().catch(() => ({})) as { kind?: string; ride?: string; traffic?: boolean; endpoint?: string };
   if (body.kind === "key") return Response.json({ key: (await keys()).public_key });
+
+  if (body.kind === "on") {
+    const user = await signedIn(req);
+    if (!user?.user) return new Response(null, { status: 401 });
+    return Response.json({ sent: await push(user.user.id, JSON.stringify({ title: "Head-out alerts are on", url: "/routes", tag: "alerts-on" }), String(body.endpoint ?? "-")) });
+  }
 
   if (body.kind === "time") {
     // Only the driver's own ride, by the signed-in user's token.
-    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-    const { data: user } = await db.auth.getUser(token);
+    const user = await signedIn(req);
     if (!user?.user) return new Response(null, { status: 401 });
     const { data: ride } = await db.from("fl2_rides").select(RIDE).eq("id", String(body.ride ?? "")).eq("user_id", user.user.id).maybeSingle();
     if (!ride) return new Response(null, { status: 404 });
@@ -320,8 +375,18 @@ Deno.serve(async req => {
   }
 
   // Rides that came in without the app open (from ChatGPT, say), a few a minute.
-  const { data: untimed } = await db.from("fl2_rides").select(RIDE).eq("status", "upcoming").is("timed_at", null).limit(5);
+  const now = Date.now();
+  const again = "and(leave_at.is.null,timed_at.lt." + new Date(now - LOOK_AGAIN).toISOString() + ",first_stop_at.gt." + new Date(now).toISOString() + ")";
+  const { data: untimed } = await db.from("fl2_rides").select(RIDE).eq("status", "upcoming").or("timed_at.is.null," + again)
+    .order("timed_at", { ascending: true, nullsFirst: true }).limit(5);
   for (const ride of untimed ?? []) { try { await timeRide(ride); } catch { /* next minute */ } }
   const flights = await trackFlights().catch((error: unknown) => ({ flightError: String(error) }));
   return Response.json({ timed: untimed?.length ?? 0, ...flights, ...(await sendAlerts()) });
+}
+
+Deno.serve(async req => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const response = await answer(req);
+  for (const [name, value] of Object.entries(CORS)) response.headers.set(name, value);
+  return response;
 });

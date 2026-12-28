@@ -32,7 +32,13 @@ export const Ride = z.object({
   jobId: z.string().nullable(),
   /** When to leave to reach the first stop on time, worked out from the places. */
   leaveAt: z.string().nullable(),
-  /** Each leg's drive, start to end. */
+  /** The leave time is rough: it goes by the middle of a town. */
+  leaveAbout: z.boolean(),
+  /** The base the leave time counts from, when the ride came in without a start. */
+  leaveFrom: z.string().nullable(),
+  /** The places were looked up, so a ride still without a leave time will get no head-out alert. */
+  timed: z.boolean(),
+  /** Each leg's drive, start to end; null until every place is found. */
   legs: z.array(z.object({ minutes: z.number(), miles: z.number() })).nullable(),
   tolls: z.number().nullable(),
   /** The times count the traffic expected then. */
@@ -47,19 +53,25 @@ export type Ride = z.infer<typeof Ride>;
 
 export type RideInput = Pick<Ride, "rideDate" | "firstStopAt" | "start" | "stops" | "end" | "customer" | "fare" | "flight" | "flightDepartsAt">;
 
-const COLUMNS = "id, ride_date, first_stop_at, start_place, stops, end_place, customer, fare, status, job_id, leave_at, legs, tolls, traffic, flight, flight_departs_at, flight_state";
+const COLUMNS = "id, ride_date, first_stop_at, start_place, stops, end_place, customer, fare, status, job_id, leave_at, legs, tolls, traffic, flight, flight_departs_at, flight_state, timed_at";
 
 type Row = {
   id: string; ride_date: string; first_stop_at: string | null; start_place: string; stops: unknown; end_place: string; customer: string | null; fare: number | null;
   status: string; job_id: string | null; leave_at?: string | null; legs?: unknown; tolls?: number | null; traffic?: boolean;
-  flight?: string | null; flight_departs_at?: string | null; flight_state?: unknown;
+  flight?: string | null; flight_departs_at?: string | null; flight_state?: unknown; timed_at?: string | null;
 };
 
+/** What the ride-alerts function says on the first leg: whether the leave time is rough, and the base it's from. */
+const FirstLeg = z.object({ about: z.boolean().optional().catch(undefined), from: z.string().optional().catch(undefined) }).catch({});
+
 function fromRow(row: Row): Ride | null {
+  const legs = Array.isArray(row.legs) ? row.legs as unknown[] : [];
+  const first = FirstLeg.parse(legs[0]);
+  const places = Array.isArray(row.stops) ? row.stops.length + 1 : 1;
   const ride = Ride.safeParse({
     id: row.id, rideDate: row.ride_date, firstStopAt: row.first_stop_at ?? null, start: row.start_place, stops: row.stops ?? [],
     end: row.end_place, customer: row.customer ?? null, fare: row.fare == null ? null : Number(row.fare), status: row.status ?? "upcoming", jobId: row.job_id ?? null,
-    leaveAt: row.leave_at ?? null, legs: row.legs ?? null, tolls: row.tolls == null ? null : Number(row.tolls), traffic: !!row.traffic,
+    leaveAt: row.leave_at ?? null, leaveAbout: !!first.about, leaveFrom: first.from ?? null, timed: !!row.timed_at, legs: legs.length === places ? legs : null, tolls: row.tolls == null ? null : Number(row.tolls), traffic: !!row.traffic,
     flight: row.flight ?? null, flightDepartsAt: row.flight_departs_at ?? null, flightNow: row.flight_state ?? null,
   });
   return ride.success ? ride.data : null;

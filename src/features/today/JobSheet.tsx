@@ -3,7 +3,7 @@ import { useState } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, DurationField, MoneyField, MoreMenu, Row, Section, Segmented, Sheet, SuggestField, SwitchRow, type MenuItem } from "../../ui";
 import { customerNames, edits, matchingCustomers, savedCustomer, workDay, useLedgerEdit, useSaveSettings, type ExpenseRow, type JobRow, type Ledger, type PaymentRow } from "../ledger";
-import { driveLabel, fetchJobRide, nyTimeLabel, type Ride } from "../rides";
+import { driveLabel, fetchJobRide, leaveLabel, nyTimeLabel, type Ride } from "../rides";
 import { driveGas, jobBreakdown, sourceLabel } from "./breakdown";
 import { clockLabel, dayLabel, driveFacts, driveTitle, hoursLabel } from "./format";
 import { isCarTrip, jobDrives } from "./totals";
@@ -34,7 +34,7 @@ function PlannedRideSheet({ ride, onClose }: { ride: Ride; onClose: () => void }
   return (
     <Sheet open onClose={onClose} title="Planned ride">
       <Section>
-        {ride.leaveAt ? <Row label="Leave" detail={nyTimeLabel(ride.leaveAt)} /> : null}
+        {ride.leaveAt ? <Row label="Leave" detail={leaveLabel(ride)} /> : null}
         {ride.firstStopAt ? <Row label="First stop" detail={nyTimeLabel(ride.firstStopAt)} /> : null}
         {ride.legs?.length ? <Row label="Drive" detail={driveLabel(ride.legs)} /> : null}
         {ride.tolls != null ? <Row label="Tolls" detail={money(ride.tolls)} /> : null}
@@ -125,7 +125,7 @@ export function JobSheet({ job, ledger, userId, pending, onClose, onAction }: {
       </Section>
       {notes || ride ? (
         <Section>
-          {ride ? <Row label="Planned ride" detail={ride.leaveAt ? "Leave " + nyTimeLabel(ride.leaveAt) : undefined} onClick={() => setOpen("ride")} /> : null}
+          {ride ? <Row label="Planned ride" detail={ride.leaveAt ? "Leave " + leaveLabel(ride) : undefined} onClick={() => setOpen("ride")} /> : null}
           {notes ? <Row label="Notes" onClick={() => setOpen("notes")} /> : null}
         </Section>
       ) : null}

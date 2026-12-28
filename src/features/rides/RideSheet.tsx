@@ -5,7 +5,7 @@ import { useGoogleKey } from "../fares";
 import { customerNames, jobEntry, matchingCustomers, savedCustomer, startPlace, useLedger, useOutbox, workDay } from "../ledger";
 import { FlightSheet, type FlightDraft } from "./FlightSheet";
 import type { Ride, RideInput } from "./store";
-import { driveLabel, nyClock, nyDate, nyInstant, nyTimeLabel } from "./time";
+import { driveLabel, leaveLabel, nyClock, nyDate, nyInstant, nyTimeLabel } from "./time";
 import type { useRides } from "./useRides";
 
 type Rides = ReturnType<typeof useRides>;
@@ -129,9 +129,9 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
       <Section>
         <Row label="Flight" detail={flight ? flight.flight + (departsAt ? " · " + nyTimeLabel(departsAt) : "") : "None"} onClick={() => setFlightSheet(true)} />
       </Section>
-      {timed && !changed && (timed.leaveAt || timed.legs || google.usable) ? (
+      {timed && !changed && (timed.leaveAt || timed.legs || (timed.timed && timed.firstStopAt) || google.usable) ? (
         <Section>
-          {timed.leaveAt ? <Row label="Leave" detail={nyTimeLabel(timed.leaveAt)} /> : null}
+          {timed.leaveAt || (timed.timed && timed.firstStopAt) ? <Row label="Leave" detail={leaveLabel(timed) ?? "No leave time"} /> : null}
           {timed.legs ? <Row label="Driving" detail={driveLabel(timed.legs)} /> : null}
           {timed.tolls != null ? <Row label="Tolls" detail={money(timed.tolls)} /> : null}
           {google.usable ? (

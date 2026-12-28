@@ -12,16 +12,17 @@ const CURB_DEFAULT = 20;
 const minutes = (value: number | undefined) => (value ? value + " min" : "None");
 
 /** Rides and runs: head-out alerts and their timing, landing to curb for flights, and what Not delivered offers on a run. */
-export function RidesSheet({ open, onClose, settings, onSave, onProblem }: {
-  open: boolean; onClose: () => void; settings: CalcSettings; onSave: (patch: Patch) => Promise<void>; onProblem: (problem: string | null) => void;
+export function RidesSheet({ open, onClose, settings, onSave }: {
+  open: boolean; onClose: () => void; settings: CalcSettings; onSave: (patch: Patch) => Promise<void>;
 }) {
+  const [alertsProblem, setAlertsProblem] = useState<string | null>(null);
   const [sheet, setSheet] = useState<"timing" | "curb" | "reasons" | null>(null);
   const reasons = settings.failureReasons?.length ? settings.failureReasons : [...REASONS];
   return (
     <>
       <Sheet open={open} onClose={onClose} title="Rides and runs" closeLabel="Back">
-        <Section header="Rides">
-          <AlertsRow onProblem={onProblem} />
+        <Section header="Rides" footer={alertsProblem ? <span role="alert" className="text-red">{alertsProblem}</span> : undefined}>
+          <AlertsRow onProblem={setAlertsProblem} />
           <Row label="Alert early" detail={minutes(settings.alertLeadMinutes)} onClick={() => setSheet("timing")} />
           <Row label="Leave early" detail={minutes(settings.leaveBufferMinutes)} onClick={() => setSheet("timing")} />
         </Section>

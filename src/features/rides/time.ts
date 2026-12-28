@@ -32,6 +32,11 @@ export function nyTimeLabel(iso: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: NY, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
+/** When to leave: "2:10 PM", "~2:10 PM" when a place is known only by its town, "2:10 PM from Home" when the ride has no start. */
+export function leaveLabel(ride: { leaveAt: string | null; leaveAbout: boolean; leaveFrom: string | null }): string | null {
+  return ride.leaveAt ? (ride.leaveAbout ? "~" : "") + nyTimeLabel(ride.leaveAt) + (ride.leaveFrom ? " from " + ride.leaveFrom : "") : null;
+}
+
 /** A drive's total: "1 hr 5 min · 47 mi". */
 export function driveLabel(legs: readonly { minutes: number; miles: number }[]): string {
   const minutes = legs.reduce((sum, leg) => sum + leg.minutes, 0);
