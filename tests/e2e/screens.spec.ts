@@ -1052,7 +1052,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("button", { name: /Calculated\s*Get price/ })).toBeVisible();
       await snap(page, "23b-get-price");
       await page.getByRole("button", { name: /Calculated\s*Get price/ }).click();
-      await expect(page.getByRole("region", { name: "Price" })).toContainText("Calculated · One way");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Base$59.14");
       await snap(page, "23c-got-price");
       found = false;
       await page.goto("/?f=Monsey&t=Williamsburg");
