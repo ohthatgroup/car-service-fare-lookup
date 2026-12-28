@@ -23,7 +23,6 @@ const GROUPS: { header: string; kinds: { kind: AlertKind; label: string }[] }[] 
 ];
 
 const deviceName = (device: { name: string | null; model: string | null }) => device.name ?? device.model ?? "Device";
-const icon = (model: string | null) => (model === "iPad" ? TabletDevice : model === "Mac" || model === "PC" ? ComputerDevice : PhoneDevice);
 const thisOne = (model: string | null) => (model === "iPad" ? "This iPad" : model === "Mac" || model === "PC" ? "This computer" : "This phone");
 
 /** "Used today", "Used Friday", "Used Dec 12". */
@@ -42,11 +41,15 @@ function alertsLabel(device: Device): string {
   return on.length === 1 && on[0] ? on[0].label + " only" : on.length ? on.length + " alerts on" : "No alerts on";
 }
 
+function DeviceIcon({ model }: { model: string | null }) {
+  const className = "size-8.5";
+  return model === "iPad" ? <TabletDevice className={className} /> : model === "Mac" || model === "PC" ? <ComputerDevice className={className} /> : <PhoneDevice className={className} />;
+}
+
 function DeviceCard({ name, model, lines, mine, onOpen }: { name: string; model: string | null; lines: string[]; mine: boolean; onOpen?: () => void }) {
-  const Icon = icon(model);
   const body = (
     <>
-      <span className={"grid h-16 w-13 shrink-0 place-items-center rounded-xl " + (mine ? "bg-tint/10 text-tint" : "bg-fill text-label-2")}><Icon className="size-8.5" /></span>
+      <span className={"grid h-16 w-13 shrink-0 place-items-center rounded-xl " + (mine ? "bg-tint/10 text-tint" : "bg-fill text-label-2")}><DeviceIcon model={model} /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-[1.25rem] leading-tight font-semibold wrap-anywhere">{name}</span>
         {lines.map(line => <span key={line} className="block text-subhead text-label-2 wrap-anywhere">{line}</span>)}
