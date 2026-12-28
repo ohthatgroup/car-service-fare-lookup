@@ -11,22 +11,17 @@ export function TakeHomeBar({ trip }: { trip: CalcResult }) {
       { label: trip.parking > 0 ? "Tolls, parking" : "Tolls", color: "bg-teal", amount: round2(trip.tollsParking + trip.returnTolls) },
     ].filter(part => part.amount > 0).map(part => ({ ...part, shown: "−" + money(part.amount) })),
   ];
-  // Four figures too wide for one row break two and two, never three and one.
-  const rows = parts.length > 3 ? [parts.slice(0, 2), parts.slice(2)] : [parts];
   return (
     <div role="group" aria-label="Take-home">
       <div className="mt-3.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
         {parts.map(part => part.amount > 0 ? <span key={part.label} className={part.color} style={{ flexGrow: part.amount }} /> : null)}
       </div>
-      <dl className="mt-2.5 flex flex-wrap justify-between gap-x-2 gap-y-1.5">
-        {rows.map((row, index) => (
-          <div key={index} className="flex grow justify-between gap-x-2">
-            {row.map(part => (
-              <div key={part.label}>
-                <dt className="flex items-center gap-1 text-footnote text-label-2"><span className={"size-2 shrink-0 rounded-full " + part.color} />{part.label}</dt>
-                <dd className="text-subhead font-semibold tabular-nums">{part.shown}</dd>
-              </div>
-            ))}
+      {/* One row at its full size: figures too wide for the phone scroll sideways, fading at the card's edges. */}
+      <dl className="-mx-5 mt-2.5 flex justify-between gap-x-3.5 overflow-x-auto overscroll-x-contain px-5 whitespace-nowrap [scrollbar-width:none] [mask-image:linear-gradient(to_right,transparent,#000_1.25rem,#000_calc(100%-1.25rem),transparent)]">
+        {parts.map(part => (
+          <div key={part.label} className="shrink-0">
+            <dt className="flex items-center gap-1 text-footnote text-label-2"><span className={"size-2 shrink-0 rounded-full " + part.color} />{part.label}</dt>
+            <dd className="text-subhead font-semibold tabular-nums">{part.shown}</dd>
           </div>
         ))}
       </dl>

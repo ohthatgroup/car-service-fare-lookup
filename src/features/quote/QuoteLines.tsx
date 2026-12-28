@@ -82,15 +82,17 @@ function Line({ label, menu, children, amount, end, quiet = false }: {
   end?: ReactNode;
   quiet?: boolean;
 }) {
-  // A sum (miles × a rate) that's too wide for a narrow phone goes under its label; any other line wraps the label.
+  // In a sum (miles × a rate) the label and what it comes to stay put, and numbers too wide between them scroll sideways.
   const sum = children != null && amount != null;
   return (
-    <div className={"flex min-h-tap items-center gap-1" + (sum ? " flex-wrap" : "")}>
-      <dt className={"text-label-2 " + (sum ? "whitespace-nowrap" : "min-w-0 wrap-anywhere")}>{label}</dt>
-      {menu ? <div className="text-tint">{menu}</div> : null}
-      <dd className="ml-auto flex shrink-0 items-center gap-1 pl-2 tabular-nums">
-        {children}
-        {amount != null ? <span className={"min-w-15 text-right" + (sum ? " ml-2" : "") + (quiet ? " text-label-2" : "")}>{signed(amount)}</span> : null}
+    <div className="flex min-h-tap items-center gap-1">
+      <dt className={"text-label-2 " + (sum ? "shrink-0" : "min-w-0 wrap-anywhere")}>{label}</dt>
+      {menu ? <div className="shrink-0 text-tint">{menu}</div> : null}
+      <dd className={"ml-auto flex items-center gap-1 pl-2 tabular-nums " + (sum ? "min-w-0" : "shrink-0")}>
+        {sum ? (
+          <span className="-mr-1 flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain px-2 whitespace-nowrap [scrollbar-width:none] [&>*]:shrink-0">{children}</span>
+        ) : children}
+        {amount != null ? <span className={"min-w-15 shrink-0 text-right" + (sum ? " ml-2" : "") + (quiet ? " text-label-2" : "")}>{signed(amount)}</span> : null}
       </dd>
       {end}
     </div>

@@ -422,17 +422,23 @@ for (const theme of ["light", "dark"] as const) {
       await expect(price.getByRole("button", { name: /^Calculated/ })).toBeVisible();
       await snap(page, "21g-typing-a-part");
       await price.getByRole("textbox", { name: "Per mile" }).press("Enter");
-      // The narrowest iPhone, with a long trip's bigger figures: every line and figure stays inside the card.
+      // The narrowest iPhone, with a long trip's bigger figures: they keep their size on one row and scroll sideways, and the page doesn't.
       const size = page.viewportSize();
       await page.setViewportSize({ width: 320, height: 800 });
       await price.getByRole("button", { name: /^Miles/ }).click();
       await price.getByRole("textbox", { name: "Miles" }).fill("1467");
       await price.getByRole("textbox", { name: "Miles" }).press("Enter");
       await snap(page, "21h-narrow-long-trip", true);
-      expect(await price.evaluate(card => {
-        const right = card.getBoundingClientRect().right;
-        return [...card.querySelectorAll("dl, dl *")].filter(node => node.getBoundingClientRect().right > right).length;
-      })).toBe(0);
+      const figures = costs.locator("dl");
+      const tops = await figures.locator("dd").evaluateAll(all => all.map(node => Math.round(node.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+      expect(await figures.evaluate(row => row.scrollWidth - row.clientWidth)).toBeGreaterThan(0);
+      await figures.evaluate(row => { row.scrollLeft = row.scrollWidth; });
+      await expect(figures.locator("dd").last()).toBeInViewport({ ratio: 1 });
+      // What each line comes to stays in view, and nothing makes the page itself scroll sideways.
+      await expect(price.getByText("$2,347.20")).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      await snap(page, "21h2-narrow-scrolled");
       if (size) await page.setViewportSize(size);
       await page.getByRole("switch", { name: "Return" }).check();
       await expect(page.getByRole("button", { name: /^Tolls, / })).toBeHidden();
