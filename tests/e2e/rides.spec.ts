@@ -135,24 +135,17 @@ test("alerts are set by device: each has its own kinds, name, test and way off t
   await expect(mine).toContainText("6 alerts on");
   await expect(alerts.getByRole("button", { name: /^iPad/ })).toContainText("Used Friday");
   await expect(alerts.getByRole("button", { name: /^iPad/ })).toContainText("Head out only");
-  await expect(alerts.getByRole("button", { name: "Alert me, When it’s time to leave" })).toBeVisible();
-  await expect(alerts.getByRole("button", { name: "Airport pickup, 20 min after landing" })).toBeVisible();
+  await expect(alerts.getByRole("button", { name: "Alert me, At leave time" })).toBeVisible();
+  await expect(alerts.getByRole("button", { name: "Airport, 20 min after landing" })).toBeVisible();
   // Using the app noted it as used now, and signed nothing up.
   await expect.poll(() => row("https://push.test/phone")?.model).toBe("iPhone");
   expect(ledger.writes.filter(write => write.table === "fl2_push_subscriptions" && write.method === "POST")).toHaveLength(0);
-  await landed(alerts);
-  await page.screenshot(review("98a-alerts"));
 
   // One kind off on this phone leaves the iPad as it was.
   await mine.click();
   const sheet = page.getByRole("dialog", { name: "iPhone", exact: true });
   await expect(sheet.getByRole("switch", { name: "Alerts" })).toBeChecked();
   await expect(sheet.getByRole("switch", { name: "Not paid" })).not.toBeChecked();
-  await landed(sheet);
-  await page.screenshot(review("98b-alerts-phone"));
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.screenshot({ ...review("98b-alerts-phone"), path: "test-results/screens/review/dark-98b-alerts-phone.jpg" });
-  await page.emulateMedia({ colorScheme: "light" });
   await sheet.getByRole("switch", { name: "Took off" }).click();
   await expect.poll(() => row("https://push.test/phone")?.alerts).toEqual({ flightAir: false });
   await sheet.getByRole("switch", { name: "Not paid" }).click();
@@ -183,7 +176,7 @@ test("alerts are set by device: each has its own kinds, name, test and way off t
   // Timing, for every ride: one already planned leaves by the new time too.
   await choose(alerts, "Alert me", "10 min before leaving");
   await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs" && JSON.stringify(write.row).includes("\"alertLeadMinutes\":10"))).toBe(true);
-  await choose(alerts, "Airport pickup", "30 min after landing");
+  await choose(alerts, "Airport", "30 min after landing");
   await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs" && JSON.stringify(write.row).includes("\"curbMinutes\":30"))).toBe(true);
   await choose(alerts, "Arrive", "15 min early");
   await expect(alerts.getByRole("button", { name: "Arrive, 15 min early" })).toBeVisible();
@@ -206,15 +199,102 @@ test("a ride has its own alert, or none", async ({ page }) => {
   await page.getByRole("button", { name: /Home → Newark Airport/ }).click();
   const sheet = page.getByRole("dialog", { name: "Ride" });
   // As Settings has it, until it's changed.
-  await sheet.getByRole("button", { name: "Alert, When it’s time to leave" }).click();
-  await landed(sheet);
-  await page.screenshot(review("98c-ride-alert"));
+  await sheet.getByRole("button", { name: "Alert, At leave time" }).click();
   await page.getByRole("menuitemradio", { name: "15 min before leaving" }).click();
   await expect(sheet.getByRole("button", { name: "Alert, 15 min before leaving" })).toBeVisible();
   expect(ledger.writes.filter(write => write.table === "fl2_rides").at(-1)?.row).toEqual({ alert_minutes: 15, alerted_at: null });
   await choose(sheet, "Alert", "Off");
   await expect(sheet.getByRole("button", { name: "Alert, Off" })).toBeVisible();
   expect(ledger.writes.filter(write => write.table === "fl2_rides").at(-1)?.row).toEqual({ alert_minutes: -1 });
+});
+
+/** The texts in a sheet's rows that run onto a second line. The test browser's letters are wider than an iPhone's. */
+const broken = (sheet: Locator) => sheet.evaluate(element => {
+  const found: string[] = [];
+  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode;
+    if (!text.textContent?.trim() || text.parentElement?.closest("[popover]:not(:popover-open)")) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    if (new Set([...range.getClientRects()].map(box => Math.round(box.top))).size > 1) found.push(text.textContent);
+  }
+  return found;
+});
+
+test.describe("alerts, line by line", () => {
+  test.use({ glass: true });
+  test("no name or value on an alerts screen breaks onto a second line", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.clock.setFixedTime(new Date("2026-12-28T17:30:00Z"));
+    const ledger = emptyLedger();
+    ledger.tables.fl2_push_subscriptions = [device("https://push.test/phone"), device("https://push.test/ipad", { model: "iPad", seen_at: "2026-12-25T15:00:00Z" })];
+    ledger.tables.fl2_rides = [{
+      id: "r1", ride_date: "2027-01-05", first_stop_at: "2027-01-05T14:00:00Z", start_place: "Home", stops: ["Crown Heights, Brooklyn"], end_place: "Newark Airport", customer: null, fare: 120,
+      status: "upcoming", job_id: null, leave_at: "2027-01-05T13:20:00Z", legs: [{ minutes: 30, miles: 6 }, { minutes: 45, miles: 18 }], tolls: null, traffic: false, timed_at: "2026-12-28T17:00:00Z", alerted_at: null,
+    }];
+    await mockDatabase(page, new Map(), ledger);
+    await signInAsOwner(page);
+    await phone(page, { signedUp: "https://push.test/phone" });
+    await alertSender(page, () => 1);
+    const frosted = (sheet: Locator) => expect(sheet.locator(".sheet-glass")).toHaveAttribute("data-glass-ready", /.*/, { timeout: 20_000 });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Alerts" }).click();
+    const alerts = page.getByRole("dialog", { name: "Alerts" });
+    await expect(alerts.getByRole("button", { name: /This phone/ })).toBeVisible();
+    // The first glass a browser draws takes CI seconds, and holds the slide up meanwhile.
+    await frosted(alerts);
+    await landed(alerts);
+    await page.screenshot(review("98a-alerts"));
+    const size = page.viewportSize() ?? { width: 393, height: 659 };
+    /** One line a row: a row on two lines is taller than one of 44 pt. */
+    const tall = () => alerts.getByRole("button", { name: /^(Alert me|Arrive|Airport), / }).evaluateAll(rows => rows.filter(row => row.getBoundingClientRect().height > 46).map(row => row.textContent));
+    for (const [lead, arrive, curb] of [["At leave time", "On time", "20 min after landing"], ["60 min before leaving", "60 min early", "60 min after landing"], ["30 min before leaving", "45 min early", "45 min after landing"]] as const) {
+      if (lead !== "At leave time") {
+        await choose(alerts, "Alert me", lead);
+        await choose(alerts, "Arrive", arrive);
+        await choose(alerts, "Airport", curb);
+      }
+      await expect(alerts.getByRole("button", { name: "Airport, " + curb })).toBeVisible();
+      for (const width of [size.width, 375, 320]) {
+        await page.setViewportSize({ width, height: size.height });
+        expect(await broken(alerts), lead + " at " + width).toEqual([]);
+        if (width >= 375) expect(await tall(), lead + " at " + width).toEqual([]);
+      }
+      await page.setViewportSize(size);
+    }
+    await alerts.getByRole("button", { name: /This phone/ }).click();
+    const sheet = page.getByRole("dialog", { name: "iPhone", exact: true });
+    await landed(sheet);
+    await frosted(sheet);
+    await page.screenshot(review("98b-alerts-phone"));
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: size.height });
+      expect(await broken(sheet), "iPhone at " + width).toEqual([]);
+    }
+    await page.setViewportSize(size);
+
+    await page.goto("/routes");
+    await page.getByRole("button", { name: /Home → Newark Airport/ }).click();
+    const ride = page.getByRole("dialog", { name: "Ride" });
+    await landed(ride);
+    await frosted(ride);
+    await ride.getByRole("button", { name: /^Alert, / }).click();
+    const menu = page.getByRole("menu", { name: "Alert" });
+    await expect(menu).toBeVisible();
+    await landed(menu);
+    await page.screenshot(review("98c-ride-alert"));
+    await page.keyboard.press("Escape");
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: size.height });
+      const row = ride.getByRole("button", { name: /^Alert, / });
+      await row.click();
+      expect(await broken(menu), "Alert's choices at " + width).toEqual([]);
+      await page.getByRole("menuitemradio", { name: width === 375 ? "30 min before leaving" : "15 min before leaving" }).click();
+      await expect(row).toContainText("before leaving");
+      expect(await broken(row), "Alert at " + width).toEqual([]);
+    }
+  });
 });
 
 test("an airport pickup carries its flight, and Routes shows where the flight stands", async ({ page }) => {

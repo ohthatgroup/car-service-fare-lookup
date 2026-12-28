@@ -129,10 +129,13 @@ export function PickerRow<T extends string>({ label, value, options, onChange, t
   return (
     <>
       <button type="button" popoverTarget={id} onClick={place} aria-label={label + ", " + current} aria-haspopup="menu"
-        className="flex min-h-tap w-full items-center gap-3 px-4 text-left active:bg-fill">
-        <span className="min-w-0 flex-1">{label}</span>
-        <span aria-live="polite" className={"text-right " + (tint ? "text-tint" : "text-label-2")}>{current}</span>
-        <ChevronDown className={"w-3 shrink-0 " + (tint ? "text-tint" : "text-label-3")} />
+        className="flex min-h-tap w-full flex-wrap items-center gap-x-3 px-4 py-2 text-left active:bg-fill">
+        {/* Neither the name nor the value breaks: where both don't fit side by side, the value goes under the name whole. */}
+        <span className="min-w-0 flex-auto">{label}</span>
+        <span className="ml-auto flex min-w-0 items-center gap-2">
+          <span aria-live="polite" className={"min-w-0 text-right " + (tint ? "text-tint" : "text-label-2")}>{current}</span>
+          <ChevronDown className={"w-3 shrink-0 " + (tint ? "text-tint" : "text-label-3")} />
+        </span>
       </button>
       <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-below menu-material w-max min-w-56">
         {options.map((option, index) => (

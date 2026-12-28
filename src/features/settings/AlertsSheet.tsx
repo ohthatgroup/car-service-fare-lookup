@@ -18,7 +18,7 @@ const GROUPS: { header: string; kinds: { kind: AlertKind; label: string }[] }[] 
   { header: "Rides", kinds: [{ kind: "headOut", label: "Head out" }, { kind: "noLeave", label: "No leave time" }, { kind: "notPaid", label: "Not paid" }] },
   { header: "Flights", kinds: [
     { kind: "flightLate", label: "Late taking off" }, { kind: "flightAir", label: "Took off" },
-    { kind: "flightTime", label: "Landing time changed" }, { kind: "flightLanded", label: "Landed" },
+    { kind: "flightTime", label: "New landing time" }, { kind: "flightLanded", label: "Landed" },
   ] },
 ];
 
@@ -97,7 +97,7 @@ export function AlertsSheet({ open, onClose, settings, onSave }: {
           {/* Rides already planned leave by the new time too. */}
           <PickerRow tint label="Arrive" value={String(arrive)} options={minuteOptions(ARRIVE_CHOICES, [arrive], arriveLabel)}
             onChange={value => save({ leaveBufferMinutes: Number(value) }, () => moveLeaveTimes(arrive - Number(value)))} />
-          <PickerRow tint label="Airport pickup" value={String(curb)} options={minuteOptions(CURB_CHOICES, [curb], curbLabel)} onChange={value => save({ curbMinutes: Number(value) })} />
+          <PickerRow tint label="Airport" value={String(curb)} options={minuteOptions(CURB_CHOICES, [curb], curbLabel)} onChange={value => save({ curbMinutes: Number(value) })} />
         </Section>
       </Sheet>
       {shown === "mine" || device ? <DeviceSheet key={shown} device={device} model={model} actions={actions} onClose={() => setShown(null)} /> : null}
@@ -172,7 +172,7 @@ function NameSheet({ device, onClose, onSave }: { device: Device; onClose: () =>
     <Sheet open onClose={onClose} title="Name" trailing={<button type="button" onClick={done} className="min-h-tap px-2 font-semibold text-tint">Done</button>}>
       <Section footer={problem ?? undefined}>
         <div className="flex min-h-tap items-center px-4 py-2">
-          <WrapInput aria-label="Name" value={name} maxLength={40} placeholder={device.model ?? "Device"} onChange={setName} className="w-full" />
+          <WrapInput aria-label="Name" value={name} maxLength={20} placeholder={device.model ?? "Device"} onChange={setName} className="w-full" />
         </div>
       </Section>
     </Sheet>

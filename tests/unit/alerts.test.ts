@@ -30,7 +30,7 @@ describe("a ride's own alert", () => {
   });
   it("offers the minutes in use even when they aren't a usual choice", () => {
     expect(minuteOptions(LEAD_CHOICES, [7], leadLabel).map(option => option.value)).toEqual(["0", "5", "7", "10", "15", "30", "60"]);
-    expect(minuteOptions([-1, 0, 5], [5, 0], leadLabel).map(option => option.label)).toEqual(["Off", "When it’s time to leave", "5 min before leaving"]);
+    expect(minuteOptions([-1, 0, 5], [5, 0], leadLabel).map(option => option.label)).toEqual(["Off", "At leave time", "5 min before leaving"]);
     expect(minuteOptions(ARRIVE_CHOICES, [0], arriveLabel)[0]?.label).toBe("On time");
   });
 });
