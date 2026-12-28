@@ -242,8 +242,9 @@ test.describe("alerts, line by line", () => {
     await page.getByRole("button", { name: "Alerts" }).click();
     const alerts = page.getByRole("dialog", { name: "Alerts" });
     await expect(alerts.getByRole("button", { name: /This phone/ })).toBeVisible();
-    await landed(alerts);
+    // The first glass a browser draws takes CI seconds, and holds the slide up meanwhile.
     await frosted(alerts);
+    await landed(alerts);
     await page.screenshot(review("98a-alerts"));
     const size = page.viewportSize() ?? { width: 393, height: 659 };
     /** One line a row: a row on two lines is taller than one of 44 pt. */
