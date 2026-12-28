@@ -4,11 +4,13 @@
 //  - {"kind":"time","ride":id}, signed in: works out the driver's own ride now, on free maps, and saves it.
 //  - {"kind":"time","ride":id,"traffic":true}, signed in: the driver pressed Check traffic: Google Routes, on their
 //    own Google key, counts the traffic expected at that hour and gives the tolls (E-ZPass).
-//  - {"kind":"on","endpoint":url}, signed in: a phone just signed up; sends it one alert, so a phone that says on is
-//    one that alerts reach.
+//  - {"kind":"on","endpoint":url}, signed in: a device just signed up; sends it one alert, so a device that says on is
+//    one that alerts reach. {"kind":"test","endpoint":url} sends one of the driver's devices a test alert.
 //  - Anything else, once a minute from pg_cron: works out rides not yet worked out (from ChatGPT, say), on free
 //    maps, and looks again at rides still without a leave time; follows the flights of airport pickups (see
-//    flight.ts); then sends "Head out now" for each ride whose leave time has come, once.
+//    flight.ts); sends "Head out now" for each ride whose leave time has come, once; says so once when a ride has no
+//    leave time; and in the morning says what the day before still owes.
+// Each device gets only the kinds of alert switched on for it (kinds.ts).
 // The app calls this from the browser, so every answer carries the CORS headers; without them the phone gets the
 // answer and Safari throws it away.
 // Free maps: airports and towns are known here (places.ts), NYC GeoSearch / the Census find street addresses, and
@@ -21,6 +23,7 @@ import {
   CURB_MINUTES, arrivalStrip, callSign, departureStrip, dueForCheck, flightLeave, inWindow, miles, nextState, notices, parseNas, rideAirport,
   type Airport, type FlightState, type Nas, type Sighting,
 } from "./flight.ts";
+import { dayBefore, FLIGHT_KINDS, newYork, NOT_PAID_HOUR, notPaidNotice, RIDE_ALERT_OFF, rideLead, wants, type AlertKind } from "./kinds.ts";
 import { homeAddress, homeName, isUnset, knownAddress, knownSpot, townOf, type Spot } from "./places.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
@@ -179,7 +182,7 @@ async function timeRide(ride: RideRow, key = ""): Promise<Record<string, unknown
   // Not found: no leave time, rather than the one for the places the ride had before a change.
   const saved = "notFound" in timing
     ? { leave_at: null, legs: null, tolls: null, traffic: false, timed_at: new Date().toISOString() }
-    : { leave_at: leave?.toISOString() ?? null, legs: timing.legs, tolls: timing.tolls, traffic: timing.traffic, timed_at: new Date().toISOString(), alerted_at: null };
+    : { leave_at: leave?.toISOString() ?? null, legs: timing.legs, tolls: timing.tolls, traffic: timing.traffic, timed_at: new Date().toISOString(), alerted_at: null, no_leave_told_at: null };
   await db.from("fl2_rides").update(saved).eq("id", ride.id);
   return "notFound" in timing ? { notFound: timing.notFound } : saved;
 }
@@ -273,12 +276,14 @@ async function trackFlights() {
     update.flight_state = told.state;
     await db.from("fl2_rides").update(update).eq("id", ride.id);
     for (const notice of told.notices) {
-      await push(ride.user_id, JSON.stringify({ title: notice.title, body: notice.body, url: "/routes", tag: "flight-" + ride.id }));
+      const kind = FLIGHT_KINDS[notice.key];
+      if (kind) await push(ride.user_id, { title: notice.title, body: notice.body, tag: "flight-" + ride.id }, { kind });
     }
   }
   return { flights: checked };
 }
 
+const day = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
 const clock = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 let vapidSet = false;
@@ -289,13 +294,17 @@ async function readyToPush() {
   vapidSet = true;
 }
 
-/** Sends a notification to each of the driver's phones, or only one; a phone that turned alerts off is dropped. */
-async function push(userId: string, payload: string, only?: string): Promise<number> {
+type Alert = { title: string; body?: string; url?: string; tag: string };
+
+/** Sends an alert to the driver's devices that want its kind, or to one device whatever its switches say; one that turned notifications off is dropped. */
+async function push(userId: string, alert: Alert, to: { kind: AlertKind } | { endpoint: string }): Promise<number> {
   await readyToPush();
+  const payload = JSON.stringify({ url: "/routes", ...alert });
   let sent = 0;
-  const phones = db.from("fl2_push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", userId);
-  const { data: subs } = await (only ? phones.eq("endpoint", only) : phones);
+  const devices = db.from("fl2_push_subscriptions").select("endpoint, p256dh, auth, alerts_on, alerts").eq("user_id", userId);
+  const { data: subs } = await ("endpoint" in to ? devices.eq("endpoint", to.endpoint) : devices);
   for (const sub of subs ?? []) {
+    if ("kind" in to && !wants(sub, to.kind)) continue;
     try {
       await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 600, urgency: "high" });
       sent++;
@@ -309,35 +318,78 @@ async function push(userId: string, payload: string, only?: string): Promise<num
 }
 
 async function sendAlerts() {
-  await readyToPush();
   const now = Date.now();
-  // Due now (the driver's lead minutes before the leave time), or come due in the last ten minutes (a late minute
-  // still gets its alert), and not yet sent. Rides up to an hour off are read, since a lead can be up to an hour.
-  const { data: upcoming } = await db.from("fl2_rides").select("id, user_id, leave_at, first_stop_at, stops, end_place")
+  // Due now (the lead minutes before the leave time), or come due in the last ten minutes (a late minute still gets its
+  // alert), and not yet sent. Rides up to an hour off are read, since a lead can be up to an hour.
+  const { data: upcoming } = await db.from("fl2_rides").select("id, user_id, leave_at, first_stop_at, stops, end_place, alert_minutes")
     .eq("status", "upcoming").is("alerted_at", null)
     .lte("leave_at", new Date(now + 60 * 60_000 + 30_000).toISOString()).gte("leave_at", new Date(now - 10 * 60_000).toISOString());
   const leads = new Map<string, number>();
-  const rides = [];
+  let due = 0;
+  let sent = 0;
   for (const ride of upcoming ?? []) {
     if (!leads.has(ride.user_id)) leads.set(ride.user_id, (await rideSettings(ride.user_id)).lead);
-    const due = Date.parse(ride.leave_at) - (leads.get(ride.user_id) ?? 0) * 60_000;
-    if (due <= now + 30_000 && due >= now - 10 * 60_000) rides.push(ride);
-  }
-  let sent = 0;
-  for (const ride of rides) {
+    const lead = rideLead(ride.alert_minutes, leads.get(ride.user_id) ?? 0);
+    if (lead == null) continue;
+    const at = Date.parse(ride.leave_at) - lead * 60_000;
+    if (at > now + 30_000 || at < now - 10 * 60_000) continue;
+    due++;
     const stops = Array.isArray(ride.stops) ? ride.stops as string[] : [];
-    const lead = leads.get(ride.user_id) ?? 0;
-    const payload = JSON.stringify({
+    const reached = await push(ride.user_id, {
       title: lead ? "Head out in " + lead + " min" : "Head out now",
-      body: (stops[0] ?? ride.end_place) + (ride.first_stop_at ? " by " + clock(ride.first_stop_at) : ""),
-      url: "/routes", tag: "ride-" + ride.id,
-    });
-    const reached = await push(ride.user_id, payload);
+      body: (stops[0] ?? ride.end_place) + (ride.first_stop_at ? " by " + clock(ride.first_stop_at) : ""), tag: "ride-" + ride.id,
+    }, { kind: "headOut" });
     sent += reached;
-    // One that reached no phone is tried again each minute while it's still due.
+    // One that reached no device is tried again each minute while it's still due.
     if (reached) await db.from("fl2_rides").update({ alerted_at: new Date().toISOString() }).eq("id", ride.id);
   }
-  return { due: rides.length, sent };
+  return { due, sent };
+}
+
+/** Tells the driver once about a ride to come that has no leave time, since no head-out alert will come for it. */
+async function sendNoLeave() {
+  const now = Date.now();
+  // A couple of minutes after it was looked up, so a ride still being entered isn't told.
+  const { data: rides } = await db.from("fl2_rides").select("id, user_id, first_stop_at, stops, end_place, alert_minutes")
+    .eq("status", "upcoming").is("leave_at", null).is("no_leave_told_at", null)
+    .lt("timed_at", new Date(now - 2 * 60_000).toISOString()).gt("first_stop_at", new Date(now).toISOString()).limit(20);
+  let told = 0;
+  for (const ride of rides ?? []) {
+    if (ride.alert_minutes === RIDE_ALERT_OFF) continue;
+    const stops = Array.isArray(ride.stops) ? ride.stops as string[] : [];
+    const reached = await push(ride.user_id, {
+      title: "No leave time", body: (stops[0] ?? ride.end_place) + " · " + day(ride.first_stop_at) + " " + clock(ride.first_stop_at), tag: "ride-" + ride.id,
+    }, { kind: "noLeave" });
+    if (reached) {
+      told++;
+      await db.from("fl2_rides").update({ no_leave_told_at: new Date().toISOString() }).eq("id", ride.id);
+    }
+  }
+  return { noLeave: told };
+}
+
+/** In the morning, tells each device that wants it what the day before still owes, once a day. */
+async function sendNotPaid() {
+  const { date, hour } = newYork(Date.now());
+  if (hour !== NOT_PAID_HOUR) return {};
+  const { data } = await db.from("fl2_push_subscriptions").select("endpoint, user_id, alerts_on, alerts").or("not_paid_on.is.null,not_paid_on.lt." + date);
+  const devices = (data ?? []).filter(device => wants(device, "notPaid"));
+  let told = 0;
+  for (const user of new Set(devices.map(device => device.user_id as string))) {
+    const { data: jobs } = await db.from("fl2_jobs").select("id, fare, customer, pickup, destination").eq("user_id", user).eq("status", "completed").eq("business_date", dayBefore(date));
+    if (!jobs?.length) continue;
+    const { data: payments, error } = await db.from("fl2_payments").select("job_id, amount").eq("user_id", user).in("job_id", jobs.map(job => job.id));
+    // Without the payments every ride would read as not paid; the next minute asks again.
+    if (error) continue;
+    const notice = notPaidNotice(jobs, payments);
+    if (!notice) continue;
+    for (const device of devices.filter(item => item.user_id === user)) {
+      if (!await push(user, { ...notice, url: "/dashboard", tag: "not-paid-" + date }, { endpoint: device.endpoint })) continue;
+      told++;
+      await db.from("fl2_push_subscriptions").update({ not_paid_on: date }).eq("endpoint", device.endpoint);
+    }
+  }
+  return { notPaid: told };
 }
 
 /** The signed-in user a request comes from. */
@@ -350,10 +402,10 @@ async function answer(req: Request): Promise<Response> {
   const body = await req.json().catch(() => ({})) as { kind?: string; ride?: string; traffic?: boolean; endpoint?: string };
   if (body.kind === "key") return Response.json({ key: (await keys()).public_key });
 
-  if (body.kind === "on") {
+  if (body.kind === "on" || body.kind === "test") {
     const user = await signedIn(req);
     if (!user?.user) return new Response(null, { status: 401 });
-    return Response.json({ sent: await push(user.user.id, JSON.stringify({ title: "Head-out alerts are on", url: "/routes", tag: "alerts-on" }), String(body.endpoint ?? "-")) });
+    return Response.json({ sent: await push(user.user.id, body.kind === "on" ? { title: "Alerts are on", tag: "alerts-on" } : { title: "Test alert", tag: "alerts-test" }, { endpoint: String(body.endpoint ?? "-") }) });
   }
 
   if (body.kind === "time") {
@@ -381,7 +433,11 @@ async function answer(req: Request): Promise<Response> {
     .order("timed_at", { ascending: true, nullsFirst: true }).limit(5);
   for (const ride of untimed ?? []) { try { await timeRide(ride); } catch { /* next minute */ } }
   const flights = await trackFlights().catch((error: unknown) => ({ flightError: String(error) }));
-  return Response.json({ timed: untimed?.length ?? 0, ...flights, ...(await sendAlerts()) });
+  const heads = await sendAlerts();
+  // The two below never hold back a head-out alert.
+  const noLeave = await sendNoLeave().catch((error: unknown) => ({ noLeaveError: String(error) }));
+  const notPaid = await sendNotPaid().catch((error: unknown) => ({ notPaidError: String(error) }));
+  return Response.json({ timed: untimed?.length ?? 0, ...flights, ...heads, ...noLeave, ...notPaid });
 }
 
 Deno.serve(async req => {

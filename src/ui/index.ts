@@ -9,6 +9,6 @@ export { cleanMoney, cleanNumber, DurationField, joinMinutes, MoneyField, Number
 export { LiquidLens } from "./LiquidLens";
 export { GlassSwitch } from "./GlassSwitch";
 export * from "./icons";
-export { AddMenuRow, MoreMenu, PullDown, type MenuItem } from "./MoreMenu";
+export { AddMenuRow, MoreMenu, PickerRow, PullDown, type MenuItem } from "./MoreMenu";
 export { Wordmark } from "./Wordmark";
 export { Glass, GlassSelection } from "./Glass";

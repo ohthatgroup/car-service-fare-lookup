@@ -26,6 +26,10 @@ export function OwnerTabBar() {
   useEffect(() => {
     document.documentElement.style.setProperty("--tab-bar", shown ? "4.5rem" : "0px");
   }, [shown]);
+  // Settings > Alerts shows when each device was last used.
+  useEffect(() => {
+    if (isOwner) void import("../features/rides").then(rides => rides.markSeen()).catch(() => undefined);
+  }, [isOwner]);
   if (!shown) return null;
   return (
     <nav aria-label="Sections" className="pointer-events-none fixed [[data-full-screen]_&]:hidden inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">

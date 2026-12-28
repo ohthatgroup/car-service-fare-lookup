@@ -48,17 +48,19 @@ export const Ride = z.object({
   /** When the flight is due out. */
   flightDepartsAt: z.string().nullable(),
   flightNow: Flight,
+  /** This ride's own head-out alert, in minutes before leaving; -1 for none, null as Settings has it. */
+  alertMinutes: z.number().nullable(),
 });
 export type Ride = z.infer<typeof Ride>;
 
 export type RideInput = Pick<Ride, "rideDate" | "firstStopAt" | "start" | "stops" | "end" | "customer" | "fare" | "flight" | "flightDepartsAt">;
 
-const COLUMNS = "id, ride_date, first_stop_at, start_place, stops, end_place, customer, fare, status, job_id, leave_at, legs, tolls, traffic, flight, flight_departs_at, flight_state, timed_at";
+const COLUMNS = "id, ride_date, first_stop_at, start_place, stops, end_place, customer, fare, status, job_id, leave_at, legs, tolls, traffic, flight, flight_departs_at, flight_state, timed_at, alert_minutes";
 
 type Row = {
   id: string; ride_date: string; first_stop_at: string | null; start_place: string; stops: unknown; end_place: string; customer: string | null; fare: number | null;
   status: string; job_id: string | null; leave_at?: string | null; legs?: unknown; tolls?: number | null; traffic?: boolean;
-  flight?: string | null; flight_departs_at?: string | null; flight_state?: unknown; timed_at?: string | null;
+  flight?: string | null; flight_departs_at?: string | null; flight_state?: unknown; timed_at?: string | null; alert_minutes?: number | null;
 };
 
 /** What the ride-alerts function says on the first leg: whether the leave time is rough, and the base it's from. */
@@ -72,7 +74,7 @@ function fromRow(row: Row): Ride | null {
     id: row.id, rideDate: row.ride_date, firstStopAt: row.first_stop_at ?? null, start: row.start_place, stops: row.stops ?? [],
     end: row.end_place, customer: row.customer ?? null, fare: row.fare == null ? null : Number(row.fare), status: row.status ?? "upcoming", jobId: row.job_id ?? null,
     leaveAt: row.leave_at ?? null, leaveAbout: !!first.about, leaveFrom: first.from ?? null, timed: !!row.timed_at, legs: legs.length === places ? legs : null, tolls: row.tolls == null ? null : Number(row.tolls), traffic: !!row.traffic,
-    flight: row.flight ?? null, flightDepartsAt: row.flight_departs_at ?? null, flightNow: row.flight_state ?? null,
+    flight: row.flight ?? null, flightDepartsAt: row.flight_departs_at ?? null, flightNow: row.flight_state ?? null, alertMinutes: row.alert_minutes ?? null,
   });
   return ride.success ? ride.data : null;
 }
@@ -126,4 +128,22 @@ export async function changeRide(id: string, ride: RideInput): Promise<void> {
 export async function closeRide(id: string, close: { status: "done"; jobId: string } | { status: "cancelled" }): Promise<void> {
   const { error } = await supabase.from("fl2_rides").update(close.status === "done" ? { status: "done", job_id: close.jobId } : { status: "cancelled" }).eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+/** Gives a ride its own head-out alert, or none. One still to come is sent even when an earlier one already went out. */
+export async function setRideAlert(ride: Pick<Ride, "id" | "leaveAt">, minutes: number): Promise<void> {
+  const ahead = minutes >= 0 && ride.leaveAt != null && Date.parse(ride.leaveAt) - minutes * 60_000 > Date.now();
+  const { error } = await supabase.from("fl2_rides").update({ alert_minutes: minutes, ...(ahead ? { alerted_at: null } : {}) }).eq("id", ride.id);
+  if (error) throw new Error("Couldn’t save the alert.");
+}
+
+/** Moves the leave times of rides still to head out for by this many minutes, when Settings > Alerts > Arrive changes. */
+export async function moveLeaveTimes(minutes: number): Promise<void> {
+  const { data, error } = await supabase.from("fl2_rides").select("id, leave_at").eq("status", "upcoming").is("alerted_at", null).gt("leave_at", new Date().toISOString());
+  if (error) throw new Error("Couldn’t move the rides already planned.");
+  for (const ride of data) {
+    if (!ride.leave_at) continue;
+    const { error: failed } = await supabase.from("fl2_rides").update({ leave_at: new Date(Date.parse(ride.leave_at) + minutes * 60_000).toISOString() }).eq("id", ride.id);
+    if (failed) throw new Error("Couldn’t move the rides already planned.");
+  }
 }

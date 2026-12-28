@@ -575,24 +575,42 @@ export type Database = {
       }
       fl2_push_subscriptions: {
         Row: {
+          alerts: NonNullable<Json>
+          alerts_on: boolean
           auth: string
           created_at: string
           endpoint: string
+          model: string | null
+          name: string | null
+          not_paid_on: string | null
           p256dh: string
+          seen_at: string
           user_id: string
         }
         Insert: {
+          alerts?: NonNullable<Json>
+          alerts_on?: boolean
           auth: string
           created_at?: string
           endpoint: string
+          model?: string | null
+          name?: string | null
+          not_paid_on?: string | null
           p256dh: string
+          seen_at?: string
           user_id?: string
         }
         Update: {
+          alerts?: NonNullable<Json>
+          alerts_on?: boolean
           auth?: string
           created_at?: string
           endpoint?: string
+          model?: string | null
+          name?: string | null
+          not_paid_on?: string | null
           p256dh?: string
+          seen_at?: string
           user_id?: string
         }
         Relationships: []
@@ -722,6 +740,7 @@ export type Database = {
       }
       fl2_rides: {
         Row: {
+          alert_minutes: number | null
           alerted_at: string | null
           created_at: string
           customer: string | null
@@ -736,6 +755,7 @@ export type Database = {
           job_id: string | null
           leave_at: string | null
           legs: Json | null
+          no_leave_told_at: string | null
           ride_date: string
           source: string
           source_key: string | null
@@ -748,6 +768,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          alert_minutes?: number | null
           alerted_at?: string | null
           created_at?: string
           customer?: string | null
@@ -762,6 +783,7 @@ export type Database = {
           job_id?: string | null
           leave_at?: string | null
           legs?: Json | null
+          no_leave_told_at?: string | null
           ride_date: string
           source?: string
           source_key?: string | null
@@ -774,6 +796,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          alert_minutes?: number | null
           alerted_at?: string | null
           created_at?: string
           customer?: string | null
@@ -788,6 +811,7 @@ export type Database = {
           job_id?: string | null
           leave_at?: string | null
           legs?: Json | null
+          no_leave_told_at?: string | null
           ride_date?: string
           source?: string
           source_key?: string | null

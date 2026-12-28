@@ -1,4 +1,5 @@
-import { emptyLedger, expect, mockDatabase, signInAsOwner, test } from "./fixtures";
+import type { Locator, Page } from "@playwright/test";
+import { choose, emptyLedger, expect, mockDatabase, signInAsOwner, test } from "./fixtures";
 
 /** A small JPEG that CI prints for review, like the screen walk's. */
 const review = (name: string) => ({ path: `test-results/screens/review/light-${name}.jpg`, type: "jpeg" as const, quality: 80, scale: "css" as const });
@@ -71,23 +72,149 @@ test("Dashboard opens on the period chosen in Settings", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Period, / })).toContainText(/week/i);
 });
 
-test("Landing to curb is set under Flights in Rides and runs", async ({ page }) => {
+/** A sheet has finished sliding up before its picture. */
+const landed = (sheet: Locator) => expect.poll(() => sheet.evaluate(element => element.getAnimations().length)).toBe(0);
+
+const device = (endpoint: string, more: Record<string, unknown> = {}) => ({
+  endpoint, p256dh: "p256", auth: "auth", name: null, model: null, alerts_on: true, alerts: {}, created_at: "2026-12-28T16:42:15Z", seen_at: "2026-12-28T16:42:15Z", ...more,
+});
+
+/** This phone's push service; `signedUp` is the endpoint it's signed up with, or an old key's leftover with `oldKey`. */
+async function phone(page: Page, { signedUp, oldKey = false }: { signedUp: string; oldKey?: boolean }) {
+  await page.addInitScript(({ signedUp, oldKey }) => {
+    let kept: unknown = null;
+    const made = (key: Uint8Array, endpoint: string) => ({
+      endpoint, options: { applicationServerKey: key.buffer }, toJSON: () => ({ endpoint, keys: { p256dh: "p256", auth: "auth" } }), unsubscribe: async () => { kept = null; return true; },
+    });
+    kept = made(new Uint8Array(65).fill(oldKey ? 9 : 4), signedUp);
+    const pushManager = {
+      getSubscription: async () => kept,
+      subscribe: async ({ applicationServerKey: key }: { applicationServerKey: Uint8Array }) => {
+        if (kept) throw new DOMException("another key", "InvalidStateError");
+        return (kept = made(key, "https://push.test/new"));
+      },
+    };
+    const notification = { permission: oldKey ? "default" : "granted", requestPermission: async () => (notification.permission = "granted") };
+    Object.defineProperty(window, "PushManager", { value: function PushManager() {}, configurable: true });
+    Object.defineProperty(window, "Notification", { value: notification, configurable: true });
+    Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve({ pushManager }), addEventListener() {}, register: async () => ({ update: async () => undefined }) }, configurable: true });
+  }, { signedUp, oldKey });
+}
+
+/** The alert sender: gives the key, and says how many devices an alert reached. */
+async function alertSender(page: Page, sent: () => number) {
+  const calls: { kind: string; endpoint?: string }[] = [];
+  await page.route("**/functions/v1/ride-alerts", route => {
+    const body = route.request().postDataJSON() as { kind: string; endpoint?: string };
+    calls.push(body);
+    return route.fulfill({ json: body.kind === "key" ? { key: Buffer.alloc(65, 4).toString("base64url") } : { sent: sent() } });
+  });
+  return calls;
+}
+
+test("alerts are set by device: each has its own kinds, name, test and way off the list", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T17:30:00Z"));
   const ledger = emptyLedger();
+  // The phone signed up before devices had a name, a model or picks.
+  ledger.tables.fl2_push_subscriptions = [
+    device("https://push.test/ipad", { model: "iPad", alerts: { noLeave: false, flightLate: false, flightAir: false, flightTime: false, flightLanded: false }, seen_at: "2026-12-25T15:00:00Z" }),
+    device("https://push.test/phone"),
+  ];
+  ledger.tables.fl2_rides = [{ id: "r1", ride_date: "2026-12-29", first_stop_at: "2026-12-29T14:00:00Z", start_place: "Home", stops: ["Crown Heights, Brooklyn"], end_place: "Newark Airport", status: "upcoming", leave_at: "2026-12-29T13:30:00.000Z", alerted_at: null }];
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
+  await phone(page, { signedUp: "https://push.test/phone" });
+  const calls = await alertSender(page, () => 1);
+  const row = (endpoint: string) => ledger.tables.fl2_push_subscriptions?.find(item => (item as { endpoint: string }).endpoint === endpoint) as Record<string, unknown> | undefined;
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Alerts" }).click();
+  const alerts = page.getByRole("dialog", { name: "Alerts" });
+  // The one in hand comes first, still on, by what it is.
+  const mine = alerts.getByRole("button", { name: /This phone/ });
+  await expect(mine).toContainText("iPhone");
+  await expect(mine).toContainText("6 alerts on");
+  await expect(alerts.getByRole("button", { name: /^iPad/ })).toContainText("Used Friday");
+  await expect(alerts.getByRole("button", { name: /^iPad/ })).toContainText("Head out only");
+  await expect(alerts.getByRole("button", { name: "Alert me, When it’s time to leave" })).toBeVisible();
+  await expect(alerts.getByRole("button", { name: "Airport pickup, 20 min after landing" })).toBeVisible();
+  // Using the app noted it as used now, and signed nothing up.
+  await expect.poll(() => row("https://push.test/phone")?.model).toBe("iPhone");
+  expect(ledger.writes.filter(write => write.table === "fl2_push_subscriptions" && write.method === "POST")).toHaveLength(0);
+  await landed(alerts);
+  await page.screenshot(review("98a-alerts"));
+
+  // One kind off on this phone leaves the iPad as it was.
+  await mine.click();
+  const sheet = page.getByRole("dialog", { name: "iPhone", exact: true });
+  await expect(sheet.getByRole("switch", { name: "Alerts" })).toBeChecked();
+  await expect(sheet.getByRole("switch", { name: "Not paid" })).not.toBeChecked();
+  await landed(sheet);
+  await page.screenshot(review("98b-alerts-phone"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ ...review("98b-alerts-phone"), path: "test-results/screens/review/dark-98b-alerts-phone.jpg" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await sheet.getByRole("switch", { name: "Took off" }).click();
+  await expect.poll(() => row("https://push.test/phone")?.alerts).toEqual({ flightAir: false });
+  await sheet.getByRole("switch", { name: "Not paid" }).click();
+  await expect.poll(() => row("https://push.test/phone")?.alerts).toEqual({ flightAir: false, notPaid: true });
+  expect(row("https://push.test/ipad")?.alerts).toMatchObject({ noLeave: false, flightAir: false });
+  await sheet.getByRole("button", { name: "Send test alert" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("✓ Sent");
+  expect(calls.at(-1)).toEqual({ kind: "test", endpoint: "https://push.test/phone" });
+  await sheet.getByRole("button", { name: /^Name/ }).click();
+  const naming = page.getByRole("dialog", { name: "Name", exact: true });
+  await naming.getByLabel("Name").fill("Car phone");
+  await naming.getByRole("button", { name: "Done" }).click();
+  await expect(naming).toBeHidden();
+  const renamed = page.getByRole("dialog", { name: "Car phone" });
+  // Off keeps it on the list, with its picks; nothing else shows until it's on again.
+  await renamed.getByRole("switch", { name: "Alerts" }).click();
+  await expect(renamed.getByRole("switch", { name: "Head out" })).toHaveCount(0);
+  await expect.poll(() => row("https://push.test/phone")).toMatchObject({ alerts_on: false, name: "Car phone", alerts: { flightAir: false, notPaid: true } });
+  await renamed.getByRole("button", { name: "Back" }).click();
+  await expect(alerts.getByRole("button", { name: /^Car phone/ })).toContainText("Off");
+  // The iPad comes off the list, and the phone stays.
+  await alerts.getByRole("button", { name: /^iPad/ }).click();
+  await page.getByRole("dialog", { name: "iPad", exact: true }).getByRole("button", { name: "Remove iPad" }).click();
+  await expect(alerts.getByRole("button", { name: /^iPad/ })).toHaveCount(0);
+  await expect(alerts.getByRole("button", { name: /^Car phone/ })).toBeVisible();
+  expect(ledger.tables.fl2_push_subscriptions).toHaveLength(1);
+
+  // Timing, for every ride: one already planned leaves by the new time too.
+  await choose(alerts, "Alert me", "10 min before leaving");
+  await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs" && JSON.stringify(write.row).includes("\"alertLeadMinutes\":10"))).toBe(true);
+  await choose(alerts, "Airport pickup", "30 min after landing");
+  await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs" && JSON.stringify(write.row).includes("\"curbMinutes\":30"))).toBe(true);
+  await choose(alerts, "Arrive", "15 min early");
+  await expect(alerts.getByRole("button", { name: "Arrive, 15 min early" })).toBeVisible();
+  await expect.poll(() => (ledger.tables.fl2_rides?.[0] as { leave_at: string }).leave_at).toBe("2026-12-29T13:15:00.000Z");
+  await alerts.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: "Rides and runs" }).click();
-  const rides = page.getByRole("dialog", { name: "Rides and runs" });
-  await expect(rides.getByRole("button", { name: /^Landing to curb/ })).toContainText("20 min");
-  await expect.poll(() => rides.evaluate(element => element.getAnimations().length)).toBe(0);
-  await page.screenshot(review("98a-rides-and-runs-flights"));
-  await rides.getByRole("button", { name: /^Landing to curb/ }).click();
-  const curb = page.getByRole("dialog", { name: "Flights", exact: true });
-  await curb.getByLabel("Landing to curb").fill("35");
-  await curb.getByRole("button", { name: "Done" }).click();
-  await expect(curb).toBeHidden();
-  await expect.poll(() => ledger.writes.some(write => write.table === "calc_configs" && JSON.stringify(write.row).includes("\"curbMinutes\":35"))).toBe(true);
-  await expect(rides.getByRole("button", { name: /^Landing to curb/ })).toContainText("35 min");
+  await expect(page.getByRole("dialog", { name: "Rides and runs" }).getByText("Head-out alerts")).toHaveCount(0);
+});
+
+test("a ride has its own alert, or none", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T17:30:00Z"));
+  const ledger = emptyLedger();
+  ledger.tables.fl2_rides = [{
+    id: "r1", ride_date: "2027-01-05", first_stop_at: "2027-01-05T14:00:00Z", start_place: "Home", stops: ["Crown Heights, Brooklyn"], end_place: "Newark Airport", customer: null, fare: 120,
+    status: "upcoming", job_id: null, leave_at: "2027-01-05T13:20:00Z", legs: [{ minutes: 30, miles: 6 }, { minutes: 45, miles: 18 }], tolls: null, traffic: false, timed_at: "2026-12-28T17:00:00Z", alerted_at: null,
+  }];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/routes");
+  await page.getByRole("button", { name: /Home → Newark Airport/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Ride" });
+  // As Settings has it, until it's changed.
+  await sheet.getByRole("button", { name: "Alert, When it’s time to leave" }).click();
+  await landed(sheet);
+  await page.screenshot(review("98c-ride-alert"));
+  await page.getByRole("menuitemradio", { name: "15 min before leaving" }).click();
+  await expect(sheet.getByRole("button", { name: "Alert, 15 min before leaving" })).toBeVisible();
+  expect(ledger.writes.filter(write => write.table === "fl2_rides").at(-1)?.row).toEqual({ alert_minutes: 15, alerted_at: null });
+  await choose(sheet, "Alert", "Off");
+  await expect(sheet.getByRole("button", { name: "Alert, Off" })).toBeVisible();
+  expect(ledger.writes.filter(write => write.table === "fl2_rides").at(-1)?.row).toEqual({ alert_minutes: -1 });
 });
 
 test("an airport pickup carries its flight, and Routes shows where the flight stands", async ({ page }) => {
@@ -149,54 +276,38 @@ test("an airport pickup carries its flight, and Routes shows where the flight st
   expect(saved).toMatchObject({ flight: "DL 402", flight_departs_at: "2026-12-20T03:30:00.000Z" });
 });
 
-test("head-out alerts turn on from the switch: the phone is signed up and saved, and a failure shows by the switch", async ({ page }) => {
+test("alerts turn on from the switch: the phone is signed up and saved, and a failure shows by the switch", async ({ page }) => {
   const ledger = emptyLedger();
   ledger.tables.fl2_push_subscriptions = [];
   await mockDatabase(page, new Map(), ledger);
   await signInAsOwner(page);
-  // A phone's push service, with a sign-up left over from an older key.
-  await page.addInitScript(() => {
-    let kept: unknown = null;
-    const made = (key: Uint8Array, endpoint: string) => ({
-      endpoint, options: { applicationServerKey: key.buffer }, toJSON: () => ({ endpoint, keys: { p256dh: "p256", auth: "auth" } }), unsubscribe: async () => { kept = null; return true; },
-    });
-    kept = made(new Uint8Array(65).fill(9), "https://push.test/old");
-    const pushManager = {
-      getSubscription: async () => kept,
-      subscribe: async ({ applicationServerKey: key }: { applicationServerKey: Uint8Array }) => {
-        if (kept) throw new DOMException("another key", "InvalidStateError");
-        return (kept = made(key, "https://push.test/new"));
-      },
-    };
-    const notification = { permission: "default", requestPermission: async () => (notification.permission = "granted") };
-    Object.defineProperty(window, "PushManager", { value: function PushManager() {}, configurable: true });
-    Object.defineProperty(window, "Notification", { value: notification, configurable: true });
-    Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve({ pushManager }), addEventListener() {}, register: async () => ({ update: async () => undefined }) }, configurable: true });
-  });
+  // A sign-up left over from an older key.
+  await phone(page, { signedUp: "https://push.test/old", oldKey: true });
   let sent = 0;
-  const calls: unknown[] = [];
-  await page.route("**/functions/v1/ride-alerts", route => {
-    const body = route.request().postDataJSON() as { kind: string };
-    calls.push(body);
-    return route.fulfill({ json: body.kind === "key" ? { key: Buffer.alloc(65, 4).toString("base64url") } : { sent } });
-  });
+  const calls = await alertSender(page, () => sent);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Rides and runs" }).click();
-  const rides = page.getByRole("dialog", { name: "Rides and runs" });
-  const alerts = rides.getByRole("switch", { name: "Head-out alerts" });
+  await page.getByRole("button", { name: "Alerts" }).click();
+  const list = page.getByRole("dialog", { name: "Alerts" });
+  await expect(list.getByRole("button", { name: /This phone/ })).toContainText("Off");
+  await list.getByRole("button", { name: /This phone/ }).click();
+  const sheet = page.getByRole("dialog", { name: "iPhone", exact: true });
+  const alerts = sheet.getByRole("switch", { name: "Alerts" });
   await expect(alerts).not.toBeChecked();
   // The first alert doesn't go out: the switch goes back off, and says why under it.
   await alerts.click();
-  await expect(rides.getByRole("alert")).toHaveText("The first alert didn’t send. Try again");
+  await expect(sheet.getByRole("alert")).toHaveText("The first alert didn’t send. Try again");
   await expect(alerts).not.toBeChecked();
-  await expect.poll(() => rides.evaluate(element => element.getAnimations().length)).toBe(0);
+  expect(ledger.tables.fl2_push_subscriptions).toHaveLength(0);
+  await landed(sheet);
   await page.screenshot(review("99a-alerts-problem"));
   sent = 1;
   await alerts.click();
   await expect.poll(() => calls.at(-1)).toEqual({ kind: "on", endpoint: "https://push.test/new" });
   await expect(alerts).toBeChecked();
-  await expect(rides.getByRole("alert")).toHaveCount(0);
-  expect(ledger.writes.filter(write => write.table === "fl2_push_subscriptions").at(-1)?.row).toEqual({ endpoint: "https://push.test/new", p256dh: "p256", auth: "auth" });
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
+  await expect(sheet.getByRole("switch", { name: "Head out" })).toBeChecked();
+  expect(ledger.writes.filter(write => write.table === "fl2_push_subscriptions" && write.method === "POST").at(-1)?.row)
+    .toMatchObject({ endpoint: "https://push.test/new", p256dh: "p256", auth: "auth", model: "iPhone", alerts_on: true });
 });
 
 test("a ride says when its leave time is rough or from Home, and when it has none", async ({ page }) => {

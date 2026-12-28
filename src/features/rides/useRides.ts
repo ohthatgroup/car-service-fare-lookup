@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount } from "../account";
-import { addRide, changeRide, closeRide, fetchRides, timeRide, type RideInput } from "./store";
+import { addRide, changeRide, closeRide, fetchRides, setRideAlert, timeRide, type Ride, type RideInput } from "./store";
 
 /** The driver's rides still to do, and the changes that keep the list current. */
 export function useRides() {
@@ -19,6 +19,7 @@ export function useRides() {
     change: (id: string, ride: RideInput) => after(changeRide(id, ride).then(() => void retime(id))),
     finish: (id: string, jobId: string) => after(closeRide(id, { status: "done", jobId })),
     remove: (id: string) => after(closeRide(id, { status: "cancelled" })),
+    setAlert: (ride: Ride, minutes: number) => after(setRideAlert(ride, minutes)),
     /** Check traffic: Google's leave time and tolls for this ride, on a press. Throws with what went wrong. */
     checkTraffic: (id: string) => after(timeRide(id, true)),
   };
