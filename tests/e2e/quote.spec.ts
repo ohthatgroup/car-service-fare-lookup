@@ -149,6 +149,7 @@ test("a calculated price lists its parts, and each is typed over in place", asyn
   // $59.14 + 39.6 × $1.60 + $4.50, to the nearest $5, and $15.
   await expect(price).toContainText("$140");
   await expect(price).toContainText("Rounding−$2");
+  await expect(price).toContainText("Your price · One way");
   await price.getByRole("textbox", { name: "Per mile" }).press("Enter");
   await price.getByRole("button", { name: /^Calculated\s*\$170/ }).click();
   await expect(price).toContainText("$2.35$93.06");

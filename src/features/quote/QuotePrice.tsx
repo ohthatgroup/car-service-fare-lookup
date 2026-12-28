@@ -105,7 +105,7 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
   const costs = own.status === "ready" && total != null ? own.at(total) : null;
   const setPrice = (price: number) => onAdjust({ ...adjust, customPrice: price > 0 && price !== listed ? { trip: key, price } : null });
 
-  const label = custom != null ? "Your price" : rating ? (own.result.hourly ? "By the hour" : "Your rate") : SOURCE_LABEL[source];
+  const label = custom != null ? "Your price" : rating ? (own.result.hourly ? "By the hour" : "Your rate") : typed ? "Your price" : SOURCE_LABEL[source];
   const caption = label + " · " + (round ? "Return" : "One way");
   // Back to the price this one replaced, or the route's other price: what the quote comes to with it, add-ons and all.
   const totalWith = (with_: FareMatch) => {
