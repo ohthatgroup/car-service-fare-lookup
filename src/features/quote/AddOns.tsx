@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { Checkmark, Close, MoneyField, Row, Section, Segmented, Sheet, Stepper, SwitchRow, WrapInput } from "../../ui";
 import { fetchDrive } from "../fares";
-import { ownPlaceAt, startPlace, useLedger } from "../ledger";
+import { ownPlaceAt, startPlace, streetKey, useLedger } from "../ledger";
 import { lateNightHours, usePricing, type Addon, type Extras, type Stops, type Wait } from "../pricing";
-import { DRIVE_BACK, DRIVE_OUT, type Adjustments, type Bases } from "./adjust";
+import { DRIVE_BACK, DRIVE_OUT, type Adjustments, type Base, type Bases } from "./adjust";
 
 const isDriveCharge = (addon: Addon) => addon.name === DRIVE_OUT || addon.name === DRIVE_BACK;
 
@@ -44,12 +44,16 @@ export function AddOns({ adjust, onAdjust, round, route }: {
   return (
     <>
       <Section header="Add-ons">
-        {round ? <SwitchRow label="Return" checked={round.checked} onChange={round.onChange} /> : null}
+        {round ? <SwitchRow label="Return" checked={round.checked} onChange={checked => {
+          // Return moves where the trip ends, so a drive back charged from the other stop goes off.
+          if (extras.addons.some(addon => addon.name === DRIVE_BACK)) setExtras({ addons: extras.addons.filter(addon => addon.name !== DRIVE_BACK) });
+          round.onChange(checked);
+        }} /> : null}
         <Row label="Late night" detail={late ? late.label + " · +" + late.percent + "%" : set} onClick={() => setOpen("late")} />
         <Row label="Waiting" detail={wait ?? set} onClick={() => setOpen("wait")} />
         <Row label="Extra stops" detail={stops ?? set} onClick={() => setOpen("stops")} />
         <Row label="Other charge" detail={other ?? <span className="text-tint">Add</span>} onClick={() => setOpen("other")} />
-        {route ? <DriveCharges route={route} bases={adjust.bases} extras={extras} onChange={addons => setExtras({ addons })} /> : null}
+        {route ? <DriveCharges route={{ from: route.from, to: round?.checked ? route.from : route.to }} bases={adjust.bases} extras={extras} onChange={addons => setExtras({ addons })} /> : null}
       </Section>
       <LateNightSheet open={open === "late"} onClose={() => setOpen(null)} hour={extras.lateNight} onPick={lateNight => { setExtras({ lateNight }); setOpen(null); }} />
       <WaitSheet open={open === "wait"} onClose={() => setOpen(null)} wait={extras.wait} onChange={next => setExtras({ wait: { ...extras.wait, ...next } })} />
@@ -115,7 +119,7 @@ function StopsSheet({ open, onClose, stops, onChange }: { open: boolean; onClose
 /**
  * Charge drive out and Charge drive back: offered when the pickup or the drop-off is away from the driver's own
  * places and Pricing has a rate a mile. Switching one on asks Google for that drive once (kept after), and the
- * row says the charge or that the drive wasn't found.
+ * row says the charge or that the drive wasn't found. `route.to` is where the trip ends: the pickup again on a return.
  */
 function DriveCharges({ route, bases, extras, onChange }: { route: { from: string; to: string }; bases?: Bases; extras: Extras; onChange: (addons: Addon[]) => void }) {
   const places = useLedger().data?.settings.ownPlaces;
@@ -126,9 +130,11 @@ function DriveCharges({ route, bases, extras, onChange }: { route: { from: strin
   const perMile = usePricing().drivePerMile;
   const [state, setState] = useState<Record<string, "busy" | "failed" | "notFound" | undefined>>({});
   if (!perMile || (!out && !back)) return null;
+  // A base set on the Map is away from any stop but itself; without one, the driver's own places have no drive to charge.
+  const away = (base: Base | undefined, stop: string) => (base ? streetKey(base.address) !== streetKey(stop) : !!usual && !ownPlaceAt(places, stop));
   const legs = [
-    { name: DRIVE_OUT, label: "Charge drive out", show: !!out && !ownPlaceAt(places, route.from), ends: [out ?? "", route.from] as const },
-    { name: DRIVE_BACK, label: "Charge drive back", show: !!back && !ownPlaceAt(places, route.to), ends: [route.to, back ?? ""] as const },
+    { name: DRIVE_OUT, label: "Charge drive out", show: away(bases?.start, route.from), ends: [out ?? "", route.from] as const },
+    { name: DRIVE_BACK, label: "Charge drive back", show: away(bases?.end, route.to), ends: [route.to, back ?? ""] as const },
   ].filter(leg => leg.show && route.from && route.to);
   const turn = (name: string, ends: readonly [string, string], on: boolean) => {
     const rest = extras.addons.filter(addon => addon.name !== name);
