@@ -4,6 +4,9 @@
 const SB = "https://axmamofelrnewhbtkwlu.supabase.co";
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF4bWFtb2ZlbHJuZXdoYnRrd2x1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzNjY3MzIsImV4cCI6MjEwOTk0MjczMn0.k7eq_pGtEsC9I7nv5AWQ9lk1AhsfmbxH4jrAMXXdsH4";
 
+/** The line under a link's picture when the driver shared the fare with its breakdown. */
+const BREAKDOWN_HINT = "Click for breakdown";
+
 function esc(s){
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -135,7 +138,7 @@ async function resolveCode(code){
     /* Still missing: the page still opens the shared fare by its code, which the app reads once it's saved. */
     if(!fare) return {route:"",amount:"",appParams:{view:"shared",code:share[1]},missing:true};
     const route = [fare.from,fare.to].filter(value => typeof value === "string" && value).join(" → ");
-    return {route,amount:fare.amount,appParams:{view:"shared",code:share[1]}};
+    return {route,amount:fare.amount,appParams:{view:"shared",code:share[1]},breakdown:fare.showLines === true};
   }
   const calc = code.match(/^c([a-z0-9]{4,})$/i);
   if(calc){
@@ -214,11 +217,11 @@ module.exports = async (req, res) => {
   const host = req.headers.host || "farelookup.vercel.app";
   const origin = "https://" + host;
 
-  let route = "", amount = "", appParams = null, extrasTxt = "", isMonth = false, snap = null, missing = false;
+  let route = "", amount = "", appParams = null, extrasTxt = "", isMonth = false, snap = null, missing = false, breakdown = false;
   if(q.code){
     try {
       const res2 = await resolveCode(String(q.code));
-      if(res2){ route = res2.route; amount = String(res2.amount || ""); appParams = res2.appParams; extrasTxt = res2.extras || ""; isMonth = !!res2.isMonth; snap = res2.snap || null; missing = !!res2.missing; }
+      if(res2){ route = res2.route; amount = String(res2.amount || ""); appParams = res2.appParams; extrasTxt = res2.extras || ""; isMonth = !!res2.isMonth; snap = res2.snap || null; missing = !!res2.missing; breakdown = !!res2.breakdown; }
     } catch(e){ /* fall through to a generic page */ }
   }
   if(!appParams){
@@ -274,9 +277,10 @@ module.exports = async (req, res) => {
     return;
   }
 
-  // The owner's preview line from Settings > Sharing; the built-in one when it can't be read.
-  const pricing = await db("fl2_pricing?select=config&id=eq.1").catch(() => null);
-  const preview = typeof pricing?.[0]?.config?.previewText === "string" && pricing[0].config.previewText.trim()
+  /* The owner's preview line from Settings > Sharing; the built-in one when it can't be read. A fare shared
+     with its breakdown says the breakdown is there instead. */
+  const pricing = breakdown ? null : await db("fl2_pricing?select=config&id=eq.1").catch(() => null);
+  const preview = breakdown ? BREAKDOWN_HINT : typeof pricing?.[0]?.config?.previewText === "string" && pricing[0].config.previewText.trim()
     ? pricing[0].config.previewText.trim().slice(0, 120) : "Car service fare — tap to open the live quote.";
   const html = "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
     "<title>" + esc(title) + "</title>" +

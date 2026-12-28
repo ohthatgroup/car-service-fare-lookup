@@ -43,3 +43,27 @@ test("a fare link whose save hasn't landed yet still opens the fare by its code,
 test("a bare /q link reads as the app, not an arrow", async () => {
   expect(await openLink({})).toContain("<title>Car Service Fare Lookup</title>");
 });
+
+test("a fare shared with its breakdown says Click for breakdown under the picture; one without keeps the preview text", async () => {
+  const real = globalThis.fetch;
+  const fares: Record<string, unknown> = {
+    ["b".repeat(32)]: { from: "Borough Park", to: "JFK", amount: "$125", showLines: true },
+    ["c".repeat(32)]: { from: "Borough Park", to: "JFK", amount: "$125", showLines: false },
+  };
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const code = /p_code=([a-f0-9]{32})/.exec(url)?.[1];
+    if (code) return new Response(JSON.stringify(fares[code] ?? null), { status: 200 });
+    if (url.includes("fl2_pricing")) return new Response(JSON.stringify([{ config: { previewText: "Your ride, priced" } }]), { status: 200 });
+    return new Response("[]", { status: 200 });
+  }) as typeof fetch;
+  try {
+    const shared = await openLink({ code: "v" + "b".repeat(32) });
+    expect(shared).toContain('<meta property="og:description" content="Click for breakdown">');
+    expect(shared).toContain('<meta property="og:title" content="Borough Park → JFK — $125">');
+    const plain = await openLink({ code: "v" + "c".repeat(32) });
+    expect(plain).toContain('<meta property="og:description" content="Your ride, priced">');
+  } finally {
+    globalThis.fetch = real;
+  }
+});
