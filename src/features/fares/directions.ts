@@ -65,6 +65,56 @@ export function useGetPrice(from: string, to: string) {
   });
 }
 
+/** A kept drive the other way round: the same road, with the drive back's tolls as the trip's own. */
+function turned(drive: Drive): Drive {
+  return { ...drive, tolls_out: drive.tolls_back, tolls_back: drive.tolls_out };
+}
+
+/** The drive between two places, kept either way round; with `ask`, Google's when neither is kept. */
+async function fetchEitherWay(from: string, to: string, ask: boolean): Promise<DriveState> {
+  const [there, back] = await Promise.all([fetchDrive(from, to), fetchDrive(to, from)]);
+  if (there.kind === "drive") return there;
+  if (back.kind === "drive") return { kind: "drive", drive: turned(back.drive) };
+  return ask ? fetchDrive(from, to, true) : there;
+}
+
+export type EmptyDrive = { state: "ready"; drive: Drive } | { state: "ask" | "busy" | "notFound" | "failed" };
+
+/**
+ * An empty drive, between a base and a stop. It shows by itself only when kept; `ask` is for a press, for these
+ * places or (as a base is picked, before the screen has it) the ones given. Google is asked once, then it's kept.
+ */
+export function useEmptyDrive(from: string | undefined, to: string | undefined): EmptyDrive & { ask: (from?: string, to?: string) => void } {
+  const queryClient = useQueryClient();
+  const keyOf = (a: string, b: string) => ["emptyDrive", ...driveKey(a, b).slice(1)];
+  const on = !!from && !!to;
+  const here = on && from.trim().toLowerCase() === to.trim().toLowerCase();
+  const kept = useQuery({
+    queryKey: keyOf(from ?? "", to ?? ""),
+    queryFn: () => fetchEitherWay(from ?? "", to ?? "", false),
+    enabled: on && !here,
+    staleTime: 24 * 3600_000,
+    retry: false,
+  });
+  const asking = useMutation({
+    mutationFn: (ends: { from: string; to: string }) => fetchEitherWay(ends.from, ends.to, true),
+    onSuccess: async (state, ends) => {
+      // The look for a kept drive may still be out; its answer mustn't replace this one.
+      await queryClient.cancelQueries({ queryKey: keyOf(ends.from, ends.to) });
+      queryClient.setQueryData(keyOf(ends.from, ends.to), state);
+    },
+  });
+  const ask = (a = from, b = to) => { if (a && b && a.trim().toLowerCase() !== b.trim().toLowerCase()) asking.mutate({ from: a, to: b }); };
+  const current = asking.variables?.from === from && asking.variables?.to === to;
+  const found: EmptyDrive = here ? { state: "ready", drive: { miles: 0, minutes: 0, tolls: 0, tolls_out: 0, tolls_back: 0 } }
+    : kept.data?.kind === "drive" ? { state: "ready", drive: kept.data.drive }
+    : current && asking.isPending ? { state: "busy" }
+    : kept.data?.kind === "notFound" ? { state: "notFound" }
+    : (current && asking.isError) || kept.isError ? { state: "failed" }
+    : kept.data ? { state: "ask" } : { state: "busy" };
+  return { ...found, ask };
+}
+
 /**
  * A route the sheet doesn't list, priced by the formula from its drive, in the shape the quote prices sheet routes.
  * Only the trip's own tolls go into the price (the owner's pick, Dec 20, 2026), not the drive back's; a drive kept

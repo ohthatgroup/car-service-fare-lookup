@@ -7,7 +7,8 @@ import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
 import { useLedger } from "../ledger";
 import { RouteMapButton } from "./RouteMapButton";
 import { SavePriceSheet } from "./SavePriceSheet";
-import { NO_ADJUSTMENTS, type Adjustments } from "./adjust";
+import { NO_ADJUSTMENTS, withBase, type Adjustments } from "./adjust";
+import { useBaseDrives } from "./bases";
 import { AboutSheet } from "./AboutSheet";
 import { OwnRatePrice } from "./OwnRatePrice";
 import { readRecentRoutes, rememberRoute } from "./recent";
@@ -172,6 +173,8 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
     : undefined;
   // A tap on the gray row quotes the other price for this route.
   const [picked, setPicked] = useState<"known" | "calculated" | null>(null);
+  const round = search.trip === "round";
+  const bases = useBaseDrives({ from, to, round, bases: adjust.bases });
   const minivanDefault = useLedger().data?.settings.minivanDefault ?? (userId != null);
 
   const fallback = calculated ? null : drive.isPending ? null : sheet;
@@ -190,7 +193,6 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
       </>
     );
   }
-  const round = search.trip === "round";
   const other = shown.source === "calculated" || shown.source === "sheet"
     ? knownMatch && known ? { label: SOURCE_LABEL[known.kind], match: withRoundTrip(knownMatch), onUse: () => setPicked("known") } : undefined
     : plain ? { label: SOURCE_LABEL[plain.source], match: withRoundTrip(plain.match), onUse: () => setPicked("calculated") } : undefined;
@@ -211,7 +213,8 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
       onAdjust={onAdjust}
       other={other}
       getPrice={calculated ? undefined : getPrice}
-      corner={<RouteMapButton drive={driveData} />}
+      bases={bases}
+      corner={<RouteMapButton catalog={catalog} drive={driveData} round={round} bases={bases} onBase={(end, base) => onAdjust(withBase(adjust, end, base))} />}
       onSaved={() => setPicked(null)}
     />
   );

@@ -9,6 +9,8 @@ import { MINIVAN, quoteAmount, rateQuote, sheetOptions, sheetQuote, usePricing, 
 import { formulaRows, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AddOns } from "./AddOns";
+import { BASE_LABEL, driveStatus } from "./BaseRows";
+import { emptyDrives, type BaseDrives } from "./bases";
 import { useOwnRate, type RateDraft } from "./ownRate";
 import { QuoteActions } from "./QuoteActions";
 import { RateSheet } from "./RateSheet";
@@ -38,6 +40,8 @@ type Props = {
   other?: { label: string; match: FareMatch; onUse: () => void };
   /** No calculated price yet: a gray Calculated row whose press asks Google, then says found or Not found. */
   getPrice?: GetPrice;
+  /** The bases set on the Map, whose drives count in what the trip costs the driver. */
+  bases: BaseDrives;
   /** A small button on the price card, such as the route's map. */
   corner?: ReactNode;
   /** After the price is saved, so the quote shows the saved price. */
@@ -57,7 +61,7 @@ export function getPriceAmount(state: GetPrice["state"]): ReactNode {
  * A route's quote. The big price is the one to read out or share; tap it to type another. A typed price can be
  * saved for this quote only, as My price, or (the owner) as the Base price everyone sees. Add-ons sit below.
  */
-export function QuotePrice({ catalog, match: given, source, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, other, getPrice, corner, onSaved }: Props) {
+export function QuotePrice({ catalog, match: given, source, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, other, getPrice, bases, corner, onSaved }: Props) {
   const pricing = usePricing();
   // A calculated price is priced here from its parts, with what was typed over them. On a one-way price whose drive
   // back has tolls, the Tolls line counts one way or both.
@@ -89,7 +93,7 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [editingRate, setEditingRate] = useState(false);
   const [rateEdits, setRateEdits] = useState(0);
-  const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras), listed: match.fare, typed: edits.miles != null || edits.minutes != null });
+  const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras), listed: match.fare, typed: edits.miles != null || edits.minutes != null, empty: emptyDrives(bases) });
   const rateKey: PriceKey = round ? "rate-round" : "rate-oneway";
   // Your rate takes the mini van addition as the sheet and calculated prices do, and taking the line off takes it off both.
   const rateMinivan = minivan && options.minivan ? { rule, oneWay: plainPrice(match.fare.price), label: minivanLabel, amount: adjust.vanAmount } : null;
@@ -122,6 +126,12 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
   if (getPrice) choices.push({ label: SOURCE_LABEL.calculated, amount: getPriceAmount(getPrice.state), onUse: () => { if (getPrice.state === "ready" || getPrice.state === "failed") getPrice.onPress(); } });
   if (own.status === "ready" && rate && !rating) choices.push({ label: "Your rate", amount: money(rate.total), onUse: () => { onAdjust({ ...adjust, customPrice: null }); setUseRate(true); } });
   if (own.status === "needsInputs") choices.push({ label: "Your rate", amount: <span className="text-tint">Set</span>, onUse: () => { setRateEdits(count => count + 1); setEditingRate(true); } });
+
+  // A base whose drive isn't in yet (Return moved where the trip ends, or Google gave none): not in the costs until it is.
+  for (const end of ["start", "end"] as const) {
+    const { base, state, ask } = bases[end];
+    if (signedIn && base && state !== "ready") choices.push({ label: BASE_LABEL[end], amount: driveStatus(state), onUse: () => { if (state === "ask" || state === "failed") ask(); } });
+  }
 
   // A typed price is saved on Share, for whom the menu says; one with a part typed over is for this quote unless it says otherwise.
   const saveRoutePrice = useSaveRoutePrice();

@@ -1,4 +1,4 @@
-import { placeKey, type Catalog } from "../fares";
+import { placeKey, type Catalog, type Drive } from "../fares";
 import { prefillFromJobs, rentalOn, todayNY, useLedger, type Ledger, type RateInputs } from "../ledger";
 import { calcFare, calcRates, round2, type CalcResult } from "../pricing";
 
@@ -21,6 +21,31 @@ export function mapsDraft(listed: { miles?: number | null; minutes?: number | nu
   if (round) return { miles: listed.miles * 2, hours: hours * 2, tolls: round2(out + back) };
   if (hub) return { miles: listed.miles, hours, tolls: out };
   return { miles: listed.miles, hours, tolls: out, returnMiles: listed.miles, returnHours: hours, ...(back > 0 ? { returnTolls: back } : {}) };
+}
+
+/** The empty drives of a quote whose bases are set: out to the pickup, and home from where the trip ends. */
+export type EmptyDrives = { start: Drive | null; end: Drive | null };
+
+type Empty = Pick<RateDraft, "returnMiles" | "returnHours" | "returnTolls">;
+
+/**
+ * A trip with its bases' drives counted as empty driving. An end base stands in place of the usual drive back, also
+ * where the trip ends at a place the driver works from. With no base the trip is as it was.
+ */
+export function withEmptyDrives<T extends Empty>(trip: T, hub: boolean, drives: EmptyDrives): { trip: T; hub: boolean } {
+  const legs = [drives.start, drives.end].filter(drive => drive != null);
+  if (!legs.length) return { trip, hub };
+  const usual: Empty = drives.end || hub ? {} : trip;
+  const sum = (own: number | undefined, of: (drive: Drive) => number) => legs.reduce((total, drive) => total + of(drive), own ?? 0);
+  return {
+    trip: {
+      ...trip,
+      returnMiles: sum(usual.returnMiles, drive => drive.miles),
+      returnHours: sum(usual.returnHours, drive => drive.minutes / 60),
+      returnTolls: round2(sum(usual.returnTolls, drive => drive.tolls_out ?? drive.tolls)),
+    },
+    hub: false,
+  };
 }
 
 export type OwnRate =
@@ -54,7 +79,7 @@ export function endsAtHub(catalog: Catalog, settings: Ledger["settings"], to: st
  * The owner's own price for a route, beside the sheet price. Round trips count both ways with the
  * passenger and no empty drive back. Hidden for everyone but the owner.
  */
-export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHours = 0, listed: given, typed: overJob = false }: {
+export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHours = 0, listed: given, typed: typedOver = false, empty = { start: null, end: null } }: {
   catalog: Catalog; from: string; to: string; round: boolean; sheetTotal: number | null; draft: RateDraft | null;
   /** The route's price-list row, with its Google miles and minutes; looked up in the catalog when not given. */
   listed?: { miles?: number | null; minutes?: number | null; tolls?: number | null };
@@ -62,6 +87,8 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
   waitHours?: number;
   /** The row's miles or minutes were typed on the quote, so they stand in place of a past job's. */
   typed?: boolean;
+  /** The drives from the start base and to the end base, where they're set. */
+  empty?: EmptyDrives;
 }): OwnRate {
   const ledger = useLedger();
   if (ledger.userId == null) return { status: "hidden" };
@@ -70,6 +97,8 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
   const rental = rentalOn(rentals, todayNY());
   const hub = round || endsAtHub(catalog, settings, to);
   const keyOf = (name: string | null) => placeKey(catalog.resolvePlace(name ?? ""));
+  // A past job's miles can hold its own drive out, so with a base set the route's own miles stand in.
+  const overJob = typedOver || ((empty.start != null || empty.end != null) && given?.miles != null);
   const past = overJob ? null : prefillFromJobs({ from, to }, jobs, drives, keyOf, endsAtHub(catalog, settings, to));
   const pastInputs: RateDraft | null = past
     ? round
@@ -93,14 +122,15 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
     returnMiles: inputs.returnMiles, returnHours: inputs.returnHours, returnTolls: inputs.returnTolls,
     passengerPerHr: inputs.passengerPerHr,
   };
-  const result = calcFare(trip, settings, rental, hub);
+  const rated = withEmptyDrives(trip, hub, empty);
+  const result = calcFare(rated.trip, settings, rental, rated.hub);
   // A past job brings miles and time but no tolls; what the trip costs still counts the route's own.
   const own = past && given && draft?.tolls == null ? mapsDraft(given, round, hub) : null;
-  const waited = { ...trip, ...(own ? { tolls: own.tolls, returnTolls: own.returnTolls } : {}), waitHours: (Number(trip.waitHours) || 0) + waitHours };
+  const waited = withEmptyDrives({ ...trip, ...(own ? { tolls: own.tolls, returnTolls: own.returnTolls } : {}), waitHours: (Number(trip.waitHours) || 0) + waitHours }, hub, empty);
   // Counted by the day, the car is paid whatever the trip, so a trip's take-home leaves it out.
   const byDay = settings.carRecovery === "day";
   const at = (fare: number) => {
-    const trip = calcFare({ ...waited, adjustedFare: fare }, settings, rental, hub);
+    const trip = calcFare({ ...waited.trip, adjustedFare: fare }, settings, rental, waited.hub);
     if (!byDay) return trip;
     const takeHome = round2(trip.takeHome + trip.recovery);
     return { ...trip, recovery: 0, expenses: round2(trip.expenses - trip.recovery), takeHome,
@@ -113,7 +143,7 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
     result,
     sheetTakeHome,
     at,
-    endsAtHub: hub,
+    endsAtHub: hub || empty.end != null,
     inputs,
     from: typed ? { kind: "typed" } : past ? { kind: "job", date: past.jobDate } : maps ? { kind: "maps" } : { kind: "typed" },
   };

@@ -4,11 +4,8 @@ import { Checkmark, Close, MoneyField, Row, Section, Segmented, Sheet, Stepper, 
 import { fetchDrive } from "../fares";
 import { ownPlaceAt, startPlace, useLedger } from "../ledger";
 import { lateNightHours, usePricing, type Addon, type Extras, type Stops, type Wait } from "../pricing";
-import type { Adjustments } from "./adjust";
+import { DRIVE_BACK, DRIVE_OUT, type Adjustments, type Bases } from "./adjust";
 
-/** The drive out to the pickup and back from the drop-off, kept as named charges so links and the breakdown show them. */
-export const DRIVE_OUT = "Drive out";
-export const DRIVE_BACK = "Drive back";
 const isDriveCharge = (addon: Addon) => addon.name === DRIVE_OUT || addon.name === DRIVE_BACK;
 
 type Open = "late" | "wait" | "stops" | "other" | null;
@@ -52,7 +49,7 @@ export function AddOns({ adjust, onAdjust, round, route }: {
         <Row label="Waiting" detail={wait ?? set} onClick={() => setOpen("wait")} />
         <Row label="Extra stops" detail={stops ?? set} onClick={() => setOpen("stops")} />
         <Row label="Other charge" detail={other ?? <span className="text-tint">Add</span>} onClick={() => setOpen("other")} />
-        {route ? <DriveCharges route={route} extras={extras} onChange={addons => setExtras({ addons })} /> : null}
+        {route ? <DriveCharges route={route} bases={adjust.bases} extras={extras} onChange={addons => setExtras({ addons })} /> : null}
       </Section>
       <LateNightSheet open={open === "late"} onClose={() => setOpen(null)} hour={extras.lateNight} onPick={lateNight => { setExtras({ lateNight }); setOpen(null); }} />
       <WaitSheet open={open === "wait"} onClose={() => setOpen(null)} wait={extras.wait} onChange={next => setExtras({ wait: { ...extras.wait, ...next } })} />
@@ -120,15 +117,18 @@ function StopsSheet({ open, onClose, stops, onChange }: { open: boolean; onClose
  * places and Pricing has a rate a mile. Switching one on asks Google for that drive once (kept after), and the
  * row says the charge or that the drive wasn't found.
  */
-function DriveCharges({ route, extras, onChange }: { route: { from: string; to: string }; extras: Extras; onChange: (addons: Addon[]) => void }) {
+function DriveCharges({ route, bases, extras, onChange }: { route: { from: string; to: string }; bases?: Bases; extras: Extras; onChange: (addons: Addon[]) => void }) {
   const places = useLedger().data?.settings.ownPlaces;
-  const base = startPlace(places);
+  // The bases set on the Map, else the place rides start from.
+  const usual = startPlace(places)?.address;
+  const out = bases?.start?.address ?? usual;
+  const back = bases?.end?.address ?? usual;
   const perMile = usePricing().drivePerMile;
   const [state, setState] = useState<Record<string, "busy" | "failed" | "notFound" | undefined>>({});
-  if (!base || !perMile) return null;
+  if (!perMile || (!out && !back)) return null;
   const legs = [
-    { name: DRIVE_OUT, label: "Charge drive out", show: !ownPlaceAt(places, route.from), ends: [base.address, route.from] as const },
-    { name: DRIVE_BACK, label: "Charge drive back", show: !ownPlaceAt(places, route.to), ends: [route.to, base.address] as const },
+    { name: DRIVE_OUT, label: "Charge drive out", show: !!out && !ownPlaceAt(places, route.from), ends: [out ?? "", route.from] as const },
+    { name: DRIVE_BACK, label: "Charge drive back", show: !!back && !ownPlaceAt(places, route.to), ends: [route.to, back ?? ""] as const },
   ].filter(leg => leg.show && route.from && route.to);
   const turn = (name: string, ends: readonly [string, string], on: boolean) => {
     const rest = extras.addons.filter(addon => addon.name !== name);
