@@ -9,6 +9,7 @@ import { dayLabel } from "../today/format";
 import { useAximote, useReportLinks } from "../today";
 import { useRunLinks } from "../deliveries";
 import { dateOffset } from "../today/totals";
+import { AlertsSheet } from "./AlertsSheet";
 import { AximoteSheet } from "./AximoteSheet";
 import { GoogleKeySheet } from "./GoogleKeySheet";
 import { PlacesSheet } from "./PlacesSheets";
@@ -24,7 +25,7 @@ import { RidesSheet } from "./RidesSheet";
 import { SharingSheet } from "./SharingSheet";
 
 /** The groups Settings opens into, one row each. */
-type Group = "pricing" | "costs" | "places" | "day" | "rides" | "sharing" | "connections";
+type Group = "pricing" | "costs" | "places" | "day" | "alerts" | "rides" | "sharing" | "connections";
 /** The sheet a group's row opens on top of it. */
 type Detail = { sheet: "rates" | "vehicle" | "rental" | "aximote" | "google" | "reportLinks" | "dashboard" | "minivanLabel"; rental?: RentalRow | null; key: number } | null;
 
@@ -70,6 +71,7 @@ export function SettingsScreen() {
         <Row label="My costs" onClick={() => setGroup("costs")} />
         <Row label="Places" onClick={() => setGroup("places")} />
         <Row label="Day" onClick={() => setGroup("day")} />
+        {owner ? <Row label="Alerts" onClick={() => setGroup("alerts")} /> : null}
         {owner ? <Row label="Rides and runs" onClick={() => setGroup("rides")} /> : null}
         <Row label="Sharing" onClick={() => setGroup("sharing")} />
         <Row label="Connections" onClick={() => setGroup("connections")} />
@@ -98,6 +100,7 @@ export function SettingsScreen() {
       ))}
       <PlacesSheet open={group === "places"} onClose={() => setGroup(null)} settings={settings} catalog={catalog.data} onSave={patch => saved(patch)} />
       <DaySheet open={group === "day"} onClose={() => setGroup(null)} settings={settings} onPeriod={() => show("dashboard")} onSave={patch => saved(patch)} />
+      {owner ? <AlertsSheet open={group === "alerts"} onClose={() => setGroup(null)} settings={settings} onSave={patch => saved(patch)} /> : null}
       {owner ? <RidesSheet open={group === "rides"} onClose={() => setGroup(null)} settings={settings} onSave={patch => saved(patch)} /> : null}
       <SharingSheet open={group === "sharing"} onClose={() => setGroup(null)} owner={owner} settings={settings} links={linkCount}
         onVehicle={() => show("vehicle")} onLinks={() => show("reportLinks")} onSave={patch => saved(patch)} />

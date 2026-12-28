@@ -1,8 +1,9 @@
 import { useId, useState } from "react";
 import { money } from "../../lib/money";
-import { cleanMoney, MoneyField, Row, Section, Sheet, SuggestField, SwitchRow, WrapInput } from "../../ui";
+import { cleanMoney, MoneyField, PickerRow, Row, Section, Sheet, SuggestField, SwitchRow, WrapInput } from "../../ui";
 import { useGoogleKey } from "../fares";
 import { customerNames, jobEntry, matchingCustomers, savedCustomer, startPlace, useLedger, useOutbox, workDay } from "../ledger";
+import { leadLabel, minuteOptions } from "./alertTimes";
 import { FlightSheet, type FlightDraft } from "./FlightSheet";
 import type { Ride, RideInput } from "./store";
 import { driveLabel, leaveLabel, nyClock, nyDate, nyInstant, nyTimeLabel } from "./time";
@@ -50,6 +51,9 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
   const [traffic, setTraffic] = useState<"busy" | { good: boolean; text: string } | null>(null);
   // The ride as saved now: Check traffic changes its leave time while the sheet is open.
   const timed = (ride && rides.rides.find(item => item.id === ride.id)) ?? ride;
+  // This ride's own alert, else the one every ride gets.
+  const lead = ledger.data?.settings.alertLeadMinutes ?? 0;
+  const alert = timed?.alertMinutes ?? lead;
   const checkTraffic = () => {
     if (!ride) return;
     setTraffic("busy");
@@ -132,6 +136,10 @@ export function RideSheet({ open, ride, rides, onClose }: { open: boolean; ride:
       {timed && !changed && (timed.leaveAt || timed.legs || (timed.timed && timed.firstStopAt) || google.usable) ? (
         <Section>
           {timed.leaveAt || (timed.timed && timed.firstStopAt) ? <Row label="Leave" detail={leaveLabel(timed) ?? "No leave time"} /> : null}
+          {timed.leaveAt ? (
+            <PickerRow tint label="Alert" value={String(alert)} options={minuteOptions([-1, 0, 5, 15, 30], [alert, lead], leadLabel)}
+              onChange={minutes => rides.setAlert(timed, Number(minutes)).catch((error: unknown) => setProblem(error instanceof Error ? error.message : "Couldn’t save."))} />
+          ) : null}
           {timed.legs ? <Row label="Driving" detail={driveLabel(timed.legs)} /> : null}
           {timed.tolls != null ? <Row label="Tolls" detail={money(timed.tolls)} /> : null}
           {google.usable ? (

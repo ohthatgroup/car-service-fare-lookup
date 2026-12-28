@@ -68,3 +68,13 @@ export const PhoneIcon = ({ className }: IconProps) => (
 export const MapIcon = ({ className }: IconProps) => (
   <svg viewBox="0 0 24 24" strokeWidth={1.8} className={className} {...base}><path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2z" /><path d="M9 4.5v13M15 6.5v13" /></svg>
 );
+/** A phone, a tablet and a computer: the devices alerts go to. */
+export const PhoneDevice = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} className={className} {...base}><rect x="7" y="2.5" width="10" height="19" rx="2.6" /><path d="M11 5h2" /></svg>
+);
+export const TabletDevice = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} className={className} {...base}><rect x="4" y="2.5" width="16" height="19" rx="2.4" /><path d="M10.5 18.5h3" /></svg>
+);
+export const ComputerDevice = ({ className }: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} className={className} {...base}><rect x="4" y="4.5" width="16" height="11.5" rx="1.8" /><path d="M2.5 19.5h19" /></svg>
+);

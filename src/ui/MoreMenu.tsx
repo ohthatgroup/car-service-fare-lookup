@@ -109,8 +109,8 @@ export function PullDown<T extends string>({ label, title, value, options, onCha
  * A list row that names a setting and shows its value; a tap drops down the choices with a check on the one in
  * use. Stands in for a segmented control, so the choices stay out of sight until they're wanted.
  */
-export function PickerRow<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void;
+export function PickerRow<T extends string>({ label, value, options, onChange, tint }: {
+  label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void; tint?: boolean;
 }) {
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
@@ -131,10 +131,10 @@ export function PickerRow<T extends string>({ label, value, options, onChange }:
       <button type="button" popoverTarget={id} onClick={place} aria-label={label + ", " + current} aria-haspopup="menu"
         className="flex min-h-tap w-full items-center gap-3 px-4 text-left active:bg-fill">
         <span className="min-w-0 flex-1">{label}</span>
-        <span aria-live="polite" className="text-label-2">{current}</span>
-        <ChevronDown className="w-3 shrink-0 text-label-3" />
+        <span aria-live="polite" className={"text-right " + (tint ? "text-tint" : "text-label-2")}>{current}</span>
+        <ChevronDown className={"w-3 shrink-0 " + (tint ? "text-tint" : "text-label-3")} />
       </button>
-      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-below menu-material w-56">
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-below menu-material w-max min-w-56">
         {options.map((option, index) => (
           <button
             key={option.value}
