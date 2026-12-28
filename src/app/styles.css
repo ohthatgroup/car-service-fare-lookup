@@ -302,6 +302,9 @@ html:has(dialog.sheet[open]), html:has(dialog.sheet[open]) body { overflow: hidd
   .route-map .maplibregl-ctrl-attrib { filter: invert(1); }
 }
 
+/* A base on the quote's map: a house. */
+.home-pin { display: grid; place-items: center; width: 1.625rem; height: 1.625rem; border-radius: 9999px; border: 2px solid #fff; background: #5856d6; color: #fff; }
+
 /* Delivery run pins: the current stop large and tinted, stops still to do numbered, finished ones a small dot. */
 .run-pin { display: grid; place-items: center; border-radius: 9999px; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); cursor: pointer; padding: 0; }
 .run-pin-current { width: 2.25rem; height: 2.25rem; font-size: 0.9375rem; background: var(--sys-tint); }

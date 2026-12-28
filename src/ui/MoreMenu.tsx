@@ -155,3 +155,33 @@ export function PickerRow<T extends string>({ label, value, options, onChange }:
     </>
   );
 }
+
+/** A list row that adds something: its words in the tint, and a tap drops down what can be added. */
+export function AddMenuRow({ label, options }: { label: string; options: readonly { label: string; onSelect: () => void }[] }) {
+  const id = useId();
+  const menu = useRef<HTMLDivElement>(null);
+  const place = (event: MouseEvent<HTMLButtonElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!menu.current) return;
+    // Under the row, or over it when the row sits too low for the choices to fit below.
+    const height = options.length * 45 + 2;
+    const below = box.bottom + 4 + height <= window.innerHeight - 8;
+    menu.current.style.top = below ? box.bottom + 4 + "px" : "auto";
+    menu.current.style.bottom = below ? "auto" : window.innerHeight - box.top + 4 + "px";
+    menu.current.style.transformOrigin = below ? "top left" : "bottom left";
+    menu.current.style.left = box.left + 8 + "px";
+  };
+  return (
+    <>
+      <button type="button" popoverTarget={id} onClick={place} aria-haspopup="menu" className="flex min-h-tap w-full items-center px-4 py-2.5 text-left text-tint active:bg-fill">{label}</button>
+      <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="more-menu more-menu-below menu-material w-56">
+        {options.map((option, index) => (
+          <button key={index} type="button" role="menuitem" onClick={() => { menu.current?.hidePopover(); option.onSelect(); }}
+            className={"menu-row" + (index > 0 ? " menu-row-line" : "")}>
+            <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

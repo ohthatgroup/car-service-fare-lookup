@@ -15,9 +15,11 @@ type Props = {
   /** The stop already chosen on the other end of the route, if any. */
   other: string | undefined;
   onPick: (place: string) => void;
+  /** In place of Pickup or Drop-off, when it picks another kind of place. */
+  title?: string;
 };
 
-export function StopPicker({ which, open, onClose, catalog, other, onPick }: Props) {
+export function StopPicker({ which, open, onClose, catalog, other, onPick, title }: Props) {
   const [query, setQuery] = useState("");
   const [browseAll, setBrowseAll] = useState(false);
   const close = () => { setQuery(""); setBrowseAll(false); onClose(); };
@@ -36,7 +38,7 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
 
   const search = (
     <SearchField
-      label={which === "pickup" ? "Search pickups" : "Search drop-offs"}
+      label={title ? "Search places" : which === "pickup" ? "Search pickups" : "Search drop-offs"}
       placeholder="Search"
       value={query}
       onChange={setQuery}
@@ -44,7 +46,7 @@ export function StopPicker({ which, open, onClose, catalog, other, onPick }: Pro
     />
   );
   return (
-    <Sheet open={open} onClose={close} title={which === "pickup" ? "Pickup" : "Drop-off"} fullscreen headerExtra={search}>
+    <Sheet open={open} onClose={close} title={title ?? (which === "pickup" ? "Pickup" : "Drop-off")} fullscreen headerExtra={search}>
       {typed ? (
         <>
           {hits.length || picked.length || !google.usable ? (
