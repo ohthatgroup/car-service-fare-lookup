@@ -98,7 +98,7 @@ export function SettingsScreen() {
       ))}
       <PlacesSheet open={group === "places"} onClose={() => setGroup(null)} settings={settings} catalog={catalog.data} onSave={patch => saved(patch)} />
       <DaySheet open={group === "day"} onClose={() => setGroup(null)} settings={settings} onPeriod={() => show("dashboard")} onSave={patch => saved(patch)} />
-      {owner ? <RidesSheet open={group === "rides"} onClose={() => setGroup(null)} settings={settings} onSave={patch => saved(patch)} onProblem={setNote} /> : null}
+      {owner ? <RidesSheet open={group === "rides"} onClose={() => setGroup(null)} settings={settings} onSave={patch => saved(patch)} /> : null}
       <SharingSheet open={group === "sharing"} onClose={() => setGroup(null)} owner={owner} settings={settings} links={linkCount}
         onVehicle={() => show("vehicle")} onLinks={() => show("reportLinks")} onSave={patch => saved(patch)} />
       {groupSheet("connections", "Connections", (

@@ -148,3 +148,82 @@ test("an airport pickup carries its flight, and Routes shows where the flight st
   const saved = ledger.writes.find(write => write.table === "fl2_rides" && write.method === "PATCH")?.row as Record<string, unknown>;
   expect(saved).toMatchObject({ flight: "DL 402", flight_departs_at: "2026-12-20T03:30:00.000Z" });
 });
+
+test("head-out alerts turn on from the switch: the phone is signed up and saved, and a failure shows by the switch", async ({ page }) => {
+  const ledger = emptyLedger();
+  ledger.tables.fl2_push_subscriptions = [];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  // A phone's push service, with a sign-up left over from an older key.
+  await page.addInitScript(() => {
+    let kept: unknown = null;
+    const made = (key: Uint8Array, endpoint: string) => ({
+      endpoint, options: { applicationServerKey: key.buffer }, toJSON: () => ({ endpoint, keys: { p256dh: "p256", auth: "auth" } }), unsubscribe: async () => { kept = null; return true; },
+    });
+    kept = made(new Uint8Array(65).fill(9), "https://push.test/old");
+    const pushManager = {
+      getSubscription: async () => kept,
+      subscribe: async ({ applicationServerKey: key }: { applicationServerKey: Uint8Array }) => {
+        if (kept) throw new DOMException("another key", "InvalidStateError");
+        return (kept = made(key, "https://push.test/new"));
+      },
+    };
+    const notification = { permission: "default", requestPermission: async () => (notification.permission = "granted") };
+    Object.defineProperty(window, "PushManager", { value: function PushManager() {}, configurable: true });
+    Object.defineProperty(window, "Notification", { value: notification, configurable: true });
+    Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve({ pushManager }), addEventListener() {}, register: async () => ({ update: async () => undefined }) }, configurable: true });
+  });
+  let sent = 0;
+  const calls: unknown[] = [];
+  await page.route("**/functions/v1/ride-alerts", route => {
+    const body = route.request().postDataJSON() as { kind: string };
+    calls.push(body);
+    return route.fulfill({ json: body.kind === "key" ? { key: Buffer.alloc(65, 4).toString("base64url") } : { sent } });
+  });
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Rides and runs" }).click();
+  const rides = page.getByRole("dialog", { name: "Rides and runs" });
+  const alerts = rides.getByRole("switch", { name: "Head-out alerts" });
+  await expect(alerts).not.toBeChecked();
+  // The first alert doesn't go out: the switch goes back off, and says why under it.
+  await alerts.click();
+  await expect(rides.getByRole("alert")).toHaveText("The first alert didn’t send. Try again");
+  await expect(alerts).not.toBeChecked();
+  await expect.poll(() => rides.evaluate(element => element.getAnimations().length)).toBe(0);
+  await page.screenshot(review("99a-alerts-problem"));
+  sent = 1;
+  await alerts.click();
+  await expect.poll(() => calls.at(-1)).toEqual({ kind: "on", endpoint: "https://push.test/new" });
+  await expect(alerts).toBeChecked();
+  await expect(rides.getByRole("alert")).toHaveCount(0);
+  expect(ledger.writes.filter(write => write.table === "fl2_push_subscriptions").at(-1)?.row).toEqual({ endpoint: "https://push.test/new", p256dh: "p256", auth: "auth" });
+});
+
+test("a ride says when its leave time is rough or from Home, and when it has none", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T04:20:00Z"));
+  const ledger = emptyLedger();
+  const ride = (id: string, more: Record<string, unknown>) => ({
+    id, ride_date: "2026-12-20", start_place: "Starting point not set", customer: null, fare: 90, status: "upcoming", job_id: null, tolls: null, traffic: false,
+    flight: null, flight_state: null, flight_departs_at: null, timed_at: "2026-12-20T04:00:00Z", ...more,
+  });
+  ledger.tables.fl2_rides = [
+    ride("home", { first_stop_at: "2026-12-20T05:45:00Z", stops: ["LaGuardia Airport"], end_place: "Crown Heights, Brooklyn, NY", leave_at: "2026-12-20T05:20:00Z",
+      legs: [{ minutes: 25, miles: 9, from: "Home" }, { minutes: 20, miles: 11 }] }),
+    // The end wasn't found, so only the drive to the first stop is kept, and no whole drive is shown.
+    ride("rough", { start_place: "94 Example Ave", first_stop_at: "2026-12-20T15:00:00Z", stops: ["Monsey, NY"], end_place: "Somewhere", leave_at: "2026-12-20T14:00:00Z",
+      legs: [{ minutes: 60, miles: 40, about: true }] }),
+    ride("lost", { first_stop_at: "2026-12-20T18:00:00Z", stops: ["Qwerty"], end_place: "Monsey, NY", leave_at: null, legs: null }),
+  ];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.route("**/functions/v1/ride-alerts", route => route.fulfill({ json: {} }));
+  await page.goto("/routes");
+  await expect(page.getByRole("button", { name: /Crown Heights/ })).toContainText("Leave 12:20 AM from Home · First stop 12:45 AM");
+  await expect(page.getByRole("button", { name: /Somewhere/ })).toContainText("Leave ~9:00 AM · First stop 10:00 AM");
+  await expect(page.getByRole("button", { name: /→ Monsey, NY/ })).toContainText("No leave time · First stop 1:00 PM");
+  await page.screenshot(review("99b-leave-times"));
+  await page.getByRole("button", { name: /Somewhere/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Ride" });
+  await expect(sheet.getByText("~9:00 AM")).toBeVisible();
+  await expect(sheet.getByText("Driving")).toHaveCount(0);
+});

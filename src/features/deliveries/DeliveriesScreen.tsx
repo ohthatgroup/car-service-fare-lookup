@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { money } from "../../lib/money";
 import { Glass, Close, MoreMenu, Plus, Row, Screen, Section } from "../../ui";
 import { workDay } from "../ledger";
-import { FlightCard, FlightStrip, flightShows, flightStrips, nyTimeLabel, RideSheet, useRides, type Ride } from "../rides";
+import { FlightCard, FlightStrip, flightShows, flightStrips, leaveLabel, nyTimeLabel, RideSheet, useRides, type Ride } from "../rides";
 import { useAccount } from "../account";
 import { tally, type Run } from "./plan";
 import { NewRunSheet } from "./NewRunSheet";
@@ -153,7 +153,8 @@ function rideGroups(rides: readonly Ride[]): Ride[][] {
 
 /** A ride's row: the places, then when to leave and reach the first stop and how many stops, and the fare. */
 function rideLine(ride: Ride): { label: string; subtitle?: string; detail?: string } {
-  const parts = [ride.leaveAt ? "Leave " + nyTimeLabel(ride.leaveAt) : null, ride.firstStopAt ? "First stop " + nyTimeLabel(ride.firstStopAt) : null,
+  const leave = leaveLabel(ride);
+  const parts = [leave ? "Leave " + leave : ride.timed && ride.firstStopAt ? "No leave time" : null, ride.firstStopAt ? "First stop " + nyTimeLabel(ride.firstStopAt) : null,
     ride.stops.length ? ride.stops.length + (ride.stops.length === 1 ? " stop" : " stops") : null, flightShows(ride) ? null : ride.flight].filter(Boolean);
   return { label: ride.start + " → " + ride.end, subtitle: parts.join(" · ") || undefined, detail: ride.fare == null ? undefined : money(ride.fare) };
 }
