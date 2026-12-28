@@ -83,5 +83,5 @@ test("a driver's day, start to finish", async ({ page, context }) => {
   await page.getByRole("button", { name: "Save and share" }).click();
   await expect.poll(() => ledger.writes.filter(write => write.table === "fl2_route_prices").map(write => write.row))
     .toEqual([expect.objectContaining({ kind: "base", from_key: "borough park", to_key: "jfk", one_way: 95, round_trip: null })]);
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("Base price · One way");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("Base price$95");
 });

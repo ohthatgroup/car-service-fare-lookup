@@ -54,12 +54,14 @@ export function endsAtHub(catalog: Catalog, settings: Ledger["settings"], to: st
  * The owner's own price for a route, beside the sheet price. Round trips count both ways with the
  * passenger and no empty drive back. Hidden for everyone but the owner.
  */
-export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHours = 0, listed: given }: {
+export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHours = 0, listed: given, typed: overJob = false }: {
   catalog: Catalog; from: string; to: string; round: boolean; sheetTotal: number | null; draft: RateDraft | null;
   /** The route's price-list row, with its Google miles and minutes; looked up in the catalog when not given. */
   listed?: { miles?: number | null; minutes?: number | null; tolls?: number | null };
   /** Waiting the quote charges for by the hour, counted as time worked. */
   waitHours?: number;
+  /** The row's miles or minutes were typed on the quote, so they stand in place of a past job's. */
+  typed?: boolean;
 }): OwnRate {
   const ledger = useLedger();
   if (ledger.userId == null) return { status: "hidden" };
@@ -68,7 +70,7 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
   const rental = rentalOn(rentals, todayNY());
   const hub = round || endsAtHub(catalog, settings, to);
   const keyOf = (name: string | null) => placeKey(catalog.resolvePlace(name ?? ""));
-  const past = prefillFromJobs({ from, to }, jobs, drives, keyOf, endsAtHub(catalog, settings, to));
+  const past = overJob ? null : prefillFromJobs({ from, to }, jobs, drives, keyOf, endsAtHub(catalog, settings, to));
   const pastInputs: RateDraft | null = past
     ? round
       ? { miles: past.miles * 2, hours: past.hours * 2 }
@@ -92,7 +94,9 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
     passengerPerHr: inputs.passengerPerHr,
   };
   const result = calcFare(trip, settings, rental, hub);
-  const waited = { ...trip, waitHours: (Number(trip.waitHours) || 0) + waitHours };
+  // A past job brings miles and time but no tolls; what the trip costs still counts the route's own.
+  const own = past && given && draft?.tolls == null ? mapsDraft(given, round, hub) : null;
+  const waited = { ...trip, ...(own ? { tolls: own.tolls, returnTolls: own.returnTolls } : {}), waitHours: (Number(trip.waitHours) || 0) + waitHours };
   // Counted by the day, the car is paid whatever the trip, so a trip's take-home leaves it out.
   const byDay = settings.carRecovery === "day";
   const at = (fare: number) => {

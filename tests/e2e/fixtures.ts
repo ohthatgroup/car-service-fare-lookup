@@ -209,7 +209,7 @@ export async function period(page: Page, name: "Day" | "Week" | "Rental period" 
 
 /** Types a new price over the big one on the quote, as a driver would: tap it, type, done. */
 export async function typePrice(page: Page, price: string) {
-  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /change it$/ }).click();
+  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Price .*change it$/ }).click();
   await page.getByRole("textbox", { name: "Price" }).fill(price);
   await page.getByRole("textbox", { name: "Price" }).press("Enter");
 }
@@ -221,7 +221,7 @@ export async function more(page: Page, item: string | RegExp) {
 }
 
 /** Picks an option from a row's drop-down choices, such as Group by → Toll. */
-export async function choose(scope: Page | Locator, label: string, option: string) {
+export async function choose(scope: Page | Locator, label: string, option: string | RegExp) {
   await scope.getByRole("button", { name: new RegExp("^" + label + ", ") }).click();
   const page = "goto" in scope ? scope : scope.page();
   await page.getByRole("menuitemradio", { name: option }).click();

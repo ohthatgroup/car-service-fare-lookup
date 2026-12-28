@@ -32,6 +32,8 @@ export type SheetSelection = {
   extras: Extras;
   /** The mini van line's name, where the driver set their own. */
   minivanLabel?: string | null;
+  /** The mini van addition typed for this quote, in place of the price band's. */
+  minivanAmount?: number | null;
 };
 
 export type QuoteLine = { label: string; amount: number };
@@ -139,7 +141,7 @@ export function sheetQuote(selection: SheetSelection, rule: BaseRule | undefined
   }
   if (minivan) {
     // Round trips size the mini van addition from the printed one-way price; one way from the price quoted.
-    const add = miniVanAddition(round ? oneWay : base, rule, trip);
+    const add = selection.minivanAmount ?? miniVanAddition(round ? oneWay : base, rule, trip);
     if (add != null) {
       lines.push({ label: selection.minivanLabel?.trim() || MINIVAN, amount: add });
       total += add;
@@ -165,7 +167,7 @@ export function zoneQuote(printed: string, customPrice: CustomPrice | null, extr
  * The mini van addition on your rate, sized the way the route's sheet or calculated price sizes it: one way from the
  * price quoted, a round trip from the route's printed one-way price.
  */
-export type RateMinivan = { rule: BaseRule | undefined; oneWay: number | null; label?: string | null };
+export type RateMinivan = { rule: BaseRule | undefined; oneWay: number | null; label?: string | null; amount?: number | null };
 
 export function rateQuote(rate: number, customPrice: CustomPrice | null, key: PriceKey, extras: Extras, minivan?: RateMinivan | null): SheetQuote & { complex: false } {
   const custom = customPrice && customPrice.trip === key && customPrice.price > 0 ? customPrice.price : null;
@@ -175,7 +177,7 @@ export function rateQuote(rate: number, customPrice: CustomPrice | null, key: Pr
   lines.push({ label: "Base fare", amount: base });
   let total = base;
   if (minivan) {
-    const add = key === "rate-round" ? miniVanAddition(minivan.oneWay, minivan.rule, "round") : miniVanAddition(base, minivan.rule, "oneway");
+    const add = minivan.amount ?? (key === "rate-round" ? miniVanAddition(minivan.oneWay, minivan.rule, "round") : miniVanAddition(base, minivan.rule, "oneway"));
     if (add != null) {
       lines.push({ label: minivan.label?.trim() || MINIVAN, amount: add });
       total += add;

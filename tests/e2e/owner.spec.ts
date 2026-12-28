@@ -25,7 +25,8 @@ test("the owner's rate is a tap away in More, and the one shown is the one share
 
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$85");
-  await expect(price).toContainText(/Fare sheet · One way · \$\d+\.\d\d\/hr/);
+  await expect(price).toContainText("Fare sheet$85");
+  await expect(price.getByRole("group", { name: "Take-home" })).toContainText(/Take-home\$\d+.*Car−\$\d+.*Gas−\$\d/);
   // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90, in a row under the price.
   await expect(price.getByRole("button", { name: /^Your rate\s*\$90/ })).toBeVisible();
   await page.getByRole("button", { name: "More" }).click();
@@ -35,7 +36,7 @@ test("the owner's rate is a tap away in More, and the one shown is the one share
   await page.screenshot(shot("10-owner-rate-row"));
   await price.getByRole("button", { name: /^Your rate/ }).click();
   await expect(price).toContainText("$90");
-  await expect(price).toContainText("Your rate · One way");
+  await expect(price).toContainText("Your rate$90");
   await expect(price.getByRole("button", { name: /^Fare sheet\s*\$85/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Share" }).click();
@@ -43,7 +44,7 @@ test("the owner's rate is a tap away in More, and the one shown is the one share
   await expect.poll(() => [...saved.values()]).toEqual([expect.objectContaining({ amount: "$90" })]);
 });
 
-test("the owner types their own price on their rate: the price changes and shows what it leaves per hour", async ({ page }) => {
+test("the owner types their own price on their rate: the price changes and shows what they take home", async ({ page }) => {
   await mockDatabase(page, new Map(), ownerLedger());
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
@@ -53,12 +54,13 @@ test("the owner types their own price on their rate: the price changes and shows
 
   await typePrice(page, "120");
   await expect(price).toContainText("$120");
-  await expect(price).toContainText("Your price · One way");
-  const costs = price.getByLabel("Per hour", { exact: true });
+  await expect(price).toContainText("Your price$120");
+  const costs = price.getByRole("group", { name: "Take-home" });
   await expect(costs).toContainText(/Gas−\$\d/);
-  await expect(costs).toContainText(/Car recovery−\$\d/);
-  await expect(costs).toContainText("Time1 hr 30 min");
-  await expect(costs).toContainText(/Per hour\$\d+\.\d\d/);
+  await expect(costs).toContainText(/Car−\$\d/);
+  // No tolls on the trip: no Tolls figure.
+  await expect(costs).not.toContainText("Tolls");
+  await expect(costs).not.toContainText("hour");
   await expect(price).not.toContainText("Adjusted");
 
   await more(page, "Log job");
@@ -80,11 +82,11 @@ test("the owner saves a typed price as the base price everyone sees", async ({ p
   await page.getByRole("button", { name: "Save and share" }).click();
   await expect.poll(() => ledger.writes.filter(write => write.table === "fl2_route_prices" && write.method === "POST").map(write => write.row))
     .toEqual([expect.objectContaining({ kind: "base", from_key: "borough park", to_key: "jfk", one_way: null, round_trip: 140 })]);
-  await expect(price).toContainText("Base price · Return");
+  await expect(price).toContainText("Base price$140");
   await expect(price).toContainText("$140");
 });
 
-test("Mini van is on for every quote unless Settings turns it off, and More turns it off for one quote", async ({ page }) => {
+test("Mini van is on for every quote unless Settings turns it off, and its line comes off one quote", async ({ page }) => {
   const ledger = ownerLedger();
   (ledger.tables.calc_configs?.[0] as { config: Record<string, unknown> }).config.minivanDefault = undefined;
   await mockDatabase(page, new Map(), ledger);
@@ -100,7 +102,7 @@ test("Mini van is on for every quote unless Settings turns it off, and More turn
   await expect(price).toContainText("Minivan / SUV (8 passenger)");
   await page.screenshot(shot("10b-owner-rate-minivan"));
   await price.getByRole("button", { name: /^Fare sheet/ }).click();
-  await more(page, /Mini van/);
+  await price.getByRole("button", { name: "Remove Minivan / SUV (8 passenger)" }).click();
   await expect(price).toContainText("$85");
   await expect(price.getByRole("button", { name: /^Your rate\s*\$90/ })).toBeVisible();
   await expect(page).toHaveURL(/mv=0/);
@@ -152,7 +154,7 @@ test("on a route with no past job, the owner adds miles and time", async ({ page
 
   // An hour at $55.50 and 20 miles of fuel, rounded to $5: $60. Used once entered.
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$60");
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("Your rate · One way");
+  await expect(page.getByRole("region", { name: "Price" })).toContainText("Your rate$60");
 });
 
 test("a route with Google Maps miles and time starts the rate from them", async ({ page }) => {
@@ -411,14 +413,13 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
   await page.goto("/dashboard?v=rental");
   await expect(page.getByRole("button", { name: /^Test car, car so far \$357\.14 of \$2,500/ })).toBeVisible();
 
-  // The quote: the car is paid by the day, so a trip's per hour leaves it out.
+  // The quote: the car is paid by the day, so a trip's take-home leaves it out.
   await page.goto("/?f=Borough%20Park&t=JFK");
   await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
   await typePrice(page, "120");
-  const costs = page.getByRole("region", { name: "Price" }).getByLabel("Per hour", { exact: true });
+  const costs = page.getByRole("region", { name: "Price" }).getByRole("group", { name: "Take-home" });
   await expect(costs).toContainText(/Gas−\$\d/);
-  await expect(costs).not.toContainText("Car recovery");
-  await expect(costs).toContainText("Time1 hr 30 min");
+  await expect(costs).not.toContainText("Car");
 });
 
 test("the owner quotes by the hour: job time at the hourly rate, with gas for the usual miles an hour", async ({ page }) => {
