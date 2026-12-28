@@ -117,11 +117,9 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("region", { name: "Price" })).toContainText("$85");
       await page.getByRole("switch", { name: "Return" }).check();
       await snap(page, "05-price-options");
-      await page.getByRole("button", { name: "More" }).click();
-      await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
-      await snap(page, "05b-more-menu");
-      await page.getByRole("menuitemcheckbox", { name: /^Mini van/ }).click();
-      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /change it$/ }).click();
+      await page.getByRole("button", { name: "Add Minivan / SUV (8 passenger)" }).click();
+      await snap(page, "05b-van-line");
+      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Price .*change it$/ }).click();
       await page.getByRole("textbox", { name: "Price" }).fill("140");
       await snap(page, "06-typing-price");
       await page.getByRole("textbox", { name: "Price" }).press("Enter");
@@ -268,7 +266,7 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       // No past job on the route: the rate starts from the miles and minutes stored with the price.
       await page.goto("/?f=Monroe&t=Greenpoint");
-      await expect(page.getByRole("region", { name: "Price" })).toContainText("/hr");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Take-home");
       await snap(page, "26-rate-from-maps");
       await more(page, "Edit miles and time");
       const rate = page.getByRole("dialog", { name: "Your rate" });
@@ -365,14 +363,14 @@ for (const theme of ["light", "dark"] as const) {
         ? route.fulfill({ json: { miles: 56, minutes: 85, tolls: 22.25 } }) : route.fallback());
       await page.route("**/rest/v1/fl2_route_prices**", route => route.fulfill({ json: [{ user_id: OWNER_ID, kind: "mine", from_key: "monsey", to_key: "albany colonie ny", one_way: 200, round_trip: null }] }));
       await page.goto("/?f=Monsey&t=" + encodeURIComponent("Albany (Colonie NY)"));
-      await expect(page.getByRole("region", { name: "Price" })).toContainText("My price · One way");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("My price$200");
       await snap(page, "20a-owner-my-price");
       await typePrice(page, "210");
       await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Save for/ }).click();
       await snap(page, "20a2-owner-save-for");
       await page.keyboard.press("Escape");
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await expect(page.getByRole("region", { name: "Price" })).toContainText("/hr");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Take-home");
       await snap(page, "20-owner-price");
       await snap(page, "20-owner-price-full", true);
       await page.getByRole("button", { name: "More" }).click();
@@ -399,25 +397,47 @@ for (const theme of ["light", "dark"] as const) {
       // Test data shaped like Williamsburg to Monsey: one bridge going, more on the way back.
       await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 44.5, minutes: 75, tolls: 30.96, tolls_out: 7.46, tolls_back: 23.5 } }));
       await page.goto("/?f=Williamsburg&t=Monsey");
-      await expect(page.getByRole("region", { name: "Price" })).toContainText("Calculated");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Base$59.14");
       await page.getByRole("button", { name: "More" }).click();
       await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
       const rate = page.getByRole("dialog", { name: "Your rate" });
       await expect(rate.getByRole("textbox", { name: "Tolls", exact: true }).first()).toHaveValue("7.46");
       await snap(page, "21c-rate-trip-tolls");
 
-      // The Tolls menu adds the drive back's tolls to the one-way price, and Return takes it away again.
+      // The Tolls line's Both ways adds the drive back's tolls to the one-way price, and Return takes the choice away.
       await page.keyboard.press("Escape");
       await expect(rate).toBeHidden();
       const price = page.getByRole("region", { name: "Price" });
-      const tripOnly = await price.innerText();
-      await expect(page.getByRole("button", { name: "Tolls, Trip only · $7.46" })).toBeVisible();
-      await snap(page, "21d-tolls-trip-only", true);
-      await choose(page, "Tolls", "Trip and return · $30.96");
-      await expect(price).not.toHaveText(tripOnly);
-      await snap(page, "21e-tolls-trip-and-return", true);
+      const costs = price.getByRole("group", { name: "Take-home" });
+      await expect(costs).toContainText("Tolls−$7.46");
+      await snap(page, "21d-price-parts", true);
+      await page.getByRole("button", { name: "Tolls, One way" }).click();
+      await snap(page, "21e-tolls-drop-down");
+      await page.getByRole("menuitemradio", { name: /^Both ways/ }).click();
+      // The drive back's tolls are in the price and in what it costs.
+      await expect(costs).toContainText("Tolls−$30.96");
+      await snap(page, "21f-tolls-both-ways", true);
+      await price.getByRole("button", { name: /^Per mile/ }).click();
+      await price.getByRole("textbox", { name: "Per mile" }).fill("1.6");
+      await expect(price.getByRole("button", { name: /^Calculated/ })).toBeVisible();
+      await snap(page, "21g-typing-a-part");
+      await price.getByRole("textbox", { name: "Per mile" }).press("Enter");
+      // The narrowest iPhone, with a long trip's bigger figures: every line and figure stays inside the card.
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 320, height: 800 });
+      await price.getByRole("button", { name: /^Miles/ }).click();
+      await price.getByRole("textbox", { name: "Miles" }).fill("1467");
+      await price.getByRole("textbox", { name: "Miles" }).press("Enter");
+      await snap(page, "21h-narrow-long-trip", true);
+      expect(await price.evaluate(card => {
+        const right = card.getBoundingClientRect().right;
+        return [...card.querySelectorAll("dl, dl *")].filter(node => node.getBoundingClientRect().right > right).length;
+      })).toBe(0);
+      if (size) await page.setViewportSize(size);
       await page.getByRole("switch", { name: "Return" }).check();
       await expect(page.getByRole("button", { name: /^Tolls, / })).toBeHidden();
+      await expect(price).toContainText("Return$");
+      await snap(page, "21i-return-parts", true);
     });
 
     test("owner Today", async ({ page }) => {

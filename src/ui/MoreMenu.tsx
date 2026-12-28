@@ -64,7 +64,7 @@ export function MoreMenu({ items, label = "More", below = false, icon, buttonCla
  * the choices out of sight until they're wanted. The list drops from under the title.
  */
 export function PullDown<T extends string>({ label, title, value, options, onChange }: {
-  label: string; title: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void;
+  label: string; title: string; value: T; options: readonly { value: T; label: string; detail?: string }[]; onChange: (value: T) => void;
 }) {
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
@@ -97,6 +97,7 @@ export function PullDown<T extends string>({ label, title, value, options, onCha
           >
             <span className="grid w-4 shrink-0 place-items-center" aria-hidden="true">{option.value === value ? <Checkmark className="w-3.5" /> : null}</span>
             <span className="flex-1">{option.label}</span>
+            {option.detail ? <span className="text-label-2 tabular-nums">{option.detail}</span> : null}
           </button>
         ))}
       </div>

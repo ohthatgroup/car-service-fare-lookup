@@ -1,4 +1,4 @@
-import { expect, mockDatabase, more, test, typePrice } from "./fixtures";
+import { choose, expect, mockDatabase, test, typePrice } from "./fixtures";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -27,7 +27,7 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
 
   await page.getByRole("switch", { name: "Return" }).check();
   await expect(price).toContainText("$130");
-  await more(page, "Mini van");
+  await page.getByRole("button", { name: "Add Minivan / SUV (8 passenger)" }).click();
   await expect(price).toContainText("$145");
   await expect(page).toHaveURL(/trip=round/);
   await expect(page).toHaveURL(/mv=1/);
@@ -59,8 +59,7 @@ test("a price worked out by the formula says so", async ({ mocked: page }) => {
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
   await page.goto("/?f=Boro%20Park&t=JFK%20Airport&trip=round&mv=1");
   await expect(page.getByRole("region", { name: "Price" })).toContainText("$145");
-  await page.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: /^Mini van/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Remove Minivan / SUV (8 passenger)" })).toBeVisible();
 });
 
 test("swapping the stops keeps the round trip", async ({ mocked: page }) => {
@@ -103,7 +102,7 @@ test("any two addresses get a calculated price from Google's miles, minutes and 
   await expect(price).toContainText("$280");
   await expect(page).toHaveURL(/trip=round/);
   // The minivan addition is there on an address-to-address trip too.
-  await more(page, "Mini van");
+  await page.getByRole("button", { name: "Add Minivan / SUV (8 passenger)" }).click();
   await expect(price).toContainText("$303");
 });
 
@@ -132,6 +131,46 @@ test("a typed price is for this quote, with the calculated price a tap away unde
   await price.getByRole("button", { name: /^Calculated\s*\$110/ }).click();
   await expect(price).toContainText("$110");
   await expect(price).toContainText("Calculated · One way");
+});
+
+test("a calculated price lists its parts, and each is typed over in place", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 39.6, minutes: 50, tolls: 9, tolls_out: 4.5, tolls_back: 4.5 } }));
+  await page.goto("/?f=" + encodeURIComponent("1 Main St, Monsey, NY") + "&t=" + encodeURIComponent("1 Broad St, Newark, NJ") + "&mv=1");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("$170");
+  for (const part of ["Base$59.14", "39.6 mi×$2.35$93.06", "$4.50", "Minivan / SUV (8 passenger)$15", "Rounding−$1.70"]) await expect(price).toContainText(part);
+  // Signed out, there's no take-home or cost anywhere on it.
+  await expect(price).toContainText("Calculated · One way");
+  await expect(price).not.toContainText(/Take-home|Gas|Car/);
+  await page.screenshot(shot("07d-price-parts"));
+
+  await price.getByRole("button", { name: /^Per mile \$2\.35/ }).click();
+  await price.getByRole("textbox", { name: "Per mile" }).fill("1.6");
+  // $59.14 + 39.6 × $1.60 + $4.50, to the nearest $5, and $15.
+  await expect(price).toContainText("$140");
+  await expect(price).toContainText("Rounding−$2");
+  await price.getByRole("textbox", { name: "Per mile" }).press("Enter");
+  await price.getByRole("button", { name: /^Calculated\s*\$170/ }).click();
+  await expect(price).toContainText("$2.35$93.06");
+  await expect(price.getByRole("button", { name: /^Calculated/ })).toHaveCount(0);
+
+  // The tolls count one way or both, or what's typed.
+  await choose(page, "Tolls", /^Both ways/);
+  await expect(price).toContainText("$175");
+  await price.getByRole("button", { name: /^Tolls \$9/ }).click();
+  await price.getByRole("textbox", { name: "Tolls" }).fill("30");
+  await expect(price).toContainText("$195");
+  await choose(page, "Tolls", /^One way/);
+  await expect(price).toContainText("$170");
+
+  // The van comes off its own line, and back.
+  await price.getByRole("button", { name: "Remove Minivan / SUV (8 passenger)" }).click();
+  await expect(price).toContainText("$155");
+  await expect(page).not.toHaveURL(/mv=1/);
+  await price.getByRole("button", { name: "Add Minivan / SUV (8 passenger)" }).click();
+  await price.getByRole("button", { name: /^Minivan \/ SUV \(8 passenger\) \$15/ }).click();
+  await price.getByRole("textbox", { name: "Minivan / SUV (8 passenger)" }).fill("25");
+  await expect(price).toContainText("$180");
 });
 
 test("View map shows the quoted trip's road, miles, drive and tolls", async ({ mocked: page }) => {
