@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { GlassSwitch, Screen, Section, SwitchRow } from "../../ui";
 import { Ledger } from "../ledger";
 import { calcFare } from "../pricing";
@@ -16,6 +16,7 @@ const sampleRate = calcFare(SAMPLE_TRIP, SAMPLE_SETTINGS, null, true);
 const sampleSheetTakeHome = calcFare({ ...SAMPLE_TRIP, adjustedFare: 85 }, SAMPLE_SETTINGS, null, true).takeHome;
 
 const noop = () => undefined;
+const DeliveriesLab = lazy(() => import("./DeliveriesLab"));
 
 /** Every switch state side by side, including the glass knob that normally shows only under a finger. */
 const SAMPLE_LEDGER = Ledger.parse({ settings: { dailyHours: 8, weeklyHours: 45 }, rentals: sampleLedger.rentals, jobs: sampleLedger.jobs,
@@ -23,6 +24,8 @@ const SAMPLE_LEDGER = Ledger.parse({ settings: { dailyHours: 8, weeklyHours: 45 
 
 export default function LabScreen() {
   const [today, setToday] = useState<TodaySearch>({ d: "2026-11-24" });
+  const deliveries = new URLSearchParams(location.search).get("deliveries");
+  if (deliveries) return <Suspense fallback={null}><DeliveriesLab screen={deliveries} /></Suspense>;
   if (new URLSearchParams(location.search).has("today")) {
     return <TodayContent search={today} onSearch={setToday} today="2026-11-28" ledger={SAMPLE_LEDGER} />;
   }
