@@ -1,7 +1,7 @@
-import { PRICE_SHEET_PDF } from "../../lib/config";
 import { money, plainPrice } from "../../lib/money";
 import { Row, Section, Sheet } from "../../ui";
 import { formulaParts, formulaRoundTrip } from "../fares";
+import { sheetPdfFor } from "./sheetPdf";
 import { lineLabel, type PublicFare } from "./publicFare";
 
 const SOURCE = { sheet: "Price sheet", formula: "Formula", community: "Community price", zone: "Zone fare", rate: "Driver's rate", custom: "Driver's price" } as const;
@@ -38,7 +38,7 @@ export function BreakdownSheet({ fare, open, onClose }: { fare: PublicFare; open
         </Section>
       ) : basis ? (
         <Section header={SOURCE[basis.source]}>
-          {basis.source === "sheet" ? <Row label="Price sheets" detail="PDF" onClick={() => go(PRICE_SHEET_PDF)} /> : null}
+          {basis.source === "sheet" ? <Row label="Price sheets" detail="PDF" onClick={() => go(sheetPdfFor(fare.from, fare.to))} /> : null}
           {base != null ? <Row label={trip} detail={money(base)} /> : null}
         </Section>
       ) : baseLine ? (
