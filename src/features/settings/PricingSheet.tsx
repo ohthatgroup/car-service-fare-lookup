@@ -58,11 +58,11 @@ export function PricingSheet({ open, onClose, owner, minivanDefault, minivanLabe
           <>
             <Section header="Borough Park" footer={problem ?? undefined}>
               {AREAS.map(area => (
-                <Row key={area} label={AREA_LABEL[area]} detail={money(pricing.areas[area].base) + " + " + money(pricing.areas[area].perMile) + "/mi"} onClick={() => setSheet(area)} />
+                <Row key={area} label={<span className="whitespace-nowrap">{AREA_LABEL[area]}</span>} detail={<span className="text-subhead whitespace-nowrap">{money(pricing.areas[area].base) + " + " + money(pricing.areas[area].perMile) + "/mi"}</span>} onClick={() => setSheet(area)} />
               ))}
             </Section>
             <Section header="Every other town">
-              <Row label="Rates" subtitle={money(pricing.cityPerMile) + "/mi + " + money(pricing.cityPerMinute) + "/min, then " + money(pricing.outBase) + " + " + money(pricing.outPerMile) + "/mi"} onClick={() => setSheet("formula")} />
+              <Row label="Rates" subtitle={<span className="text-footnote whitespace-nowrap">{money(pricing.cityPerMile) + "/mi + " + money(pricing.cityPerMinute) + "/min · " + money(pricing.outBase) + " + " + money(pricing.outPerMile) + "/mi"}</span>} onClick={() => setSheet("formula")} />
             </Section>
             <Section header="Every price">
               <Row label="Rounding and return" detail={money(pricing.roundTo) + ", " + pricing.roundTrip + "×"} onClick={() => setSheet("rounding")} />

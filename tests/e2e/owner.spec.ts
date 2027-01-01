@@ -563,6 +563,7 @@ test("the owner sets a Borough Park area's rates, and the other areas' stay", as
   const pricing = page.getByRole("dialog", { name: "Pricing" });
   await pricing.getByRole("button", { name: /^Manhattan, north\s*\$45 \+ \$3\.50\/mi/ }).click();
   const area = page.getByRole("dialog", { name: "Manhattan, north" });
+  await page.screenshot(shot("33a-pricing-area"));
   await expect(area.getByRole("textbox", { name: "Return, less" })).toHaveValue("10");
   await area.getByRole("textbox", { name: "Base" }).fill("48");
   await area.getByRole("button", { name: "Done" }).click();
