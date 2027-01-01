@@ -12,10 +12,10 @@ const show = (value: number | null | undefined, scale = 1) => (value == null || 
 const read = (text: string, scale = 1) => (text === "" ? undefined : (parseFloat(text) || 0) / scale);
 
 /**
- * Miles and time for your rate, or job time when it's by the hour. Prefilled from your last job on the route;
- * anything typed here wins.
+ * Miles and time behind the trip's minimum, or job time when it's by the hour. Prefilled from your last job on the
+ * route; anything typed here wins. It never changes the quote's price unless `onUse` is pressed.
  */
-export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onChange }: {
+export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onChange, onUse }: {
   open: boolean;
   onClose: () => void;
   inputs: RateDraft;
@@ -23,6 +23,8 @@ export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onCh
   round: boolean;
   rates: ReturnType<typeof calcRates>;
   onChange: (draft: RateDraft) => void;
+  /** Quotes what the sheet comes to, such as a job by the hour. */
+  onUse?: () => void;
 }) {
   const saveSettings = useSaveSettings();
   const initial = (): Text => ({
@@ -68,7 +70,7 @@ export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onCh
     <Sheet
       open={open}
       onClose={onClose}
-      title="Your rate"
+      title="Minimum"
       trailing={<button type="button" onClick={done} className="min-h-tap px-2 font-semibold text-tint">Done</button>}
     >
       <Section>
@@ -97,6 +99,10 @@ export function RateSheet({ open, onClose, inputs, endsAtHub, round, rates, onCh
           <MoneyField label="Tolls" {...field("returnTolls")} />
         </Section>
       )}
+      {/* Only once there's enough typed for a price. */}
+      {onUse && (parseFloat(text.minutes) || 0) > 0 && (hourly ? fee != null : (read(text.miles) ?? 0) > 0) ? (
+        <Section><Row label="Use as price" tint onClick={() => { done(); onUse(); }} /></Section>
+      ) : null}
 
       {/* The options to add, as a bottom drawer. The rows live in the sheet, not here. */}
       <Sheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title="Extra charges">

@@ -86,7 +86,7 @@ test("a route's three prices: the one in use is the big one, and a tap on anothe
   await signInAs(page, DRIVER_ID, "other.driver@example.com");
   await page.goto("/?f=Borough%20Park&t=JFK&mv=0");
   const price = page.getByRole("region", { name: "Price" });
-  const rows = price.getByRole("button", { name: /^(Calculated|My price|Sheet|Your rate)/ });
+  const rows = price.getByRole("button", { name: /^(Calculated|My price|Sheet)/ });
   await expect(price).toContainText("My price$100");
   await expect(rows).toHaveText(["Calculated$110", "Sheet$85"]);
   await rows.filter({ hasText: "Sheet" }).click();

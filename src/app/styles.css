@@ -319,3 +319,8 @@ html:has(dialog.sheet[open]), html:has(dialog.sheet[open]) body { overflow: hidd
   .run-map canvas { filter: invert(1) hue-rotate(180deg) brightness(0.9); }
   .run-map .maplibregl-ctrl-attrib { filter: invert(1); }
 }
+
+/* The stretch of the take-home bar between a price and the trip's minimum: what the price is short. */
+.minimum-gap {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--sys-red) 45%, transparent) 0 3px, color-mix(in srgb, var(--sys-red) 14%, transparent) 3px 7px);
+}
