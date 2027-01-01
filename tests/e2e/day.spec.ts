@@ -1,4 +1,4 @@
-import { captureShareSheet, expect, mockDatabase, more, ownerAximote, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
+import { captureShareSheet, expect, mockDatabase, more, ownerAximote, signInAsOwner, test, typePrice, quoteMinimum, type Ledger } from "./fixtures";
 
 /**
  * A driver's whole day in one run, as Shimmy would use it: quote and share, log the job with no signal and see it send,
@@ -26,10 +26,10 @@ test("a driver's day, start to finish", async ({ page, context }) => {
     { source_key: "api:v1:q", started_at: "2026-11-26T15:25:00Z", ended_at: "2026-11-26T16:10:00Z", distance_mi: 19, duration_minutes: 45, fuel_gallons: 1.5, origin: "Brooklyn", destination: "Jamaica" },
   ] } }));
 
-  // 1. Quote, pick your rate, share it. Opening the app has already saved the day's new drives, to match later.
+  // 1. Quote the minimum, share it. Opening the app has already saved the day's new drives, to match later.
   await page.goto("/?f=Borough%20Park&t=JFK");
   await expect.poll(() => ledger.writes.map(write => write.table)).toEqual(["fl2_segments"]);
-  await more(page, /^Your rate\s*\$90/);
+  await quoteMinimum(page);
   await page.getByRole("button", { name: "Share" }).click();
   await expect.poll(async () => (await shared()).length).toBe(1);
   await expect.poll(() => [...saved.values()]).toEqual([expect.objectContaining({ amount: "$90" })]);

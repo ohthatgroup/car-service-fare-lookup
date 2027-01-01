@@ -7,7 +7,7 @@ import type { QuoteLine } from "../pricing";
 type AreaMenu<T extends string> = { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void };
 
 type Props<T extends string> = {
-  /** What the price is called, on the one line that stands for it when it has no parts: "My price", "Your rate". */
+  /** What the price is called, on the one line that stands for it when it has no parts: "My price", "Sheet". */
   name: string | null;
   /** The quote's lines, the price's own first. */
   lines: QuoteLine[];

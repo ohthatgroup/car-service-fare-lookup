@@ -55,6 +55,8 @@ export type OwnRate =
   | {
       status: "ready";
       result: CalcResult;
+      /** The least to charge for the trip as it's quoted, any waiting included: the hourly goal once the car, gas and tolls are paid. */
+      minimum: number;
       /** Take-home if the sheet price is charged instead, from the same miles, time and costs. */
       sheetTakeHome: number | null;
       /** The trip at any price: gas, car recovery, time, take-home and per hour, from the same miles and time plus any waiting charged by the hour. */
@@ -136,11 +138,13 @@ export function useOwnRate({ catalog, from, to, round, sheetTotal, draft, waitHo
     return { ...trip, recovery: 0, expenses: round2(trip.expenses - trip.recovery), takeHome,
       effectivePerHour: trip.totalHours > 0 ? round2(takeHome / trip.totalHours) : null };
   };
+  const minimum = calcFare(waited.trip, settings, rental, waited.hub).suggestedFare;
   const sheetTakeHome = sheetTotal == null ? null : at(sheetTotal).takeHome;
   const typed = draft && (draft.miles != null || draft.hours != null);
   return {
     status: "ready",
     result,
+    minimum,
     sheetTakeHome,
     at,
     endsAtHub: hub || empty.end != null,

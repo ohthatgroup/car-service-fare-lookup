@@ -15,7 +15,7 @@ import { useOwnRate, type RateDraft } from "./ownRate";
 import { QuoteActions } from "./QuoteActions";
 import { RateSheet } from "./RateSheet";
 import { QuoteLines } from "./QuoteLines";
-import { TakeHomeBar } from "./TakeHomeBar";
+import { MinimumButton, TakeHomeBar } from "./TakeHomeBar";
 
 /**
  * Where a price comes from: the formula on Google's drive (or, with no drive kept, the one the price list holds
@@ -104,7 +104,8 @@ export function QuotePrice({ catalog, price: { match: found, source }, prices, o
   const quote = sheetQuote({ match, trip, minivan, minivanLabel, minivanAmount: adjust.vanAmount, airport: false, customPrice: adjust.customPrice, extras: adjust.extras }, rule);
   const listPrice = plainPrice(round ? match.fare.round_trip : match.fare.price);
 
-  // The driver's own rate, what the trip's time and costs come to, one tap away in More. Stays with this route until the stops change.
+  // The trip's minimum, from its time and costs: a mark on the take-home bar, to compare the price with. A tap on it
+  // opens its miles and time, which stay with this route until the stops change; only Use as price there quotes it.
   const [useRate, setUseRate] = useState(false);
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [editingRate, setEditingRate] = useState(false);
@@ -112,7 +113,7 @@ export function QuotePrice({ catalog, price: { match: found, source }, prices, o
   const [saveChoice, setSaveFor] = useState<SaveFor | null>(null);
   const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras), listed: match.fare, typed: edits.miles != null || edits.minutes != null, empty: emptyDrives(bases) });
   const rateKey: PriceKey = round ? "rate-round" : "rate-oneway";
-  // Your rate takes the mini van addition as the sheet and calculated prices do, and taking the line off takes it off both.
+  // Quoted, the minimum takes the mini van addition as the sheet and calculated prices do, and taking the line off takes it off both.
   const rateMinivan = minivan && options.minivan ? { rule, oneWay: plainPrice(match.fare.price), label: minivanLabel, amount: adjust.vanAmount } : null;
   const rate = own.status === "ready" ? rateQuote(own.result.fare, adjust.customPrice, rateKey, adjust.extras, rateMinivan) : null;
   const rating = useRate && rate != null && own.status === "ready";
@@ -126,13 +127,13 @@ export function QuotePrice({ catalog, price: { match: found, source }, prices, o
   const costs = own.status === "ready" && total != null ? own.at(total) : null;
   const setPrice = (price: number) => onAdjust({ ...adjust, customPrice: price > 0 && price !== listed ? { trip: key, price } : null });
 
-  const label = custom != null ? TYPED_LABEL : rating ? (own.result.hourly ? "By the hour" : "Your rate") : typed ? TYPED_LABEL : SOURCE_LABEL[source];
+  const label = custom != null ? TYPED_LABEL : rating ? (own.result.hourly ? "By the hour" : "Minimum") : typed ? TYPED_LABEL : SOURCE_LABEL[source];
   const caption = label + " · " + (round ? "Return" : "One way");
   // What the quote comes to with another of the route's prices, add-ons and all.
   const totalWith = (with_: FareMatch) =>
     quoteAmount(sheetQuote({ match: with_, trip, minivan, minivanLabel, airport: false, customPrice: null, extras: adjust.extras }, rule));
   // Gray rows under the price, one for each price this quote isn't using: the route's others, and the one a typed
-  // price or your rate replaced. A tap uses it. The price in use is the big one, never a row.
+  // price or the minimum replaced. A tap uses it. The price in use is the big one, never a row.
   type Choice = { label: string; amount: ReactNode; onUse: () => void };
   const choices: Choice[] = [];
   const changed = custom != null || rating || typed || adjust.vanAmount != null;
@@ -189,26 +190,23 @@ export function QuotePrice({ catalog, price: { match: found, source }, prices, o
   // The calculated price's formula, part by part, to show on the link with the rest of the breakdown.
   const formula = formulaRows(basis, round);
   const canShowBreakdown = lines.length > 1 || formula != null;
-  // The More menu, in groups: your rate with its miles and time, then removing a saved price. Your rate is what the
-  // trip costs the driver in time, gas and tolls, not a price they saved, so it stays out of the prices to pick.
   const editRate = () => { setRateEdits(count => count + 1); setEditingRate(true); };
-  const rateItems: MenuItem[] = [
-    ...(own.status === "ready" && rate && !rating ? [{ label: "Your rate", detail: money(rate.total), onSelect: () => { onAdjust({ ...adjust, customPrice: null }); setUseRate(true); } }] : []),
-    ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: editRate }] : []),
-    ...(own.status === "needsInputs" ? [{ label: "Your rate", onSelect: editRate }] : []),
-  ];
-  const removeItems: MenuItem[] = [
+  const more: MenuItem[] = [
     ...(signedIn && source === "mine" ? [{ label: "Remove my price", danger: true, onSelect: () => remove("mine") }] : []),
     ...(owner && source === "base" ? [{ label: "Remove base price", danger: true, onSelect: () => remove("base") }] : []),
   ];
-  const more = [rateItems, removeItems].flatMap(group => group.map((item, index) => ({ ...item, group: index === 0 })));
 
   return (
     <>
       <section className="relative mb-6 rounded-card bg-surface px-5 pt-4 pb-4" aria-label="Price">
         {corner}
         <EditablePrice amount={amount} value={custom ?? listed} onChange={setPrice} />
-        {costs ? <TakeHomeBar trip={costs} /> : <p className="mt-1.5 text-subhead font-medium text-label-2">{caption}</p>}
+        {costs && own.status === "ready" ? <TakeHomeBar trip={costs} minimum={own.minimum} onMinimum={editRate} /> : (
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <p className="text-subhead font-medium text-label-2">{caption}</p>
+            {own.status === "ready" || own.status === "needsInputs" ? <MinimumButton amount={own.status === "ready" ? own.minimum : null} onOpen={editRate} /> : null}
+          </div>
+        )}
         {total != null ? (
           <QuoteLines
             name={costs || lines.length > 1 ? label : null}
@@ -259,7 +257,8 @@ export function QuotePrice({ catalog, price: { match: found, source }, prices, o
       {own.status === "ready" || own.status === "needsInputs" ? (
         <RateSheet key={rateEdits} open={editingRate} onClose={() => setEditingRate(false)}
           inputs={own.status === "ready" ? own.inputs : (draft ?? {})} rates={own.status === "ready" ? own.result.rates : own.rates}
-          endsAtHub={own.endsAtHub} round={round} onChange={next => { setDraft(next); setUseRate(true); }} />
+          endsAtHub={own.endsAtHub} round={round} onChange={setDraft}
+          onUse={rating ? undefined : () => { onAdjust({ ...adjust, customPrice: null }); setUseRate(true); }} />
       ) : null}
       <QuoteActions
         fare={{ from, to, round, amount, lines: shareLines, showLines: adjust.shareBreakdown, ...(adjust.shareBreakdown && formula ? { showFormula: true } : {}), basis }}

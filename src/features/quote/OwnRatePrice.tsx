@@ -45,7 +45,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
     <>
       {ready && fare != null ? (
         <PriceHero amount={money(fare)} lines={lines} details={adjusted && trip ? <TripCosts trip={trip} /> : undefined}
-          caption={(custom ? "One way · this quote" : own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(trip?.takeHome ?? own.result.takeHome)} />
+          caption={(custom ? "One way · this quote" : own.result.hourly ? "By the hour" : "One way · minimum") + " · take-home ≈ " + money(trip?.takeHome ?? own.result.takeHome)} />
       ) : null}
       {ready ? null : notListed}
       {ready ? null : (
@@ -71,7 +71,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
           fare={{ from, to, round: false, amount: money(fare), lines, showLines: adjust.shareBreakdown, basis: { source: "rate" } }}
           trip="rate-oneway"
           listPrice={own.status === "ready" ? own.result.fare : null}
-          listLabel="Your rate"
+          listLabel="Minimum"
           perHour={trip?.effectivePerHour}
           hasBreakdown={lines.length > 1}
           adjust={adjust}

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import fixture from "../fixtures/ledger.json";
-import { captureShareSheet, choose, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, ownerAximote, period, OWNER_ID, signInAs, signInAsOwner, test, typePrice, type Ledger } from "./fixtures";
+import { captureShareSheet, choose, DRIVER_ID, emptyLedger, expect, gpxTrack, mockDatabase, more, openMinimum, ownerAximote, period, OWNER_ID, signInAs, signInAsOwner, test, typePrice, quoteMinimum, type Ledger } from "./fixtures";
 
 /**
  * Every screen at iPhone size, light and dark, for the design review. Saved under test-results/screens/review
@@ -195,9 +195,9 @@ for (const theme of ["light", "dark"] as const) {
 
     test("owner adjusts the price", async ({ page }) => {
       await owner(page);
-      // On your rate: a new price for the trip.
+      // On the minimum: a new price for the trip.
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, /^Your rate/);
+      await quoteMinimum(page);
       await typePrice(page, "120");
       await snap(page, "24b-adjust-rate-price");
 
@@ -220,7 +220,7 @@ for (const theme of ["light", "dark"] as const) {
       // A route the sheet doesn't list: the owner's rate is the only price.
       await page.goto("/?f=Borough%20Park&t=Scranton%20PA");
       await page.getByRole("button", { name: "Add miles and time" }).click();
-      const rate = page.getByRole("dialog", { name: "Your rate" });
+      const rate = page.getByRole("dialog", { name: "Minimum" });
       await rate.getByLabel("Miles").first().fill("120");
       await rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes").fill("150");
       await rate.getByRole("button", { name: "Done" }).click();
@@ -268,8 +268,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/?f=Monroe&t=Greenpoint");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("Take-home");
       await snap(page, "26-rate-from-maps");
-      await more(page, "Edit miles and time");
-      const rate = page.getByRole("dialog", { name: "Your rate" });
+      const rate = await openMinimum(page);
       await expect(rate.getByRole("group", { name: "Drive time" }).first().getByLabel("Minutes")).toHaveValue("40");
       await snap(page, "26b-rate-sheet-hours-minutes");
 
@@ -314,7 +313,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "25d-today-rental-by-day");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await more(page, /^Your rate/);
+      await quoteMinimum(page);
       await typePrice(page, "120");
       await snap(page, "25f-quote-by-day");
     });
@@ -384,10 +383,10 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "More" }).click();
       await expect(page.getByRole("menu", { name: "More" })).toBeVisible();
       await snap(page, "20b-owner-more-menu");
-      await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
-      await expect(page.getByRole("dialog", { name: "Your rate" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await openMinimum(page);
       await snap(page, "21-rate-sheet");
-      await choose(page.getByRole("dialog", { name: "Your rate" }), "Pricing", "By the hour");
+      await choose(page.getByRole("dialog", { name: "Minimum" }), "Pricing", "By the hour");
       await snap(page, "21b-rate-hourly");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
@@ -400,15 +399,13 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "23-own-rate-unlisted");
     });
 
-    test("owner Your rate counts only the trip's own tolls", async ({ page }) => {
+    test("owner minimum counts only the trip's own tolls", async ({ page }) => {
       await owner(page);
       // Test data shaped like Williamsburg to Monsey: one bridge going, more on the way back.
       await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 44.5, minutes: 75, tolls: 30.96, tolls_out: 7.46, tolls_back: 23.5 } }));
       await page.goto("/?f=Williamsburg&t=Monsey");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("Base$59.14");
-      await page.getByRole("button", { name: "More" }).click();
-      await page.getByRole("menuitem", { name: "Edit miles and time" }).click();
-      const rate = page.getByRole("dialog", { name: "Your rate" });
+      const rate = await openMinimum(page);
       await expect(rate.getByRole("textbox", { name: "Tolls", exact: true }).first()).toHaveValue("7.46");
       await snap(page, "21c-rate-trip-tolls");
 

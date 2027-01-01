@@ -1,4 +1,4 @@
-import { test as base, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test as base, type Locator, type Page, type Route } from "@playwright/test";
 import catalog from "../fixtures/catalog.json";
 
 /** One price worked out by the formula, beside the sheet's (kept out of catalog.json, which the parity tests share). */
@@ -218,6 +218,21 @@ export async function more(page: Page, item: string | RegExp) {
   await page.getByRole("button", { name: "More" }).click();
   const menu = page.getByRole("menu", { name: "More" });
   await menu.getByRole("menuitem", { name: item }).or(menu.getByRole("menuitemcheckbox", { name: item })).click();
+}
+
+/** Opens the miles and time behind the trip's minimum, from its mark on the take-home bar. */
+export async function openMinimum(page: Page) {
+  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Minimum/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Minimum" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Quotes the trip's minimum. */
+export async function quoteMinimum(page: Page) {
+  const sheet = await openMinimum(page);
+  await sheet.getByRole("button", { name: "Use as price" }).click();
+  await expect(sheet).toBeHidden();
 }
 
 /** Picks an option from a row's drop-down choices, such as Group by → Toll. */

@@ -10,7 +10,7 @@ type Props = {
   /** Which price the custom price replaces: the sheet's one way or round trip, the zone fare, or your rate. */
   trip: PriceKey;
   listPrice: number | null;
-  /** What the replaced price is called under the field: "Fare sheet price", "Your rate". */
+  /** What the replaced price is called under the field: "Sheet price", "Minimum". */
   listLabel: string;
   total: string;
   /** For the owner: what the total leaves per hour after gas, car recovery and time. */
