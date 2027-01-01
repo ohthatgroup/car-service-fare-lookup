@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AreaKey } from "../pricing";
 
 export const FareRow = z.object({
   id: z.number(),
@@ -16,6 +17,8 @@ export const FareRow = z.object({
   /** Of those tolls, the trip's own and the drive back's, where Google gave them apart. */
   tolls_out: z.number().nullish(),
   tolls_back: z.number().nullish(),
+  /** A calculated Borough Park trip's pricing area, null when it's in none of them; left out on every other fare. */
+  area: AreaKey.nullish(),
 });
 export type FareRow = z.infer<typeof FareRow>;
 

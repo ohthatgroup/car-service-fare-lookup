@@ -1,4 +1,5 @@
 import { choose, expect, mockDatabase, test, typePrice } from "./fixtures";
+import { polylineOf } from "../unit/polylineOf";
 
 const shot = (name: string) => ({ path: `test-results/screens/${name}.png`, fullPage: true });
 
@@ -190,6 +191,44 @@ test("a calculated price lists its parts, and each is typed over in place", asyn
   await price.getByRole("button", { name: /^Minivan \/ SUV \(8 passenger\) \$15/ }).click();
   await price.getByRole("textbox", { name: "Minivan / SUV (8 passenger)" }).fill("25");
   await expect(price).toContainText("$180");
+});
+
+test("a Borough Park trip takes its area's rates, tolls in them, with the area switched beside Base", async ({ mocked: page }) => {
+  // The kept drive's road says where its ends are: Borough Park, and Pomona.
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 48.5, minutes: 86, tolls: 29.71, tolls_out: 7.46, tolls_back: 22.25, polyline: polylineOf([[40.63503, -73.99212], [41.19118, -74.05666]]) } }));
+  await page.goto("/?f=" + encodeURIComponent("1300 50th St, Brooklyn, NY") + "&t=" + encodeURIComponent("27 Main St, Pomona, NY"));
+  const price = page.getByRole("region", { name: "Price" });
+  // $85 + 48.5 mi × $2.25, to the nearest $5.
+  await expect(price).toContainText("$195");
+  for (const part of ["BaseNew Jersey, upstate", "$85", "48.5 mi×$2.25$109.13", "TollsIncluded", "Rounding$0.87"]) await expect(price).toContainText(part);
+  await expect(price.getByRole("button", { name: /^Tolls/ })).toHaveCount(0);
+  await page.screenshot(shot("07f-area"));
+
+  // 1.5 times, less $20.
+  await page.getByRole("switch", { name: "Return" }).check();
+  await expect(price).toContainText("$275");
+  await page.getByRole("switch", { name: "Return" }).uncheck();
+
+  await choose(page, "Area", "Manhattan, north");
+  // $45 + 48.5 mi × $3.50.
+  await expect(price).toContainText("$215");
+  // Every other town's rates have the tolls on top: $59.14 + 48.5 mi × $2.35 + $7.46.
+  await choose(page, "Area", "Every other town");
+  await expect(price).toContainText("$180");
+  await expect(price).toContainText("$59.14");
+  await expect(price.getByRole("button", { name: /^Tolls, One way/ })).toBeVisible();
+});
+
+test("a ride inside Borough Park quotes the sheet's Local price, with the calculated one a tap away", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 1.2, minutes: 8, tolls: 0, tolls_out: 0, tolls_back: 0, polyline: polylineOf([[40.634, -73.9915], [40.6397, -73.9986]]) } }));
+  await page.goto("/?f=" + encodeURIComponent("1300 50th St, Brooklyn, NY") + "&t=" + encodeURIComponent("4802 10th Ave, Brooklyn, NY"));
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("Sheet · One way");
+  await expect(price).toContainText("$15");
+  await expect(price.getByRole("button", { name: /^Calculated\s*\$10/ })).toBeVisible();
+  await page.getByRole("button", { name: "Add Minivan / SUV (8 passenger)" }).click();
+  await expect(price).toContainText("$20");
+  await page.screenshot(shot("07g-local"));
 });
 
 test("View map shows the quoted trip's road, miles, drive and tolls", async ({ mocked: page }) => {

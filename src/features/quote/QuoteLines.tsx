@@ -4,7 +4,9 @@ import { cleanMoney, cleanNumber, Close, PullDown } from "../../ui";
 import type { PartEdits, PriceParts } from "../fares";
 import type { QuoteLine } from "../pricing";
 
-type Props = {
+type AreaMenu<T extends string> = { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void };
+
+type Props<T extends string> = {
   /** What the price is called, on the one line that stands for it when it has no parts: "My price", "Your rate". */
   name: string | null;
   /** The quote's lines, the price's own first. */
@@ -12,6 +14,8 @@ type Props = {
   /** A calculated price's parts, each typed over in place. */
   parts: PriceParts | null;
   onParts: (change: PartEdits) => void;
+  /** The area whose rates a Borough Park trip takes, picked beside Base. */
+  area: AreaMenu<T> | null;
   /** The tolls one way and both ways, where the drive back has its own. */
   tolls: { both: boolean; typed: boolean; oneWay: number; bothWays: number; onChange: (both: boolean) => void } | null;
   /** The larger-vehicle line: typed over, taken off, and added back. */
@@ -19,17 +23,18 @@ type Props = {
 };
 
 /** What makes up the price, flat, a line for each part; a number with dots under it can be typed over. */
-export function QuoteLines({ name, lines, parts, onParts, tolls, van }: Props) {
+export function QuoteLines<T extends string>({ name, lines, parts, onParts, area, tolls, van }: Props<T>) {
   const [first, ...rest] = lines;
   const vanLine = van?.on ? rest.find(line => line.label === van.label) : undefined;
   const others = rest.filter(line => line !== vanLine);
   if (!parts && !name && !van) return null;
+  const areaMenu = area ? <PullDown label="Area" title={area.options.find(option => option.value === area.value)?.label ?? ""} value={area.value} options={area.options} onChange={area.onChange} /> : null;
   return (
     <dl className="mt-3.5 border-t border-separator/60 pt-1.5 text-subhead">
       {parts ? (
         <>
-          {parts.city ? null : (
-            <Line label="Base"><EditNumber name="Base" prefix="$" value={parts.base} onChange={base => onParts({ base })} /></Line>
+          {parts.city ? (areaMenu ? <Line label="Base" menu={areaMenu} amount={0} /> : null) : (
+            <Line label="Base" menu={areaMenu}><EditNumber name="Base" prefix="$" value={parts.base} onChange={base => onParts({ base })} /></Line>
           )}
           <Line label="Miles" amount={parts.milesAmount}>
             <EditNumber name="Miles" suffix=" mi" quiet value={parts.miles} onChange={miles => onParts({ miles })} />
@@ -43,14 +48,16 @@ export function QuoteLines({ name, lines, parts, onParts, tolls, van }: Props) {
               <EditNumber name="Per minute" prefix="$" quiet value={parts.perMinute} onChange={perMinute => onParts({ perMinute })} />
             </Line>
           ) : null}
-          <Line label="Tolls" menu={tolls ? (
-            <PullDown label="Tolls" title={tolls.both ? "Both ways" : "One way"} value={tolls.typed ? "typed" : tolls.both ? "both" : "one"}
-              options={[{ value: "one", label: "One way", detail: money(tolls.oneWay) }, { value: "both", label: "Both ways", detail: money(tolls.bothWays) }]}
-              onChange={choice => tolls.onChange(choice === "both")} />
-          ) : null}>
-            <EditNumber name="Tolls" prefix="$" value={parts.tolls} onChange={amount => onParts({ tolls: amount })} />
-          </Line>
-          {parts.back > 0 ? <Line label="Return" amount={parts.back} /> : null}
+          {parts.tollsIncluded ? <Line label="Tolls"><span className="text-label-2">Included</span></Line> : (
+            <Line label="Tolls" menu={tolls ? (
+              <PullDown label="Tolls" title={tolls.both ? "Both ways" : "One way"} value={tolls.typed ? "typed" : tolls.both ? "both" : "one"}
+                options={[{ value: "one", label: "One way", detail: money(tolls.oneWay) }, { value: "both", label: "Both ways", detail: money(tolls.bothWays) }]}
+                onChange={choice => tolls.onChange(choice === "both")} />
+            ) : null}>
+              <EditNumber name="Tolls" prefix="$" value={parts.tolls} onChange={amount => onParts({ tolls: amount })} />
+            </Line>
+          )}
+          {parts.back !== 0 ? <Line label="Return" amount={parts.back} /> : null}
         </>
       ) : name && first ? <Line label={name} amount={first.amount} /> : null}
       {van && vanLine ? (

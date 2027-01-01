@@ -553,6 +553,26 @@ test("the owner sets the formula's rates in Settings > Pricing, and they're kept
   await expect(pricing.getByRole("button", { name: /^Rates/ })).toContainText("$5/mi");
 });
 
+test("the owner sets a Borough Park area's rates, and the other areas' stay", async ({ page }) => {
+  const ledger = ownerLedger();
+  ledger.tables.fl2_pricing = [];
+  await mockDatabase(page, new Map(), ledger);
+  await signInAsOwner(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Pricing" }).click();
+  const pricing = page.getByRole("dialog", { name: "Pricing" });
+  await pricing.getByRole("button", { name: /^Manhattan, north\s*\$45 \+ \$3\.50\/mi/ }).click();
+  const area = page.getByRole("dialog", { name: "Manhattan, north" });
+  await expect(area.getByRole("textbox", { name: "Return, less" })).toHaveValue("10");
+  await area.getByRole("textbox", { name: "Base" }).fill("48");
+  await area.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => ledger.writes.find(write => write.table === "fl2_pricing")?.row).toMatchObject({ id: 1, config: expect.objectContaining({
+    areas: { brooklyn: { base: 25, perMile: 2.5, returnLess: 0 }, queens: { base: 50, perMile: 2, returnLess: 0 }, manhattan: { base: 48, perMile: 3.5, returnLess: 10 }, newJersey: { base: 85, perMile: 2.25, returnLess: 20 } },
+  }) });
+  await expect(area).toBeHidden();
+  await expect(pricing.getByRole("button", { name: /^Manhattan, north/ })).toContainText("$48 + $3.50/mi");
+});
+
 test("a Pricing save the database refuses says so in the sheet being saved, and the sheet stays open", async ({ page }) => {
   const ledger = ownerLedger();
   ledger.tables.fl2_pricing = [];

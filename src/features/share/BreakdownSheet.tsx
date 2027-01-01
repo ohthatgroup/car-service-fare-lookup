@@ -1,6 +1,6 @@
 import { money, plainPrice } from "../../lib/money";
 import { Row, Section, Sheet } from "../../ui";
-import { formulaParts, formulaRoundTrip } from "../fares";
+import { formulaParts, formulaRoundTrip, roundTripLabel } from "../fares";
 import { sheetPdfFor } from "./sheetPdf";
 import { lineLabel, type PublicFare } from "./publicFare";
 
@@ -17,9 +17,9 @@ export function BreakdownSheet({ fare, open, onClose }: { fare: PublicFare; open
   const total = plainPrice(fare.amount);
 
   const formula = basis?.source === "formula" && basis.miles != null && basis.minutes != null && basis.oneWay != null
-    ? formulaParts(basis.miles, basis.minutes, basis.tolls ?? 0, basis.oneWay)
+    ? formulaParts(basis.miles, basis.minutes, basis.tolls ?? 0, basis.oneWay, basis.area)
     : null;
-  const roundTrip = formula && fare.round ? formulaRoundTrip(formula.price) : null;
+  const roundTrip = formula && fare.round ? formulaRoundTrip(formula.price, undefined, basis?.area) : null;
   // The trip's own price: as shared, else as the formula or the sheet made it, else (the driver's own price) the whole.
   const base = baseLine?.amount ?? (formula ? (roundTrip ?? formula.price) : null) ?? basis?.price
     ?? (!lines.length && (basis?.source === "custom" || basis?.source === "rate") ? total : null);
@@ -33,12 +33,12 @@ export function BreakdownSheet({ fare, open, onClose }: { fare: PublicFare; open
         <Section header={SOURCE.formula}>
           {formula.parts.map(part => <Row key={part.label} label={part.label} detail={(part.amount < 0 ? "−" : "") + money(Math.abs(part.amount))} />)}
           <Row label="One way" detail={money(formula.price)} />
-          {roundTrip != null ? <Row label="Round trip × 1.5" detail={money(roundTrip)} /> : null}
-          <Row label="Miles and minutes" detail="Google Maps" />
+          {roundTrip != null ? <Row label={roundTripLabel(basis?.area)} detail={money(roundTrip)} /> : null}
+          <Row label={basis?.area ? "Miles" : "Miles and minutes"} detail="Google Maps" />
         </Section>
       ) : basis ? (
         <Section header={SOURCE[basis.source]}>
-          {basis.source === "sheet" ? <Row label="Price sheets" detail="PDF" onClick={() => go(sheetPdfFor(fare.from, fare.to))} /> : null}
+          {basis.source === "sheet" ? <Row label="Price sheets" detail="PDF" onClick={() => go(sheetPdfFor(basis.sheetOf ?? fare.from, fare.to))} /> : null}
           {base != null ? <Row label={trip} detail={money(base)} /> : null}
         </Section>
       ) : baseLine ? (
