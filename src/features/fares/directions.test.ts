@@ -18,7 +18,7 @@ describe("calculatedFare", () => {
 
 describe("decodePolyline", () => {
   it("reads Google's encoded line as longitude, latitude points", async () => {
-    const { decodePolyline } = await import("./directions");
+    const { decodePolyline } = await import("./polyline");
     // Google's own example: (38.5, -120.2), (40.7, -120.95), (43.252, -126.453).
     expect(decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@")).toEqual([[-120.2, 38.5], [-120.95, 40.7], [-126.453, 43.252]]);
   });

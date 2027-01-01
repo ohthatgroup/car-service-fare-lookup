@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Glass, Info, Row, Screen, Section, SwapVertical, Wordmark } from "../../ui";
 import { money, plainPrice } from "../../lib/money";
 import { useAccount } from "../account";
-import { calculatedFare, formulaOneWay, formulaRoundTrip, useCatalog, useDrive, useGetPrice, type Catalog, type FareMatch } from "../fares";
+import { calculatedFare, formulaOneWay, formulaRoundTrip, isLocal, LOCAL_ROUTE, useCatalog, useDrive, useGetPrice, type Catalog, type FareMatch } from "../fares";
 import { knownPrice, useRoutePrices, type KnownPrice } from "../prices";
 import { useLedger } from "../ledger";
 import { RouteMapButton } from "./RouteMapButton";
@@ -156,10 +156,10 @@ type PriceProps = { catalog: Catalog; from: string; to: string; search: QuoteSea
 /**
  * A route's prices: calculated by the formula from Google's drive, a saved price (your own, else the owner's base
  * price), and the fare sheet's where it lists the route. The quote starts with the saved price, else the calculated
- * one, else the sheet's; the others are rows under it, and a tap uses one instead.
+ * one, else the sheet's (a ride inside Borough Park starts with the sheet's Local price); the others are rows under it, and a tap uses one instead.
  * Google is only asked on a press of Get price; a drive it gave is kept, for everyone, and reads at no cost.
  */
-function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdjust }: PriceProps & { sheet: FareMatch | null }) {
+function PricedRoute({ catalog, sheet: listed, from, to, search, onSearch, adjust, onAdjust }: PriceProps & { sheet: FareMatch | null }) {
   const account = useAccount();
   const userId = account.status === "signedIn" ? account.userId : null;
   const prices = useRoutePrices();
@@ -168,6 +168,8 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
   const asking = useGetPrice(from, to);
   const driveData = drive.data?.kind === "drive" ? drive.data.drive : null;
   const calculated = driveData ? calculatedFare(from, to, driveData) : null;
+  const local = !listed && isLocal(driveData?.polyline) ? catalog.exactFare(...LOCAL_ROUTE) : null;
+  const sheet = listed ?? local;
   const getPrice: GetPrice | undefined = asking.isPending ? { state: "busy", onPress: () => undefined }
     : drive.data?.kind === "notFound" ? { state: "notFound", onPress: () => undefined }
     : drive.data?.kind === "none" && drive.data.ready ? { state: asking.isError ? "failed" : "ready", onPress: () => asking.mutate() }
@@ -191,7 +193,7 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
     // Until the drive is read, the sheet's price waits with it, so the quote doesn't open on one price and turn to another.
     ...priceOf("sheet", onSheet && sheet && !drive.isPending ? sheetFare(sheet, calculated) : null),
   ];
-  const shown = choices.find(choice => choice.source === picked) ?? choices.find(choice => choice.source === known?.kind) ?? choices[0];
+  const shown = choices.find(choice => choice.source === picked) ?? choices.find(choice => choice.source === known?.kind) ?? (local ? choices.find(choice => choice.source === "sheet") : undefined) ?? choices[0];
 
   if (!shown) {
     if (prices.isPending || drive.isPending) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;

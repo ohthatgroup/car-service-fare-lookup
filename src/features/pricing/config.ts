@@ -1,6 +1,23 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
+/** The areas a Borough Park trip is priced by, as its price sheet groups them. */
+export const AREAS = ["brooklyn", "queens", "manhattan", "newJersey"] as const;
+export const AreaKey = z.enum(AREAS);
+export type AreaKey = z.infer<typeof AreaKey>;
+export const AREA_LABEL: Record<AreaKey, string> = { brooklyn: "Brooklyn", queens: "Queens, Long Island", manhattan: "Manhattan, north", newJersey: "New Jersey, upstate" };
+
+/** An area's one way is the base and the miles, tolls included; a return is the round trip's times, less this. */
+export type AreaRates = { base: number; perMile: number; returnLess: number };
+const DEFAULT_AREAS: Record<AreaKey, AreaRates> = {
+  brooklyn: { base: 25, perMile: 2.5, returnLess: 0 }, queens: { base: 50, perMile: 2, returnLess: 0 },
+  manhattan: { base: 45, perMile: 3.5, returnLess: 10 }, newJersey: { base: 85, perMile: 2.25, returnLess: 20 },
+};
+const areaRates = (area: AreaKey) => {
+  const { base, perMile, returnLess } = DEFAULT_AREAS[area];
+  return z.object({ base: z.number().nonnegative().catch(base), perMile: z.number().nonnegative().catch(perMile), returnLess: z.number().nonnegative().catch(returnLess) }).catch(DEFAULT_AREAS[area]);
+};
+
 /**
  * The owner's pricing, kept in fl2_pricing (one row everyone reads, only the owner writes) and set in
  * Settings > Pricing. Anything left out takes the value the app had built in, so a blank row prices as before.
@@ -12,6 +29,10 @@ export const PricingConfig = z.object({
   cityPerMinute: z.number().nonnegative().catch(0.42),
   outBase: z.number().nonnegative().catch(59.14),
   outPerMile: z.number().nonnegative().catch(2.35),
+  /** Borough Park trips, by where the other end is; fitted to the Borough Park sheet of Jan 1, 2027. */
+  areas: z.object({
+    brooklyn: areaRates("brooklyn"), queens: areaRates("queens"), manhattan: areaRates("manhattan"), newJersey: areaRates("newJersey"),
+  }).catch(DEFAULT_AREAS),
   /** Formula prices round to the nearest this many dollars. */
   roundTo: z.number().positive().catch(5),
   /** A round trip is the one way times this, rounded the same way. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AreaKey } from "../pricing";
 
 export type FareLine = { label: string; amount: number };
 /** A shared fare keeps at most this many lines, each label at most LABEL_MAX characters. */
@@ -38,6 +39,8 @@ export const PublicFare = z.object({
   basis: z
     .object({
       source: z.enum(["sheet", "formula", "community", "zone", "rate", "custom"]),
+      /** The town whose sheet the price is on, where the route itself doesn't name it, as on a ride inside Borough Park. */
+      sheetOf: place.nullish(),
       /** The listed price for this trip (one way or round), before add-ons. */
       price: z.number().finite().nullish(),
       /** The formula's one way, miles, minutes and tolls. */
@@ -45,6 +48,8 @@ export const PublicFare = z.object({
       miles: z.number().finite().nullish(),
       minutes: z.number().finite().nullish(),
       tolls: z.number().finite().nullish(),
+      /** The Borough Park area whose rates the formula used, tolls included. */
+      area: AreaKey.nullish(),
     })
     .nullish()
     .catch(null),

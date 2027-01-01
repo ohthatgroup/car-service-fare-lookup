@@ -5,7 +5,7 @@ import { useAccount } from "../account";
 import { useLedger } from "../ledger";
 import { useSaveRoutePrice, type PriceKind } from "../prices";
 import { priceParts, withParts, type Catalog, type FareMatch, type PartEdits, type PriceParts } from "../fares";
-import { MINIVAN, quoteAmount, rateQuote, sheetOptions, sheetQuote, usePricing, waitHoursOf, type PriceKey, type QuoteLine } from "../pricing";
+import { AREA_LABEL, AREAS, MINIVAN, quoteAmount, rateQuote, sheetOptions, sheetQuote, usePricing, waitHoursOf, type AreaKey, type PriceKey, type QuoteLine } from "../pricing";
 import { formulaRows, type PublicFare } from "../share";
 import type { Adjustments } from "./adjust";
 import { AddOns } from "./AddOns";
@@ -28,6 +28,10 @@ const TYPED_LABEL = "This quote";
 
 /** One of the prices a route has, with a round trip price always there. */
 export type RoutePriceChoice = { source: PriceSource; match: FareMatch };
+
+/** The areas a Borough Park trip's Base line offers, then the rates every other town has. */
+const OTHER_TOWN = "other";
+const AREA_OPTIONS: { value: AreaKey | typeof OTHER_TOWN; label: string }[] = [...AREAS.map(value => ({ value, label: AREA_LABEL[value] })), { value: OTHER_TOWN, label: "Every other town" }];
 
 type SaveFor = "quote" | PriceKind;
 
@@ -69,12 +73,16 @@ export function getPriceAmount(state: GetPrice["state"]): ReactNode {
  * A route's quote. The big price is the one to read out or share; tap it to type another. A typed price can be
  * saved for this quote only, as My price, or (the owner) as the Base price everyone sees. Add-ons sit below.
  */
-export function QuotePrice({ catalog, price: { match: given, source }, prices, onPick, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, getPrice, bases, corner, onSaved }: Props) {
+export function QuotePrice({ catalog, price: { match: found, source }, prices, onPick, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, getPrice, bases, corner, onSaved }: Props) {
   const pricing = usePricing();
   // A calculated price is priced here from its parts, with what was typed over them. On a one-way price whose drive
   // back has tolls, the Tolls line counts one way or both.
-  const calculated = given.fare.origin === "calculated";
-  const back = calculated && !round ? given.fare.tolls_back ?? 0 : 0;
+  const calculated = found.fare.origin === "calculated";
+  // A Borough Park trip takes the rates of the area its other end is in, or of the one picked; those have the tolls in them.
+  const byArea = calculated && found.fare.area !== undefined;
+  const area = byArea ? (adjust.area !== undefined ? adjust.area : found.fare.area ?? null) : null;
+  const given = byArea ? { ...found, fare: { ...found.fare, area } } : found;
+  const back = calculated && !area && !round ? given.fare.tolls_back ?? 0 : 0;
   const tolls = back > 0 ? { trip: given.fare.tolls ?? 0, both: Math.round(((given.fare.tolls ?? 0) + back) * 100) / 100 } : null;
   const both = tolls != null && !!adjust.returnTolls;
   const driven = tolls && both ? { ...given.fare, tolls: tolls.both } : given.fare;
@@ -131,7 +139,7 @@ export function QuotePrice({ catalog, price: { match: given, source }, prices, o
   const pick = (next: PriceSource) => {
     setUseRate(false);
     setSaveFor(null);
-    onAdjust({ ...adjust, customPrice: null, parts: undefined, vanAmount: undefined, ...(next === source ? {} : { returnTolls: undefined }) });
+    onAdjust({ ...adjust, customPrice: null, parts: undefined, vanAmount: undefined, ...(next === source ? {} : { returnTolls: undefined, area: undefined }) });
     onPick(next);
   };
   if (getPrice) choices.push({ label: SOURCE_LABEL.calculated, amount: getPriceAmount(getPrice.state), onUse: () => { if (getPrice.state === "ready" || getPrice.state === "failed") getPrice.onPress(); } });
@@ -175,8 +183,8 @@ export function QuotePrice({ catalog, price: { match: given, source }, prices, o
     : typed ? { source: "custom", price: listPrice }
     : source === "mine" || source === "base" ? { source: "custom", price: listPrice }
     : source === "formula" || source === "calculated"
-      ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
-      : { source: "sheet", price: listPrice };
+      ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null, ...(area ? { area } : {}) }
+      : { source: "sheet", price: listPrice, ...(catalog.findFare(from, to) ? {} : { sheetOf: match.fare.from_place }) };
 
   // The calculated price's formula, part by part, to show on the link with the rest of the breakdown.
   const formula = formulaRows(basis, round);
@@ -207,6 +215,11 @@ export function QuotePrice({ catalog, price: { match: given, source }, prices, o
             lines={lines}
             parts={custom == null && !rating ? parts : null}
             onParts={change => onAdjust({ ...adjust, parts: changedParts({ ...edits, ...change }, ownParts) })}
+            area={byArea ? {
+              value: area ?? OTHER_TOWN, options: AREA_OPTIONS,
+              // The rates typed were the old area's; the trip's own miles and minutes stay.
+              onChange: next => onAdjust({ ...adjust, area: next === OTHER_TOWN ? null : next, parts: changedParts({ miles: edits.miles, minutes: edits.minutes }, ownParts) }),
+            } : null}
             tolls={tolls ? {
               both, typed: edits.tolls != null, oneWay: tolls.trip, bothWays: tolls.both,
               onChange: next => onAdjust({ ...adjust, returnTolls: next, parts: { ...edits, tolls: undefined } }),

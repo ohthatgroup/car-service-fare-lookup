@@ -1,6 +1,7 @@
 import type { CustomPrice, Extras } from "../pricing";
 import { NO_EXTRAS } from "../pricing";
 import type { PartEdits } from "../fares";
+import type { AreaKey } from "../pricing";
 
 export type Base = { name: string; address: string };
 export type Bases = { start?: Base; end?: Base };
@@ -13,6 +14,8 @@ export type Adjustments = {
   shareBreakdown: boolean;
   /** The Tolls line says Both ways: a calculated one-way price counts the drive back's tolls too. */
   returnTolls?: boolean;
+  /** The area picked for a Borough Park trip's calculated price, null for every other town's rates; left out, it's found from the drive. */
+  area?: AreaKey | null;
   /** Numbers typed over a calculated price's own: its base, miles, rates and tolls. */
   parts?: PartEdits;
   /** Where the driver sets out from and ends, for the empty drives on the Map: their own costs, never the price. */

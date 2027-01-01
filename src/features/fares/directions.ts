@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "../../lib/supabase";
+import { tripArea } from "./areas";
 import { formulaPrice, formulaRoundTrip } from "./formula";
 import type { FareMatch } from "./catalog";
 
@@ -118,43 +119,20 @@ export function useEmptyDrive(from: string | undefined, to: string | undefined):
 /**
  * A route the sheet doesn't list, priced by the formula from its drive, in the shape the quote prices sheet routes.
  * Only the trip's own tolls go into the price (the owner's pick, Dec 20, 2026), not the drive back's; a drive kept
- * before the split counts its tolls whole.
+ * before the split counts its tolls whole. A Borough Park trip takes its area's rates, tolls included.
  */
 export function calculatedFare(from: string, to: string, drive: Drive): FareMatch {
   const tolls = drive.tolls_out ?? drive.tolls;
-  const price = formulaPrice(drive.miles, drive.minutes, tolls);
+  const area = tripArea(drive.polyline);
+  const price = formulaPrice(drive.miles, drive.minutes, tolls, undefined, area);
   return {
     reversed: false,
     fare: {
       id: 0, from_place: from, to_place: to, category: "", note: null, origin: "calculated",
-      price: "$" + price.toFixed(2), round_trip: "$" + formulaRoundTrip(price).toFixed(2),
+      price: "$" + price.toFixed(2), round_trip: "$" + formulaRoundTrip(price, undefined, area).toFixed(2),
       miles: drive.miles, minutes: drive.minutes, tolls,
       tolls_out: drive.tolls_out ?? null, tolls_back: drive.tolls_back ?? null,
+      ...(area !== undefined ? { area } : {}),
     },
   };
-}
-
-/** Google's encoded polyline as [longitude, latitude] points, the order maps take. */
-export function decodePolyline(encoded: string): [number, number][] {
-  const points: [number, number][] = [];
-  let index = 0;
-  let lat = 0;
-  let lng = 0;
-  const next = () => {
-    let result = 0;
-    let shift = 0;
-    let byte: number;
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20 && index < encoded.length);
-    return result & 1 ? ~(result >> 1) : result >> 1;
-  };
-  while (index < encoded.length) {
-    lat += next();
-    lng += next();
-    points.push([lng / 1e5, lat / 1e5]);
-  }
-  return points;
 }

@@ -2,12 +2,16 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { money } from "../../lib/money";
 import { cleanMoney, cleanNumber, Close, MoneyField, NumberField, Row, Section, Segmented, Sheet, SwitchRow, WrapInput } from "../../ui";
 import { useCatalog, useSavePricing } from "../fares";
-import { lateNightHours, MINIVAN, pricingNow, usePricing, type PricingConfig } from "../pricing";
+import { AREA_LABEL, AREAS, lateNightHours, MINIVAN, pricingNow, usePricing, type AreaKey, type PricingConfig } from "../pricing";
 
-type Open = "formula" | "late" | "minivan" | "quote" | "presets" | null;
+type Open = AreaKey | "formula" | "rounding" | "late" | "minivan" | "quote" | "presets" | null;
 
 const text = (value: number | null | undefined) => (value == null ? "" : String(value));
 const read = (value: string) => (value.trim() === "" ? null : parseFloat(value));
+const positive = (value: string, fallback: number) => {
+  const number = read(value);
+  return number != null && number > 0 ? number : fallback;
+};
 
 function Done({ onClick }: { onClick: () => void }) {
   return <button type="button" onClick={onClick} className="min-h-tap px-2 font-semibold text-tint">Done</button>;
@@ -51,10 +55,20 @@ export function PricingSheet({ open, onClose, owner, minivanDefault, minivanLabe
     <>
       <Sheet open={open} onClose={onClose} title="Pricing" closeLabel="Back">
         {owner ? (
-          <Section header="Formula" footer={problem ?? undefined}>
-            <Row label="Rates" subtitle={"Up to " + pricing.cityMiles + " mi " + money(pricing.cityPerMile) + "/mi + " + money(pricing.cityPerMinute) + "/min · then " + money(pricing.outBase) + " + " + money(pricing.outPerMile) + "/mi"} onClick={() => setSheet("formula")} />
-            <Row label="Late night" detail={night.length ? "+" + Math.min(...night) + "–" + Math.max(...night) + "%" : "Off"} onClick={() => setSheet("late")} />
-          </Section>
+          <>
+            <Section header="Borough Park" footer={problem ?? undefined}>
+              {AREAS.map(area => (
+                <Row key={area} label={<span className="whitespace-nowrap">{AREA_LABEL[area]}</span>} detail={<span className="text-subhead whitespace-nowrap">{money(pricing.areas[area].base) + " + " + money(pricing.areas[area].perMile) + "/mi"}</span>} onClick={() => setSheet(area)} />
+              ))}
+            </Section>
+            <Section header="Every other town">
+              <Row label="Rates" subtitle={<span className="text-footnote whitespace-nowrap">{money(pricing.cityPerMile) + "/mi + " + money(pricing.cityPerMinute) + "/min · " + money(pricing.outBase) + " + " + money(pricing.outPerMile) + "/mi"}</span>} onClick={() => setSheet("formula")} />
+            </Section>
+            <Section header="Every price">
+              <Row label="Rounding and return" detail={money(pricing.roundTo) + ", " + pricing.roundTrip + "×"} onClick={() => setSheet("rounding")} />
+              <Row label="Late night" detail={night.length ? "+" + Math.min(...night) + "–" + Math.max(...night) + "%" : "Off"} onClick={() => setSheet("late")} />
+            </Section>
+          </>
         ) : null}
         <Section header="Mini van">
           <SwitchRow label="On new quotes" checked={minivanDefault} onChange={onMinivanDefault} />
@@ -76,6 +90,8 @@ export function PricingSheet({ open, onClose, owner, minivanDefault, minivanLabe
       </Sheet>
       <Problem.Provider value={problem}>
       {sheet === "formula" ? <FormulaSheet pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null}
+      {AREAS.map(area => (sheet === area ? <AreaSheet key={area} area={area} pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null))}
+      {sheet === "rounding" ? <RoundingSheet pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null}
       {sheet === "late" ? <LateNightSheet pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null}
       {sheet === "minivan" ? <MinivanSheet bands={pricing.minivan ?? [...(catalog.data?.rulesByBase.values() ?? [])][0]?.minivan_brackets ?? []} onClose={() => setSheet(null)} onSave={save} /> : null}
       {sheet === "quote" ? <QuoteDefaultsSheet pricing={pricing} onClose={() => setSheet(null)} onSave={save} /> : null}
@@ -90,18 +106,14 @@ type EditProps = { pricing: PricingConfig; onClose: () => void; onSave: (patch: 
 function FormulaSheet({ pricing, onClose, onSave }: EditProps) {
   const [values, setValues] = useState({
     cityMiles: text(pricing.cityMiles), cityPerMile: text(pricing.cityPerMile), cityPerMinute: text(pricing.cityPerMinute),
-    outBase: text(pricing.outBase), outPerMile: text(pricing.outPerMile), roundTo: text(pricing.roundTo), roundTrip: text(pricing.roundTrip),
+    outBase: text(pricing.outBase), outPerMile: text(pricing.outPerMile),
   });
   const field = (key: keyof typeof values, clean = cleanNumber) => ({ value: values[key], onChange: (value: string) => setValues(current => ({ ...current, [key]: clean(value) })) });
   const done = () => {
-    const number = (key: keyof typeof values, fallback: number) => {
-      const value = read(values[key]);
-      return value != null && value > 0 ? value : fallback;
-    };
     void onSave({
-      cityMiles: number("cityMiles", pricing.cityMiles), cityPerMile: read(values.cityPerMile) ?? pricing.cityPerMile,
+      cityMiles: positive(values.cityMiles, pricing.cityMiles), cityPerMile: read(values.cityPerMile) ?? pricing.cityPerMile,
       cityPerMinute: read(values.cityPerMinute) ?? pricing.cityPerMinute, outBase: read(values.outBase) ?? pricing.outBase,
-      outPerMile: read(values.outPerMile) ?? pricing.outPerMile, roundTo: number("roundTo", pricing.roundTo), roundTrip: number("roundTrip", pricing.roundTrip),
+      outPerMile: read(values.outPerMile) ?? pricing.outPerMile,
     });
   };
   return (
@@ -115,9 +127,39 @@ function FormulaSheet({ pricing, onClose, onSave }: EditProps) {
         <MoneyField label="Base" {...field("outBase", cleanMoney)} />
         <MoneyField label="Per mile" {...field("outPerMile", cleanMoney)} />
       </Section>
+    </EditSheet>
+  );
+}
+
+/** One area's rates for a Borough Park trip, tolls included. */
+function AreaSheet({ area, pricing, onClose, onSave }: EditProps & { area: AreaKey }) {
+  const rates = pricing.areas[area];
+  const [base, setBase] = useState(text(rates.base));
+  const [perMile, setPerMile] = useState(text(rates.perMile));
+  const [less, setLess] = useState(text(rates.returnLess));
+  const done = () => void onSave({
+    areas: { ...pricing.areas, [area]: { base: read(base) ?? rates.base, perMile: read(perMile) ?? rates.perMile, returnLess: read(less) ?? 0 } },
+  });
+  return (
+    <EditSheet onClose={onClose} title={AREA_LABEL[area]} onDone={done}>
       <Section>
-        <MoneyField label="Round to" {...field("roundTo", cleanMoney)} />
-        <NumberField label="Round trip" unit="×" {...field("roundTrip")} />
+        <MoneyField label="Base" value={base} onChange={value => setBase(cleanMoney(value))} />
+        <MoneyField label="Per mile" value={perMile} onChange={value => setPerMile(cleanMoney(value))} />
+        <MoneyField label="Return, less" value={less} onChange={value => setLess(cleanMoney(value))} />
+      </Section>
+    </EditSheet>
+  );
+}
+
+function RoundingSheet({ pricing, onClose, onSave }: EditProps) {
+  const [roundTo, setRoundTo] = useState(text(pricing.roundTo));
+  const [roundTrip, setRoundTrip] = useState(text(pricing.roundTrip));
+  const done = () => void onSave({ roundTo: positive(roundTo, pricing.roundTo), roundTrip: positive(roundTrip, pricing.roundTrip) });
+  return (
+    <EditSheet onClose={onClose} title="Rounding and return" onDone={done}>
+      <Section>
+        <MoneyField label="Round to" value={roundTo} onChange={value => setRoundTo(cleanMoney(value))} />
+        <NumberField label="Round trip" unit="×" value={roundTrip} onChange={value => setRoundTrip(cleanNumber(value))} />
       </Section>
     </EditSheet>
   );
