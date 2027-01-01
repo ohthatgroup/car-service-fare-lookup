@@ -29,7 +29,7 @@ test("the trip's minimum is marked on the take-home bar, and the price only foll
   await expect(price.getByRole("group", { name: "Take-home" })).toContainText(/Take-home\$\d+.*Car−\$\d+.*Gas−\$\d/);
   // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90, and $85 is under it.
   const minimum = price.getByRole("button", { name: /^Minimum/ });
-  await expect(minimum).toHaveAccessibleName("Minimum $90, more than this price");
+  await expect(minimum).toHaveAccessibleName("Minimum $90, above this price");
   await expect(minimum).toHaveClass(/text-red/);
   await page.screenshot(shot("10-owner-minimum"));
   await page.getByRole("button", { name: "More" }).click();

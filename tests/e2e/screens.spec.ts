@@ -200,6 +200,8 @@ for (const theme of ["light", "dark"] as const) {
       await quoteMinimum(page);
       await typePrice(page, "120");
       await snap(page, "24b-adjust-rate-price");
+      await typePrice(page, "60");
+      await snap(page, "24b2-below-minimum");
 
       // On the fare sheet price: a new price and a toll, with the menu that saves it.
       await page.goto("/?f=Borough%20Park&t=JFK");

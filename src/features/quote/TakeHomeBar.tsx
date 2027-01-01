@@ -4,7 +4,7 @@ import { round2, type CalcResult } from "../pricing";
 /** The least to charge, by its name; red when the price is under it. A tap opens the miles and time it comes from. */
 export function MinimumButton({ amount, low = false, onOpen }: { amount: number | null; low?: boolean; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} aria-label={amount == null ? "Minimum, Set" : "Minimum " + money(amount) + (low ? ", more than this price" : "")}
+    <button type="button" onClick={onOpen} aria-label={amount == null ? "Minimum, Set" : "Minimum " + money(amount) + (low ? ", above this price" : "")}
       // The words are small; the tap reaches 44 pt, mostly down over the bar, which takes none.
       className={"relative h-6 text-footnote whitespace-nowrap tabular-nums after:absolute after:inset-x-0 after:-top-1 after:-bottom-4 " + (low ? "text-red" : "text-label-2")}>
       Minimum{" "}
