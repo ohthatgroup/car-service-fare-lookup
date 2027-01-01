@@ -17,17 +17,27 @@ import { RateSheet } from "./RateSheet";
 import { QuoteLines } from "./QuoteLines";
 import { TakeHomeBar } from "./TakeHomeBar";
 
-/** Where the price came from: the formula from Google's drive, a saved price, or the fare sheet when there's no drive. */
-export type PriceSource = "calculated" | "mine" | "base" | "sheet";
-export const SOURCE_LABEL: Record<PriceSource, string> = { calculated: "Calculated", mine: "My price", base: "Base price", sheet: "Fare sheet" };
+/**
+ * Where a price comes from: the formula on Google's drive (or, with no drive kept, the one the price list holds
+ * worked out), a saved price, or the fare sheet.
+ */
+export type PriceSource = "calculated" | "formula" | "mine" | "base" | "sheet";
+export const SOURCE_LABEL: Record<PriceSource, string> = { calculated: "Calculated", formula: "Calculated", mine: "My price", base: "Base price", sheet: "Sheet" };
+/** What a typed price is called: for this quote only, until it's saved as My price. */
+const TYPED_LABEL = "This quote";
+
+/** One of the prices a route has, with a round trip price always there. */
+export type RoutePriceChoice = { source: PriceSource; match: FareMatch };
 
 type SaveFor = "quote" | PriceKind;
 
 type Props = {
   catalog: Catalog;
-  /** The route's price, with a round trip price always there. */
-  match: FareMatch;
-  source: PriceSource;
+  /** The price in use. */
+  price: RoutePriceChoice;
+  /** Every price the route has, in the order they're listed; the ones not in use are rows under the price. */
+  prices: RoutePriceChoice[];
+  onPick: (source: PriceSource) => void;
   from: string;
   to: string;
   round: boolean;
@@ -36,8 +46,6 @@ type Props = {
   onMinivan: (minivan: boolean) => void;
   adjust: Adjustments;
   onAdjust: (value: Adjustments) => void;
-  /** The other price for this route, in a gray row under this one: tap to quote it instead. */
-  other?: { label: string; match: FareMatch; onUse: () => void };
   /** No calculated price yet: a gray Calculated row whose press asks Google, then says found or Not found. */
   getPrice?: GetPrice;
   /** The bases set on the Map, whose drives count in what the trip costs the driver. */
@@ -61,7 +69,7 @@ export function getPriceAmount(state: GetPrice["state"]): ReactNode {
  * A route's quote. The big price is the one to read out or share; tap it to type another. A typed price can be
  * saved for this quote only, as My price, or (the owner) as the Base price everyone sees. Add-ons sit below.
  */
-export function QuotePrice({ catalog, match: given, source, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, other, getPrice, bases, corner, onSaved }: Props) {
+export function QuotePrice({ catalog, price: { match: given, source }, prices, onPick, from, to, round, onRound, minivan, onMinivan, adjust, onAdjust, getPrice, bases, corner, onSaved }: Props) {
   const pricing = usePricing();
   // A calculated price is priced here from its parts, with what was typed over them. On a one-way price whose drive
   // back has tolls, the Tolls line counts one way or both.
@@ -88,11 +96,12 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
   const quote = sheetQuote({ match, trip, minivan, minivanLabel, minivanAmount: adjust.vanAmount, airport: false, customPrice: adjust.customPrice, extras: adjust.extras }, rule);
   const listPrice = plainPrice(round ? match.fare.round_trip : match.fare.price);
 
-  // The owner's own rate, one tap away in More. Stays with this route until the stops change.
+  // The driver's own rate, what the trip's time and costs come to, one tap away in More. Stays with this route until the stops change.
   const [useRate, setUseRate] = useState(false);
   const [draft, setDraft] = useState<RateDraft | null>(null);
   const [editingRate, setEditingRate] = useState(false);
   const [rateEdits, setRateEdits] = useState(0);
+  const [saveChoice, setSaveFor] = useState<SaveFor | null>(null);
   const own = useOwnRate({ catalog, from, to, round, sheetTotal: quote.complex ? null : quote.total, draft, waitHours: waitHoursOf(adjust.extras), listed: match.fare, typed: edits.miles != null || edits.minutes != null, empty: emptyDrives(bases) });
   const rateKey: PriceKey = round ? "rate-round" : "rate-oneway";
   // Your rate takes the mini van addition as the sheet and calculated prices do, and taking the line off takes it off both.
@@ -109,23 +118,27 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
   const costs = own.status === "ready" && total != null ? own.at(total) : null;
   const setPrice = (price: number) => onAdjust({ ...adjust, customPrice: price > 0 && price !== listed ? { trip: key, price } : null });
 
-  const label = custom != null ? "Your price" : rating ? (own.result.hourly ? "By the hour" : "Your rate") : typed ? "Your price" : SOURCE_LABEL[source];
+  const label = custom != null ? TYPED_LABEL : rating ? (own.result.hourly ? "By the hour" : "Your rate") : typed ? TYPED_LABEL : SOURCE_LABEL[source];
   const caption = label + " · " + (round ? "Return" : "One way");
-  // Back to the price this one replaced, or the route's other price: what the quote comes to with it, add-ons and all.
-  const totalWith = (with_: FareMatch) => {
-    const other = sheetQuote({ match: with_, trip, minivan, minivanLabel, airport: false, customPrice: null, extras: adjust.extras }, rule);
-    return other.complex ? "" : money(other.total);
-  };
-  // Gray rows under the price, one for each other price this quote can use: the one a typed price or your rate
-  // replaced, the route's other price, and (the owner) your rate. A tap uses it.
+  // What the quote comes to with another of the route's prices, add-ons and all.
+  const totalWith = (with_: FareMatch) =>
+    quoteAmount(sheetQuote({ match: with_, trip, minivan, minivanLabel, airport: false, customPrice: null, extras: adjust.extras }, rule));
+  // Gray rows under the price, one for each price this quote isn't using: the route's others, and the one a typed
+  // price or your rate replaced. A tap uses it. The price in use is the big one, never a row.
   type Choice = { label: string; amount: ReactNode; onUse: () => void };
   const choices: Choice[] = [];
-  const clear = () => onAdjust({ ...adjust, customPrice: null, parts: undefined, vanAmount: undefined });
-  if (custom != null || rating || typed || adjust.vanAmount != null) choices.push({ label: SOURCE_LABEL[source], amount: totalWith(plain), onUse: () => { setUseRate(false); clear(); } });
-  if (other) choices.push({ label: other.label, amount: totalWith(other.match), onUse: () => { setUseRate(false); clear(); other.onUse(); } });
+  const changed = custom != null || rating || typed || adjust.vanAmount != null;
+  const pick = (next: PriceSource) => {
+    setUseRate(false);
+    setSaveFor(null);
+    onAdjust({ ...adjust, customPrice: null, parts: undefined, vanAmount: undefined, ...(next === source ? {} : { returnTolls: undefined }) });
+    onPick(next);
+  };
   if (getPrice) choices.push({ label: SOURCE_LABEL.calculated, amount: getPriceAmount(getPrice.state), onUse: () => { if (getPrice.state === "ready" || getPrice.state === "failed") getPrice.onPress(); } });
-  if (own.status === "ready" && rate && !rating) choices.push({ label: "Your rate", amount: money(rate.total), onUse: () => { onAdjust({ ...adjust, customPrice: null }); setUseRate(true); } });
-  if (own.status === "needsInputs") choices.push({ label: "Your rate", amount: <span className="text-tint">Set</span>, onUse: () => { setRateEdits(count => count + 1); setEditingRate(true); } });
+  for (const price of prices) {
+    if (price.source !== source) choices.push({ label: SOURCE_LABEL[price.source], amount: totalWith(price.match), onUse: () => pick(price.source) });
+    else if (changed) choices.push({ label: SOURCE_LABEL[source], amount: totalWith(plain), onUse: () => pick(source) });
+  }
 
   // A base whose drive isn't in yet (Return moved where the trip ends, or Google gave none): not in the costs until it is.
   for (const end of ["start", "end"] as const) {
@@ -133,10 +146,9 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
     if (signedIn && base && state !== "ready") choices.push({ label: BASE_LABEL[end], amount: driveStatus(state), onUse: () => { if (state === "ask" || state === "failed") ask(); } });
   }
 
-  // A typed price is saved on Share, for whom the menu says; one with a part typed over is for this quote unless it says otherwise.
+  // A typed price is for this quote only, unless the menu says to save it; then it's saved on Share.
   const saveRoutePrice = useSaveRoutePrice();
-  const [saveChoice, setSaveFor] = useState<SaveFor | null>(null);
-  const saveFor: SaveFor = saveChoice ?? (custom == null ? "quote" : source === "base" && owner ? "base" : "mine");
+  const saveFor: SaveFor = saveChoice ?? "quote";
   const [removeFailed, setRemoveFailed] = useState(false);
   const priced = custom ?? (typed ? listPrice : null);
   const canSave = signedIn && priced != null && !rating;
@@ -149,6 +161,7 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
   const save = async () => {
     if (priced == null || saveFor === "quote") return;
     await saveRoutePrice(from, to, round ? { round: priced } : { oneWay: priced }, saveFor);
+    setSaveFor(null);
     onAdjust({ ...adjust, customPrice: null, parts: undefined });
     onSaved(saveFor);
   };
@@ -161,17 +174,20 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
   const basis: PublicFare["basis"] = rating ? { source: "rate" } : custom != null ? { source: "custom" }
     : typed ? { source: "custom", price: listPrice }
     : source === "mine" || source === "base" ? { source: "custom", price: listPrice }
-    : match.fare.origin === "formula" || source === "calculated"
+    : source === "formula" || source === "calculated"
       ? { source: "formula", price: listPrice, oneWay: plainPrice(match.fare.price), miles: match.fare.miles ?? null, minutes: match.fare.minutes ?? null, tolls: match.fare.tolls ?? null }
       : { source: "sheet", price: listPrice };
 
   // The calculated price's formula, part by part, to show on the link with the rest of the breakdown.
   const formula = formulaRows(basis, round);
   const canShowBreakdown = lines.length > 1 || formula != null;
-  // The More menu, in groups: your rate's miles and time, then removing a saved price.
-  // Your rate itself is a row under the price; changing its miles and time stays a tap away here.
+  // The More menu, in groups: your rate with its miles and time, then removing a saved price. Your rate is what the
+  // trip costs the driver in time, gas and tolls, not a price they saved, so it stays out of the prices to pick.
+  const editRate = () => { setRateEdits(count => count + 1); setEditingRate(true); };
   const rateItems: MenuItem[] = [
-    ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: () => { setRateEdits(count => count + 1); setEditingRate(true); } }] : []),
+    ...(own.status === "ready" && rate && !rating ? [{ label: "Your rate", detail: money(rate.total), onSelect: () => { onAdjust({ ...adjust, customPrice: null }); setUseRate(true); } }] : []),
+    ...(own.status === "ready" ? [{ label: "Edit miles and time", onSelect: editRate }] : []),
+    ...(own.status === "needsInputs" ? [{ label: "Your rate", onSelect: editRate }] : []),
   ];
   const removeItems: MenuItem[] = [
     ...(signedIn && source === "mine" ? [{ label: "Remove my price", danger: true, onSelect: () => remove("mine") }] : []),
@@ -208,10 +224,10 @@ export function QuotePrice({ catalog, match: given, source, from, to, round, onR
             <span className="text-tint"><PullDown label="Save for" title={saveOptions.find(option => option.value === saveFor)?.label ?? ""} value={saveFor} options={saveOptions} onChange={setSaveFor} /></span>
           </div>
         ) : null}
-        {choices.some(choice => choice.amount) ? (
+        {choices.length ? (
           <div className="-mx-5 -mb-4 mt-3 overflow-hidden rounded-b-card">
-            {choices.filter(choice => choice.amount).map(choice => (
-              <button key={choice.label} type="button" onClick={choice.onUse} className="flex min-h-tap w-full items-center gap-3 border-t border-separator/60 px-5 py-2.5 text-left text-label-2 active:bg-fill">
+            {choices.map((choice, index) => (
+              <button key={choice.label + index} type="button" onClick={choice.onUse} className="flex min-h-tap w-full items-center gap-3 border-t border-separator/60 px-5 py-2.5 text-left text-label-2 active:bg-fill">
                 <span className="flex-1">{choice.label}</span>
                 <span className="tabular-nums">{choice.amount}</span>
               </button>

@@ -13,7 +13,7 @@ import { AboutSheet } from "./AboutSheet";
 import { OwnRatePrice } from "./OwnRatePrice";
 import { readRecentRoutes, rememberRoute } from "./recent";
 import type { QuoteSearch } from "./route";
-import { getPriceAmount, QuotePrice, SOURCE_LABEL, type GetPrice } from "./QuotePrice";
+import { getPriceAmount, QuotePrice, SOURCE_LABEL, type GetPrice, type PriceSource, type RoutePriceChoice } from "./QuotePrice";
 import { StopPicker } from "./StopPicker";
 import { ZonePrice } from "./ZonePrice";
 
@@ -154,8 +154,9 @@ function RoutePrice({ catalog, from, to, search, onSearch }: { catalog: Catalog;
 type PriceProps = { catalog: Catalog; from: string; to: string; search: QuoteSearch; onSearch: Props["onSearch"]; adjust: Adjustments; onAdjust: (value: Adjustments) => void };
 
 /**
- * A route's price: a saved price (your own, else the owner's base price) when there is one, else the formula's
- * from Google's drive. The fare sheet only stands in when there's no drive. The other price sits under it.
+ * A route's prices: calculated by the formula from Google's drive, a saved price (your own, else the owner's base
+ * price), and the fare sheet's where it lists the route. The quote starts with the saved price, else the calculated
+ * one, else the sheet's; the others are rows under it, and a tap uses one instead.
  * Google is only asked on a press of Get price; a drive it gave is kept, for everyone, and reads at no cost.
  */
 function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdjust }: PriceProps & { sheet: FareMatch | null }) {
@@ -171,8 +172,8 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
     : drive.data?.kind === "notFound" ? { state: "notFound", onPress: () => undefined }
     : drive.data?.kind === "none" && drive.data.ready ? { state: asking.isError ? "failed" : "ready", onPress: () => asking.mutate() }
     : undefined;
-  // A tap on the gray row quotes the other price for this route.
-  const [picked, setPicked] = useState<"known" | "calculated" | null>(null);
+  // The price a tap on its row chose.
+  const [picked, setPicked] = useState<PriceSource | null>(null);
   const round = search.trip === "round";
   const bases = useBaseDrives({ from, to, round, bases: adjust.bases });
   const minivanDefault = useLedger().data?.settings.minivanDefault ?? (userId != null);
@@ -180,9 +181,17 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
   const fallback = calculated ? null : drive.isPending ? null : sheet;
   const base = calculated ?? fallback;
   const knownMatch = known ? knownFare(base, from, to, known) : null;
-  const plain = calculated ? { source: "calculated" as const, match: calculated } : fallback ? { source: "sheet" as const, match: fallback } : null;
-  const shown = (picked === "calculated" || !knownMatch) && plain ? plain
-    : knownMatch && known ? { source: known.kind, match: knownMatch } : null;
+  // The price list also holds prices the formula worked out, which stand in for a calculated one: only the sheet's own are the sheet's.
+  const onSheet = sheet?.fare.origin !== "formula";
+  const priceOf = (source: PriceSource, match: FareMatch | null): RoutePriceChoice[] => (match ? [{ source, match: withRoundTrip(match) }] : []);
+  const choices = [
+    ...priceOf("calculated", calculated),
+    ...priceOf("formula", onSheet ? null : fallback),
+    ...(known ? priceOf(known.kind, knownMatch) : []),
+    // Until the drive is read, the sheet's price waits with it, so the quote doesn't open on one price and turn to another.
+    ...priceOf("sheet", onSheet && sheet && !drive.isPending ? sheetFare(sheet, calculated) : null),
+  ];
+  const shown = choices.find(choice => choice.source === picked) ?? choices.find(choice => choice.source === known?.kind) ?? choices[0];
 
   if (!shown) {
     if (prices.isPending || drive.isPending) return <p className="px-4 text-subhead text-label-2" role="status">Loading price…</p>;
@@ -193,16 +202,14 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
       </>
     );
   }
-  const other = shown.source === "calculated" || shown.source === "sheet"
-    ? knownMatch && known ? { label: SOURCE_LABEL[known.kind], match: withRoundTrip(knownMatch), onUse: () => setPicked("known") } : undefined
-    : plain ? { label: SOURCE_LABEL[plain.source], match: withRoundTrip(plain.match), onUse: () => setPicked("calculated") } : undefined;
   const minivan = search.mv === "1" ? true : search.mv === "0" ? false : minivanDefault;
   return (
     <QuotePrice
       key={shown.source}
       catalog={catalog}
-      match={withRoundTrip(shown.match)}
-      source={shown.source}
+      price={shown}
+      prices={choices}
+      onPick={setPicked}
       from={from}
       to={to}
       round={round}
@@ -211,7 +218,6 @@ function PricedRoute({ catalog, sheet, from, to, search, onSearch, adjust, onAdj
       onMinivan={value => onSearch({ ...search, mv: value === minivanDefault ? undefined : value ? "1" : "0" }, true)}
       adjust={adjust}
       onAdjust={onAdjust}
-      other={other}
       getPrice={calculated ? undefined : getPrice}
       bases={bases}
       corner={<RouteMapButton catalog={catalog} drive={driveData} round={round} bases={bases} onBase={(end, base) => onAdjust(withBase(adjust, end, base))} />}
@@ -237,6 +243,13 @@ function knownFare(base: FareMatch | null, from: string, to: string, known: Know
     reversed: base?.reversed ?? false,
     fare: { ...fare, origin: known.kind, price: one != null ? money(one) : fare.price, round_trip: round != null ? money(round) : null, note: null },
   };
+}
+
+/** The sheet's price on the kept drive, where there is one, so what the trip costs is the same whichever price is used. */
+function sheetFare(sheet: FareMatch, calculated: FareMatch | null): FareMatch {
+  if (!calculated) return sheet;
+  const { miles, minutes, tolls, tolls_out, tolls_back } = calculated.fare;
+  return { ...sheet, fare: { ...sheet.fare, miles, minutes, tolls, tolls_out, tolls_back } };
 }
 
 /** A route with no price yet: one press asks Google, then the price shows, or Not found in red. */

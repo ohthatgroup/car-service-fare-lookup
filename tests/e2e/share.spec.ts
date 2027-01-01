@@ -22,8 +22,8 @@ test("a driver types a price, adds waiting and a toll, and shares it in one tap"
   await charges.getByRole("button", { name: "Done" }).click();
   await expect(price).toContainText("$157");
   await expect(price).toContainText("Wait (1.5 hr × $40/hr)");
-  await expect(price).toContainText("Your price$90");
-  await expect(price).toContainText("Your price · One way");
+  await expect(price).toContainText("This quote$90");
+  await expect(price).toContainText("This quote · One way");
   await expect(page.getByRole("button", { name: /^Waiting\s*\$40\/hr × 1\.5/ })).toBeVisible();
   await page.screenshot(shot("10-add-ons"));
 

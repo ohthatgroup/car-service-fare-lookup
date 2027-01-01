@@ -103,7 +103,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "04-price");
       await snap(page, "04-price-full", true);
       await page.goto("/?f=Monroe&t=Greenpoint");
-      await expect(page.getByRole("region", { name: "Price" })).toContainText("Fare sheet · One way");
+      await expect(page.getByRole("region", { name: "Price" })).toContainText("Calculated · One way");
       await snap(page, "04c-formula-price");
       // With the maps answering: the calculated price, then a typed one (test data).
       await page.route("**/functions/v1/directions", route => (route.request().postDataJSON() as { from: string }).from.startsWith("1300")
@@ -197,7 +197,7 @@ for (const theme of ["light", "dark"] as const) {
       await owner(page);
       // On your rate: a new price for the trip.
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
+      await more(page, /^Your rate/);
       await typePrice(page, "120");
       await snap(page, "24b-adjust-rate-price");
 
@@ -314,7 +314,7 @@ for (const theme of ["light", "dark"] as const) {
       await snap(page, "25d-today-rental-by-day");
 
       await page.goto("/?f=Borough%20Park&t=JFK");
-      await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
+      await more(page, /^Your rate/);
       await typePrice(page, "120");
       await snap(page, "25f-quote-by-day");
     });
@@ -361,7 +361,7 @@ for (const theme of ["light", "dark"] as const) {
       // A saved price opens first, with the calculated price under it (test data).
       await page.route("**/functions/v1/directions", route => (route.request().postDataJSON() as { from: string }).from === "Monsey"
         ? route.fulfill({ json: { miles: 56, minutes: 85, tolls: 22.25 } }) : route.fallback());
-      await page.route("**/rest/v1/fl2_route_prices**", route => route.fulfill({ json: [{ user_id: OWNER_ID, kind: "mine", from_key: "monsey", to_key: "albany colonie ny", one_way: 200, round_trip: null }] }));
+      await page.route("**/rest/v1/fl2_route_prices**", route => route.fulfill({ json: [{ user_id: OWNER_ID, kind: "mine", from_key: "monsey", to_key: "albany colonie ny", one_way: 200, round_trip: null }, { user_id: OWNER_ID, kind: "mine", from_key: "monsey", to_key: "williamsburg", one_way: 180, round_trip: null }] }));
       await page.goto("/?f=Monsey&t=" + encodeURIComponent("Albany (Colonie NY)"));
       await expect(page.getByRole("region", { name: "Price" })).toContainText("My price$200");
       await snap(page, "20a-owner-my-price");
@@ -369,6 +369,14 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Save for/ }).click();
       await snap(page, "20a2-owner-save-for");
       await page.keyboard.press("Escape");
+      // All three: the calculated price in use, with the saved one and the sheet's under it.
+      await page.goto("/?f=Monsey&t=Williamsburg");
+      const three = page.getByRole("region", { name: "Price" });
+      await expect(three).toContainText("My price$180");
+      await snap(page, "20c-my-price-in-use", true);
+      await three.getByRole("button", { name: /^Calculated/ }).click();
+      await expect(three.getByRole("button", { name: /^(My price|Sheet)/ })).toHaveCount(2);
+      await snap(page, "20d-calculated-in-use", true);
       await page.goto("/?f=Borough%20Park&t=JFK");
       await expect(page.getByRole("region", { name: "Price" })).toContainText("Take-home");
       await snap(page, "20-owner-price");

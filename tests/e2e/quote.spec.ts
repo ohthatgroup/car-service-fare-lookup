@@ -22,7 +22,7 @@ test("a driver quotes Borough Park to JFK in three taps and adds trip options", 
   const price = page.getByRole("region", { name: "Price" });
   // No maps key in tests, so the fare sheet stands in for the calculated price.
   await expect(price).toContainText("$85");
-  await expect(price).toContainText("Fare sheet · One way");
+  await expect(price).toContainText("Sheet · One way");
   await page.screenshot(shot("04-price"));
 
   await page.getByRole("switch", { name: "Return" }).check();
@@ -53,7 +53,7 @@ test("a price worked out by the formula says so", async ({ mocked: page }) => {
   await page.goto("/?f=Monroe&t=Greenpoint");
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$290");
-  await expect(price).toContainText("Fare sheet · One way");
+  await expect(price).toContainText("Calculated · One way");
 });
 
 test("links sent before the rewrite open the same price, through everyday names", async ({ mocked: page }) => {
@@ -106,14 +106,32 @@ test("any two addresses get a calculated price from Google's miles, minutes and 
   await expect(price).toContainText("$303");
 });
 
-test("with the maps answering, a sheet route is priced by the formula, not the sheet", async ({ mocked: page }) => {
+test("with the maps answering, a sheet route is priced by the formula, with the sheet's price a tap away", async ({ mocked: page }) => {
   await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 20.6, minutes: 48, tolls: 0 } }));
   await page.goto("/?f=Borough%20Park&t=JFK");
   const price = page.getByRole("region", { name: "Price" });
   // $59.14 + 20.6 mi × $2.35, to the nearest $5.
   await expect(price).toContainText("$110");
   await expect(price).toContainText("Calculated · One way");
-  await expect(price).not.toContainText("$85");
+  // The price in use is never a row; the other one is.
+  await expect(price.getByRole("button", { name: /^Calculated/ })).toHaveCount(0);
+  await price.getByRole("button", { name: /^Sheet\s*\$85/ }).click();
+  await expect(price).toContainText("Sheet · One way");
+  await expect(price.getByRole("button", { name: /^Sheet/ })).toHaveCount(0);
+  await expect(price.getByRole("button", { name: /^Calculated\s*\$110/ })).toBeVisible();
+  // Add-ons carry over, and each row counts them.
+  await page.getByRole("switch", { name: "Return" }).check();
+  await expect(price).toContainText("$130");
+  await price.getByRole("button", { name: /^Calculated\s*\$165/ }).click();
+  await expect(price).toContainText("Calculated · Return");
+});
+
+test("a sheet price printed as a range is a row as printed", async ({ mocked: page }) => {
+  await page.route("**/functions/v1/directions", route => route.fulfill({ json: { miles: 4, minutes: 20, tolls: 0 } }));
+  await page.goto("/?f=Borough%20Park&t=Bensonhurst");
+  const price = page.getByRole("region", { name: "Price" });
+  await expect(price).toContainText("Calculated · One way");
+  await expect(price.getByRole("button", { name: /^Sheet\s*\$20\D+24/ })).toBeVisible();
 });
 
 test("a typed price is for this quote, with the calculated price a tap away under it", async ({ mocked: page }) => {
@@ -123,7 +141,7 @@ test("a typed price is for this quote, with the calculated price a tap away unde
   await expect(price).toContainText("$110");
   await typePrice(page, "95");
   await expect(price).toContainText("$95");
-  await expect(price).toContainText("Your price · One way");
+  await expect(price).toContainText("This quote · One way");
   // Signed out, there's nowhere to save it: it's for this quote and its link.
   await expect(price.getByRole("button", { name: /^Save for/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
@@ -149,7 +167,7 @@ test("a calculated price lists its parts, and each is typed over in place", asyn
   // $59.14 + 39.6 × $1.60 + $4.50, to the nearest $5, and $15.
   await expect(price).toContainText("$140");
   await expect(price).toContainText("Rounding−$2");
-  await expect(price).toContainText("Your price · One way");
+  await expect(price).toContainText("This quote · One way");
   await price.getByRole("textbox", { name: "Per mile" }).press("Enter");
   await price.getByRole("button", { name: /^Calculated\s*\$170/ }).click();
   await expect(price).toContainText("$2.35$93.06");
@@ -227,7 +245,7 @@ test("a route Google can't find says Not found, in red, and keeps the sheet pric
   await page.goto("/?f=Monsey&t=Williamsburg");
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$150");
-  await expect(price).toContainText("Fare sheet");
+  await expect(price).toContainText("Sheet · One way");
   await price.getByRole("button", { name: /Calculated\s*Get price/ }).click();
   await expect(price.getByText("Not found")).toBeVisible();
   await expect(price.getByText("Not found")).toHaveClass(/text-red/);

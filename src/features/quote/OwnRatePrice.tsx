@@ -45,7 +45,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
     <>
       {ready && fare != null ? (
         <PriceHero amount={money(fare)} lines={lines} details={adjusted && trip ? <TripCosts trip={trip} /> : undefined}
-          caption={(custom ? "One way · your price" : own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(trip?.takeHome ?? own.result.takeHome)} />
+          caption={(custom ? "One way · this quote" : own.result.hourly ? "By the hour" : "One way · your rate") + " · take-home ≈ " + money(trip?.takeHome ?? own.result.takeHome)} />
       ) : null}
       {ready ? null : notListed}
       {ready ? null : (
@@ -79,7 +79,7 @@ export function OwnRatePrice({ catalog, from, to, adjust, onAdjust, notListed }:
           logFare={fare}
           more={[
             { label: "Edit miles and time", onSelect: edit },
-            ...(account.status === "signedIn" ? [{ label: "Save price", onSelect: () => { setSaveFailed(false); saveRoutePrice(from, to, { oneWay: quote?.lines.find(line => line.label === "Base fare")?.amount ?? fare }).catch(() => setSaveFailed(true)); } }] : []),
+            ...(account.status === "signedIn" ? [{ label: "Save as My price", onSelect: () => { setSaveFailed(false); saveRoutePrice(from, to, { oneWay: quote?.lines.find(line => line.label === "Base fare")?.amount ?? fare }).catch(() => setSaveFailed(true)); } }] : []),
           ]}
         />
       ) : null}
