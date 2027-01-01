@@ -60,8 +60,10 @@ test("a start and end base count the empty drives in the costs, never in the pri
   await map.getByRole("button", { name: "Close" }).click();
   await expect(price).toContainText("$155");
   await expect(price.getByRole("group", { name: "Take-home" })).toContainText(/Take-home\$44\.78.*Car−\$45\.64.*Gas−\$28\.83.*Tolls−\$35\.75/);
-  await expect(price.getByRole("button", { name: /^Your rate\s*\$145/ })).toBeVisible();
   await page.screenshot(shot("73-quote-with-bases"));
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: /^Your rate\s*\$145/ })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Taken off, the trip counts as before.
   await page.getByRole("button", { name: "View map" }).click();

@@ -25,19 +25,19 @@ test("the owner's rate is a tap away in More, and the one shown is the one share
 
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$85");
-  await expect(price).toContainText("Fare sheet$85");
+  await expect(price).toContainText("Sheet$85");
   await expect(price.getByRole("group", { name: "Take-home" })).toContainText(/Take-home\$\d+.*Car−\$\d+.*Gas−\$\d/);
-  // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90, in a row under the price.
-  await expect(price.getByRole("button", { name: /^Your rate\s*\$90/ })).toBeVisible();
+  // 1.5 hours at $55.50, plus 18.4 miles of fuel at $0.278, rounded to $5: $90. It isn't a price to pick, so it's in More.
+  await expect(price.getByRole("button", { name: /^Your rate/ })).toHaveCount(0);
   await page.getByRole("button", { name: "More" }).click();
   await expect(page.getByRole("menuitem", { name: "Edit miles and time" })).toBeVisible();
-  await expect(page.getByRole("menu", { name: "More" })).not.toContainText("Your rate");
+  await expect(page.getByRole("menuitem", { name: /^Your rate\s*\$90/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.screenshot(shot("10-owner-rate-row"));
-  await price.getByRole("button", { name: /^Your rate/ }).click();
+  await more(page, /^Your rate/);
   await expect(price).toContainText("$90");
   await expect(price).toContainText("Your rate$90");
-  await expect(price.getByRole("button", { name: /^Fare sheet\s*\$85/ })).toBeVisible();
+  await expect(price.getByRole("button", { name: /^Sheet\s*\$85/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Share" }).click();
   await expect.poll(async () => (await shared()).length).toBe(1);
@@ -48,13 +48,13 @@ test("the owner types their own price on their rate: the price changes and shows
   await mockDatabase(page, new Map(), ownerLedger());
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
+  await more(page, /^Your rate/);
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$90");
 
   await typePrice(page, "120");
   await expect(price).toContainText("$120");
-  await expect(price).toContainText("Your price$120");
+  await expect(price).toContainText("This quote$120");
   const costs = price.getByRole("group", { name: "Take-home" });
   await expect(costs).toContainText(/Gas−\$\d/);
   await expect(costs).toContainText(/Car−\$\d/);
@@ -96,15 +96,16 @@ test("Mini van is on for every quote unless Settings turns it off, and its line 
   // $85 and the sheet's $10 for a mini van.
   await expect(price).toContainText("$95");
   // Your rate takes the mini van too: $90 and $10.
-  await expect(price.getByRole("button", { name: /^Your rate\s*\$100/ })).toBeVisible();
-  await price.getByRole("button", { name: /^Your rate/ }).click();
+  await more(page, /^Your rate\s*\$100/);
   await expect(price).toContainText("$100");
   await expect(price).toContainText("Minivan / SUV (8 passenger)");
   await page.screenshot(shot("10b-owner-rate-minivan"));
-  await price.getByRole("button", { name: /^Fare sheet/ }).click();
+  await price.getByRole("button", { name: /^Sheet/ }).click();
   await price.getByRole("button", { name: "Remove Minivan / SUV (8 passenger)" }).click();
   await expect(price).toContainText("$85");
-  await expect(price.getByRole("button", { name: /^Your rate\s*\$90/ })).toBeVisible();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: /^Your rate\s*\$90/ })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/mv=0/);
 
   await page.goto("/settings");
@@ -136,7 +137,7 @@ test("on a route the sheet doesn't list, the owner's own price replaces their ra
 
   const price = page.getByRole("region", { name: "Price" });
   await expect(price).toContainText("$407");
-  await expect(price).toContainText("One way · your price");
+  await expect(price).toContainText("One way · this quote");
   await expect(price.getByLabel("Per hour", { exact: true })).toContainText("Time2 hr 30 min");
   await expect(price.getByLabel("Per hour", { exact: true })).toContainText(/Per hour\$\d+\.\d\d/);
 });
@@ -146,7 +147,7 @@ test("on a route with no past job, the owner adds miles and time", async ({ page
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=Islip");
 
-  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate\s*Set/ }).click();
+  await more(page, /^Your rate/);
   const sheet = page.getByRole("dialog", { name: "Your rate" });
   await sheet.getByLabel("Miles").fill("20");
   await sheet.getByRole("group", { name: "Drive time" }).first().getByLabel("Hours").fill("1");
@@ -186,7 +187,7 @@ test("the owner logs the job when it's done, paid today, and it reaches the ledg
   await signInAsOwner(page);
   await page.goto("/?f=Borough%20Park&t=JFK");
 
-  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
+  await more(page, /^Your rate/);
   await more(page, "Log job");
   const sheet = page.getByRole("dialog", { name: "Log job" });
   await expect(sheet.getByLabel("Fare")).toHaveValue("90");
@@ -415,7 +416,7 @@ test("Settings: car recovery by the day takes the day's share off Today, and the
 
   // The quote: the car is paid by the day, so a trip's take-home leaves it out.
   await page.goto("/?f=Borough%20Park&t=JFK");
-  await page.getByRole("region", { name: "Price" }).getByRole("button", { name: /^Your rate/ }).click();
+  await more(page, /^Your rate/);
   await typePrice(page, "120");
   const costs = page.getByRole("region", { name: "Price" }).getByRole("group", { name: "Take-home" });
   await expect(costs).toContainText(/Gas−\$\d/);
