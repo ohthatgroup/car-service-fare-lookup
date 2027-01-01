@@ -1,4 +1,4 @@
-import { CONTACT_WHATSAPP, PRICE_SHEET_PDF, SOURCE_URL } from "../../lib/config";
+import { BOROUGH_PARK_SHEET_PDF, CONTACT_WHATSAPP, SOURCE_URL } from "../../lib/config";
 import { money } from "../../lib/money";
 import { Row, Section, Sheet } from "../../ui";
 import { SignInCard } from "../account";
@@ -12,8 +12,8 @@ const hourLabel = (hour: number) => {
 };
 
 /**
- * Where the prices come from: the formula, shown in full, prices every route; the old price sheet is kept here
- * for reference.
+ * Where the prices come from: the formula, shown in full, prices every route; Borough Park's price sheet is
+ * kept here for reference.
  */
 export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const go = (url: string) => window.open(url, "_blank", "noopener");
@@ -27,7 +27,7 @@ export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => vo
       <SignInCard />
       <Section header="Where prices come from">
         <Row label="Every route" detail="Formula" />
-        <Row label="Price sheet" detail="PDF" onClick={() => go(PRICE_SHEET_PDF)} />
+        <Row label="Price sheet" detail="PDF" onClick={() => go(BOROUGH_PARK_SHEET_PDF)} />
       </Section>
       <Section header="Formula">
         <Row label={"Up to " + FORMULA.cityMiles + " miles"} detail={money(FORMULA.city.perMile) + "/mi + " + money(FORMULA.city.perMinute) + "/min"} />
